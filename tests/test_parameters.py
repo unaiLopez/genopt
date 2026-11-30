@@ -1,62 +1,49 @@
 import unittest
-from genetist.parameters import Parameters
+from genopt.parameters import Parameters
+
 
 class TestParameters(unittest.TestCase):
 
     def test_suggest_int_returns_well_structured_dict(self):
-        dict_int = Parameters.suggest_int(1, 10)
-        dict_result = {'type': 'int', 'low': 1, 'high': 10}
-
-        self.assertTrue(dict_int, dict_result)
+        self.assertEqual(Parameters.suggest_int(1, 10), {'type': 'int', 'low': 1, 'high': 10})
 
     def test_suggest_float_returns_well_structured_dict(self):
-        dict_float = Parameters.suggest_float(1, 10)
-        dict_result = {'type': 'float', 'low': 1, 'high': 10}
-        
-        self.assertTrue(dict_float, dict_result)
-    
+        self.assertEqual(Parameters.suggest_float(1, 10), {'type': 'float', 'low': 1, 'high': 10})
+        self.assertEqual(Parameters.suggest_float(0.5, 1.5), {'type': 'float', 'low': 0.5, 'high': 1.5})
+
     def test_suggest_categorical_returns_well_structured_dict(self):
         choices = ['Hello', 'Goodbye']
-        dict_categorical = Parameters.suggest_categorical(choices)
-        dict_result = {'type': 'categorical', 'choices': choices}
-        
-        self.assertTrue(dict_categorical == dict_result)
+        self.assertEqual(Parameters.suggest_categorical(choices), {'type': 'categorical', 'choices': choices})
+
+    def test_low_equal_to_high_is_allowed(self):
+        self.assertEqual(Parameters.suggest_int(3, 3), {'type': 'int', 'low': 3, 'high': 3})
+        self.assertEqual(Parameters.suggest_float(3.0, 3.0), {'type': 'float', 'low': 3.0, 'high': 3.0})
 
     def test_suggest_int_fails_with_non_float_and_non_integer_values(self):
-         with self.assertRaises(Exception):
-            Parameters.suggest_int('hi', dict())
-         with self.assertRaises(Exception):
-            Parameters.suggest_int(1, 'hi')
-         with self.assertRaises(Exception):
-            Parameters.suggest_int('hi', 3)
-         with self.assertRaises(Exception):
-            Parameters.suggest_int(list(), 'hi')
-         with self.assertRaises(Exception):
-            Parameters.suggest_int(set(), 2)
-         with self.assertRaises(Exception):
-            Parameters.suggest_int(dict(), set())
+        for low, high in [('hi', dict()), (1, 'hi'), ('hi', 3), (list(), 'hi'), (set(), 2), (dict(), set()), (True, 3), (None, 3)]:
+            with self.assertRaises(Exception):
+                Parameters.suggest_int(low, high)
 
     def test_suggest_float_fails_with_non_float_and_non_integer_values(self):
+        for low, high in [('hi', dict()), (1, 'hi'), ('hi', 3), (list(), 'hi'), (set(), 2), (dict(), set()), (1.0, False), (1.0, None)]:
+            with self.assertRaises(Exception):
+                Parameters.suggest_float(low, high)
+
+    def test_low_greater_than_high_fails(self):
         with self.assertRaises(Exception):
-            Parameters.suggest_float('hi', dict())
+            Parameters.suggest_int(10, 1)
         with self.assertRaises(Exception):
-            Parameters.suggest_float(1, 'hi')
-        with self.assertRaises(Exception):
-            Parameters.suggest_float('hi', 3)
-        with self.assertRaises(Exception):
-            Parameters.suggest_float(list(), 'hi')
-        with self.assertRaises(Exception):
-            Parameters.suggest_float(set(), 2)
-        with self.assertRaises(Exception):
-             Parameters.suggest_float(dict(), set())
+            Parameters.suggest_float(10.5, 1.5)
 
     def test_suggest_categorical_fails_with_non_string_values(self):
+        for choices in [[1, 3, 'hi'], ['hello', 3, 'hi'], ['hello', 'hey', list()]]:
+            with self.assertRaises(Exception):
+                Parameters.suggest_categorical(choices)
+
+    def test_suggest_categorical_fails_without_choices(self):
         with self.assertRaises(Exception):
-            Parameters.suggest_categorical([1, 3, 'hi'])
-        with self.assertRaises(Exception):
-            Parameters.suggest_categorical(['hello', 3, 'hi'])
-        with self.assertRaises(Exception):
-            Parameters.suggest_categorical(['hello', 'hey', list()])
+            Parameters.suggest_categorical([])
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -2,7 +2,7 @@
 
 # Genopt: A genetic algorithm powered hyperparameter optimization framework
 [![Python](https://img.shields.io/badge/python-3.6%20%7C%203.7%20%7C%203.8%20%7C%203.9%20%7C%203.10-blue)](https://www.python.org)
-[![pypi](https://img.shields.io/pypi/v/genetist.svg)](https://pypi.python.org/pypi/genopt)
+[![pypi](https://img.shields.io/pypi/v/genopt.svg)](https://pypi.python.org/pypi/genopt)
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
 
 Genopt is a high level framework that helps optimizing functions using the power of genetic algorithms.
@@ -19,7 +19,7 @@ $ pip install genopt
 #defining a fixed set of Parameters for 4 variables
 params = {
     'x': [35, -51, 0, 1, 2, 3, 4, 66, 11, 50, 90],
-    'y': [-100, -51, 0, 7, 32, 31, 4, 51, 121, 50, 90, 1000, 231]
+    'y': [-100, -51, 0, 7, 32, 31, 4, 51, 121, 50, 90, 1000, 231],
     'z': [-10, -51, 0, 12, 2, 43, 43, 5, 1231, 50, 90],
     'k': [-56, -51, 0, 1, 2, 13, 4, 5, 11, 50, 90]
 }
@@ -83,6 +83,7 @@ if __name__ == '__main__':
 ```
 ### 2.5. Start Optimization for Single-Objective Function and Custom Parameters
 ```python
+import numpy as np
 from genopt.environment import Environment
 
 if __name__ == '__main__':
@@ -140,6 +141,7 @@ if __name__ == '__main__':
         score_names=['complex_equation_score', 'simple_equation_score']
     )
 ```
+For multi-objective optimization, `stop_score` must be a list with one value per objective (e.g. `stop_score=[-1000, 50]`). The optimization stops when every objective reaches its stop score.
 ### 2.7. Show Optimization  Results
 ```python
 print(f'EXECUTION TIME={results.execution_time}')

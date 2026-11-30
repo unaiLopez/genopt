@@ -1,3 +1,6 @@
+import os
+import sys
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
 
 import numpy as np
 import pandas as pd
@@ -29,7 +32,7 @@ params = {
 
 #defining an objective function
 def objective(individual):
-    df = pd.read_csv('../datasets/california_housing.csv')
+    df = pd.read_csv(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'datasets', 'california_housing.csv'))
     df = pd.get_dummies(df, drop_first=True, dummy_na=True)
     df.dropna(how='any', axis=0, inplace=True)
     
@@ -72,7 +75,6 @@ if __name__ == '__main__':
     environment = Environment(
         params=params,
         num_population=40,
-        generations=15,
         crossover_type='one-point',
         mutation_type='single-gene',
         prob_mutation=0.25,
@@ -80,7 +82,7 @@ if __name__ == '__main__':
     )
 
     #minimizing the objective function using all the available cores
-    results = environment.optimize(objective=objective, direction='minimize', n_jobs=-1)
+    results = environment.optimize(objective=objective, direction='minimize', num_generations=15, n_jobs=-1)
 
     print()
     print(f'EXECUTION TIME={results.execution_time}')

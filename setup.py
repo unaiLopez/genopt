@@ -4,9 +4,8 @@ with open('README.md') as f:
     long_description = f.read()
 
 INSTALL_REQUIRES = [
-    'numpy==1.21.3',
-    'tqdm==4.64.0',
-    'pandas==1.3.4',
+    'numpy>=1.19',
+    'pandas>=1.1.5',
 ]
 
 VERSION = '0.9.14'
