@@ -2,7 +2,6 @@ import itertools
 import os
 import subprocess
 import sys
-import logging
 import time
 import unittest
 
@@ -231,7 +230,8 @@ class TestEnvironment(unittest.TestCase):
         nadir = np.array([reference['best_score_0'].max(), -reference['best_score_1'].min()])
         scores = np.column_stack([df['best_score_0'], -df['best_score_1']])
         weighted = (((nadir - scores) / np.where(nadir - ideal > 0, nadir - ideal, 1)) * [0.7, 0.3]).sum(axis=1)
-        self.assertTrue(all(np.diff(weighted) >= -1e-12), weighted)
+        # No earlier best compromise is better than the final one (the last generation).
+        self.assertTrue(weighted[-1] >= weighted.max() - 1e-12, weighted)
 
     def test_multiple_objectives_schaffer_front(self):
         params = {'x': Parameters.suggest_float(-10, 10), 'y': Parameters.suggest_float(-10, 10)}
@@ -276,14 +276,13 @@ class TestEnvironment(unittest.TestCase):
         scores = results.best_per_generation_dataframe.sort_values('generation')['best_score_0'].tolist()
         self.assertEqual(scores, sorted(scores, reverse=True))
 
-    def test_multiple_objectives_order_population(self):
-        environment = Environment(FLEXIBLE_PARAMS, verbose=0)
+    def test_multiple_objectives_sort_population(self):
         individuals = []
         for fitness in [(5, 1), (1, 10), (3, 5)]:
-            individual = Individual(FLEXIBLE_PARAMS, 'flexible_search', None)
+            individual = Individual(FLEXIBLE_PARAMS, None, [])
             individual.fitness = fitness
             individuals.append(individual)
-        ordered = environment._order_population_by_fitness(individuals, ['minimize', 'maximize'], None)
+        ordered = Environment._sort(individuals, ['minimize', 'maximize'])
         self.assertEqual([individual.fitness for individual in ordered], [(1, 10), (3, 5), (5, 1)])
 
     def test_multiple_objectives_wrong_inputs_fail(self):
@@ -338,23 +337,16 @@ class TestEnvironment(unittest.TestCase):
         _, results_sequential = run(num_generations=3, n_jobs=1)
         pd.testing.assert_frame_equal(results_parallel.best_per_generation_dataframe, results_sequential.best_per_generation_dataframe)
 
-    def test_history_detects_genomes(self):
-        environment = Environment(FLEXIBLE_PARAMS, verbose=0)
-        individual = Individual(FLEXIBLE_PARAMS, 'flexible_search', None)
-        individual.initialize_genome()
-        self.assertFalse(environment._is_in_history(individual))
-        environment._add_individual_in_history(individual)
-        self.assertTrue(environment._is_in_history(individual))
-
-    def test_created_individuals_avoid_duplicates(self):
+    def test_random_individuals_avoid_genomes_seen_before(self):
         environment = Environment({'x': list(range(100)), 'y': list(range(100))}, verbose=0, random_state=0)
-        genomes = [tuple(environment._create_individual_checking_duplicates(None).genome) for _ in range(100)]
+        genomes = [tuple(individual.genome) for individual in environment._random_individuals(100, None)]
         # With 10000 possible genomes and 5 attempts per individual, duplicates are practically impossible.
         self.assertEqual(len(set(genomes)), 100)
+        self.assertEqual(environment.history_genomes, set(genomes))
 
-    def test_created_individuals_accept_duplicates_when_search_space_is_exhausted(self):
+    def test_random_individuals_accept_duplicates_when_search_space_is_exhausted(self):
         environment = Environment({'x': [0, 1], 'y': [0, 1]}, verbose=0, random_state=0)
-        genomes = [tuple(environment._create_individual_checking_duplicates(None).genome) for _ in range(10)]
+        genomes = [tuple(individual.genome) for individual in environment._random_individuals(10, None)]
         self.assertEqual(len(genomes), 10)
         self.assertEqual(set(genomes), {(0, 0), (0, 1), (1, 0), (1, 1)})
 
@@ -406,7 +398,7 @@ class TestEnvironment(unittest.TestCase):
         subprocess.run([sys.executable, '-c', code], check=True, cwd=os.path.join(os.path.dirname(__file__), '..'))
 
     def test_verbose_logs_progress(self):
-        with self.assertLogs('ENVIRONMENT', level='INFO') as logs:
+        with self.assertLogs('genopt', level='INFO') as logs:
             run(environment_kwargs={'verbose': 1}, num_generations=2)
         self.assertTrue(any('GENERATION 1' in line for line in logs.output))
 

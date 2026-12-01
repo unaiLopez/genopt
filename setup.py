@@ -8,7 +8,7 @@ INSTALL_REQUIRES = [
     'pandas>=1.1.5',
 ]
 
-VERSION = '0.9.14'
+VERSION = '0.10.0'
 
 if __name__ == '__main__':
     setup(

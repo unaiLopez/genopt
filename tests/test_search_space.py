@@ -1,0 +1,116 @@
+import unittest
+import numpy as np
+
+from genopt.individual import Individual
+from genopt.parameters import Parameters
+from genopt.search_space import mutate_gene, random_gene, validate_params
+from genopt.utils import format_duration, random_choice, resolve_weights
+
+
+class TestValidateParams(unittest.TestCase):
+
+    def test_valid_params(self):
+        validate_params({'x': [1, 2, 3], 'y': ['a', 'b'], 'z': np.arange(5), 0: [0, 1]})
+        validate_params({'x': Parameters.suggest_int(1, 10), 'y': Parameters.suggest_categorical(['a']), 'z': Parameters.suggest_float(1, 2)})
+
+    def test_invalid_params_fail(self):
+        for params in [
+            {}, [1, 2], {'x': (1, 2)}, {'x': 3}, {'x': 'abc'}, {'x': [1, 2], 'y': None}, {1.5: [1, 2]}, {'x': []},
+            {'x': {'type': 'bool'}}, {'x': [1, 2], 'y': Parameters.suggest_int(1, 3)}, {'x': Parameters.suggest_int(1, 3), 'y': [1, 2]},
+        ]:
+            with self.assertRaises(ValueError, msg=str(params)):
+                validate_params(params)
+
+
+class TestRandomGene(unittest.TestCase):
+
+    def test_fixed_values_keep_their_types(self):
+        values = [3, 5, 'auto', None]
+        genes = [random_gene(values) for _ in range(200)]
+        self.assertTrue(all(gene in values for gene in genes))
+        self.assertEqual({type(gene) for gene in genes}, {int, str, type(None)})
+
+    def test_flexible_values_are_in_range(self):
+        ints = {int(random_gene(Parameters.suggest_int(-2, 2))) for _ in range(300)}
+        self.assertEqual(ints, {-2, -1, 0, 1, 2})
+        self.assertTrue(all(0.5 <= random_gene(Parameters.suggest_float(0.5, 1.5)) <= 1.5 for _ in range(100)))
+        choices = {random_gene(Parameters.suggest_categorical(['a', 'b'])) for _ in range(100)}
+        self.assertEqual(choices, {'a', 'b'})
+
+
+class TestMutateGene(unittest.TestCase):
+
+    def test_always_returns_a_different_value_of_the_search_space(self):
+        for space, gene in [
+            ([0, 1, 3, 10, -10], 3), (np.arange(5), 2), ([3, 'auto', None], 3),
+            (Parameters.suggest_int(0, 10), 4), (Parameters.suggest_int(-3, -1), -3),
+            (Parameters.suggest_categorical(['a', 'b', 'c', 'd']), 'a'),
+        ]:
+            values = list(space) if not isinstance(space, dict) else space.get('choices', range(space.get('low', 0), space.get('high', 0) + 1))
+            for _ in range(100):
+                new_gene = mutate_gene(gene, space)
+                self.assertNotEqual(new_gene, gene)
+                self.assertIn(new_gene, list(values))
+
+    def test_every_other_int_value_can_be_drawn(self):
+        self.assertEqual({int(mutate_gene(2, Parameters.suggest_int(0, 4))) for _ in range(300)}, {0, 1, 3, 4})
+
+    def test_two_values_are_flipped(self):
+        self.assertEqual(mutate_gene(0, [0, 1]), 1)
+        self.assertEqual(mutate_gene(1, Parameters.suggest_int(0, 1)), 0)
+        self.assertEqual(mutate_gene('hello', Parameters.suggest_categorical(['hello', 'bye'])), 'bye')
+
+    def test_single_possible_value_is_kept(self):
+        self.assertEqual(mutate_gene(7, [7]), 7)
+        self.assertEqual(mutate_gene(4, Parameters.suggest_int(4, 4)), 4)
+        self.assertEqual(mutate_gene('only', Parameters.suggest_categorical(['only'])), 'only')
+
+    def test_float_is_in_range(self):
+        self.assertTrue(all(-10 <= mutate_gene(0.0, Parameters.suggest_float(-10, 20)) <= 20 for _ in range(100)))
+
+
+class TestIndividual(unittest.TestCase):
+    def setUp(self):
+        self.params = {'x': [0, 1, 2, 3, 5], 'y': [11, 12, 13]}
+
+    def test_random_individual(self):
+        for _ in range(50):
+            individual = Individual.random(self.params, None)
+            self.assertEqual(len(individual), 2)
+            self.assertIn(individual.genome[0], self.params['x'])
+            self.assertIn(individual.genome[1], self.params['y'])
+            self.assertIsNone(individual.fitness)
+
+    def test_get_name_genome_genes(self):
+        self.assertEqual(Individual(self.params, None, [1, 12]).get_name_genome_genes(), {'x': 1, 'y': 12})
+
+    def test_calculate_fitness(self):
+        individual = Individual(self.params, lambda genes: genes['x'] + genes['y'], [1, 12])
+        individual.calculate_fitness()
+        self.assertEqual(individual.fitness, 13)
+
+
+class TestUtils(unittest.TestCase):
+
+    def test_random_choice_keeps_types(self):
+        self.assertEqual({type(random_choice([3, 'auto'])) for _ in range(100)}, {int, str})
+
+    def test_resolve_weights(self):
+        self.assertEqual(resolve_weights(None, 2), [0.5, 0.5])
+        self.assertEqual(resolve_weights([0.7, 0.2, 0.1], 3), [0.7, 0.2, 0.1])
+        self.assertEqual(resolve_weights(np.array([0.5, 0.5]), 2), [0.5, 0.5])
+        self.assertEqual(resolve_weights([1.0, 0.0], 2), [1.0, 0.0])
+
+    def test_invalid_weights_fail(self):
+        for weights, number_of_objectives in [([0.5, 0.6], 2), ([1.0], 2), ([1.5, -0.5], 2)]:
+            with self.assertRaises(ValueError):
+                resolve_weights(weights, number_of_objectives)
+
+    def test_format_duration(self):
+        self.assertEqual(format_duration(10), '0 hours 00 minutes 10 seconds')
+        self.assertEqual(format_duration(125.5), '0 hours 02 minutes 05.500000 seconds')
+        self.assertEqual(format_duration(26 * 3600 + 3 * 60 + 4), '26 hours 03 minutes 04 seconds')
+
+
+if __name__ == '__main__':
+    unittest.main()

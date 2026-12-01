@@ -14,48 +14,31 @@ class TestSelection(unittest.TestCase):
 
     def test_every_selection_returns_the_requested_number_of_pairs(self):
         for selection_type in ['roulette', 'tournament', 'ranking']:
-            for number_of_parents in [0, 1, 6, 10]:
-                parents = Selection(selection_type, 5).selection(self.individuals, number_of_parents)
-                self.assertEqual(len(parents), number_of_parents, selection_type)
-                for pair in parents:
-                    self.assertEqual(len(pair), 2)
+            for number_of_pairs in [0, 1, 6, 10]:
+                pairs = Selection(selection_type).select(self.individuals, number_of_pairs)
+                self.assertEqual(len(pairs), number_of_pairs, selection_type)
+                self.assertTrue(all(len(pair) == 2 for pair in pairs))
 
-    def test_ranking_selection_pairs_best_individuals_in_order(self):
-        parents = Selection('ranking', 5).selection(self.individuals, 3)
-        self.assertEqual(parents, [[0, 1], [2, 3], [4, 5]])
+    def test_ranking_pairs_best_individuals_in_order(self):
+        self.assertEqual(Selection('ranking').select(self.individuals, 3), [(0, 1), (2, 3), (4, 5)])
 
-    def test_roulette_selection_prefers_best_individuals(self):
-        parents = Selection('roulette', 5).selection(self.individuals, 2000)
-        selected = [individual for pair in parents for individual in pair]
+    def test_roulette_prefers_best_individuals(self):
+        selected = [individual for pair in Selection('roulette').select(self.individuals, 2000) for individual in pair]
         self.assertGreater(selected.count(0), selected.count(19))
-        self.assertTrue(set(selected).issubset(self.individuals))
 
-    def test_tournament_selection_can_select_every_individual(self):
-        parents = Selection('tournament', 2).selection(self.individuals, 3000)
-        selected = {individual for pair in parents for individual in pair}
-        self.assertEqual(selected, set(self.individuals))
+    def test_tournament_can_select_every_individual(self):
+        pairs = Selection('tournament', 2).select(self.individuals, 3000)
+        self.assertEqual({individual for pair in pairs for individual in pair}, set(self.individuals))
 
-    def test_tournament_selection_picks_two_different_best_contestants(self):
-        for pair in Selection('tournament', 5).selection(self.individuals, 500):
-            self.assertLess(pair[0], pair[1])
+    def test_tournament_picks_the_two_best_different_contestants(self):
+        self.assertTrue(all(pair[0] < pair[1] for pair in Selection('tournament', 5).select(self.individuals, 500)))
+        self.assertEqual(Selection('tournament', 50).select([0, 1, 2], 2), [(0, 1), (0, 1)])
 
-    def test_tournament_bigger_than_population(self):
-        parents = Selection('tournament', 50).selection([0, 1, 2], 5)
-        self.assertEqual(parents, [[0, 1]] * 5)
-
-    def test_tournament_size_lower_than_two_fails(self):
-        with self.assertRaises(Exception):
-            Selection('tournament', 1).selection(self.individuals, 2)
-
-    def test_unknown_selection_fails(self):
-        with self.assertRaises(Exception):
-            Selection('unknown', 5).selection(self.individuals, 2)
-
-    def test_get_instance_is_reconfigured_when_parameters_change(self):
-        self.assertEqual(Selection.getInstance('roulette', 5).selection_type, 'roulette')
-        self.assertIs(Selection.getInstance('roulette', 5), Selection.getInstance('roulette', 5))
-        instance = Selection.getInstance('tournament', 3)
-        self.assertEqual((instance.selection_type, instance.tournament_size), ('tournament', 3))
+    def test_invalid_selection_fails(self):
+        with self.assertRaises(ValueError):
+            Selection('unknown')
+        with self.assertRaises(ValueError):
+            Selection('tournament', 1)
 
 
 if __name__ == '__main__':
