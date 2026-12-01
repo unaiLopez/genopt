@@ -271,9 +271,9 @@ class Environment:
         individuals = self._calculate_population_fitness(individuals, n_jobs)
         individuals = self._order_population_by_fitness(individuals, direction, weights)
 
-        # For multiple objectives, every non dominated solution found is kept and the best solution is the best
-        # compromise of the archive according to the weights.
-        archive = ParetoArchive(direction) if isinstance(direction, list) else None
+        # For multiple objectives, the non dominated solutions found are kept in an archive and the best solution
+        # is the best compromise of the archive according to the weights.
+        archive = ParetoArchive(direction, max_size=self.num_population) if isinstance(direction, list) else None
 
         while True:
             if archive is None:
@@ -303,13 +303,17 @@ class Environment:
                 break
 
             generation += 1
+            previous_individuals = individuals
             elite_individuals = self._get_elite(individuals)
             parents = self._run_selection(individuals)
             individuals = self._run_crossover_with_mutation(parents)
             individuals.extend(elite_individuals)
             individuals = self._create_new_individuals(individuals, objective)
             individuals = self._calculate_population_fitness(individuals, n_jobs)
-            individuals = self._order_population_by_fitness(individuals, direction, weights)
+            if archive is not None:
+                # NSGA-II survival: the best individuals of the previous and the new population survive.
+                individuals = list({id(individual): individual for individual in individuals + previous_individuals}.values())
+            individuals = self._order_population_by_fitness(individuals, direction, weights)[:self.num_population]
 
         end_time = time.time()
         self.results.execution_time = end_time - start_time

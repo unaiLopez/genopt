@@ -21,9 +21,13 @@ def to_minimization_space(fitnesses: Sequence[Sequence[float]], direction: List[
 
 def dominance_matrix(scores_a: np.ndarray, scores_b: np.ndarray) -> np.ndarray:
     """Element [i, j] is True if scores_a[i] dominates scores_b[j]."""
-    a = scores_a[:, None, :]
-    b = scores_b[None, :, :]
-    return (a <= b).all(axis=-1) & (a < b).any(axis=-1)
+    # Objectives are compared one by one: it is much faster than reducing a 3D array over the objectives axis.
+    lower_or_equal = np.ones((len(scores_a), len(scores_b)), dtype=bool)
+    lower = np.zeros((len(scores_a), len(scores_b)), dtype=bool)
+    for k in range(scores_a.shape[1]):
+        lower_or_equal &= scores_a[:, k, None] <= scores_b[None, :, k]
+        lower |= scores_a[:, k, None] < scores_b[None, :, k]
+    return lower_or_equal & lower
 
 
 def non_dominated_sort(scores: np.ndarray) -> List[List[int]]:
@@ -77,29 +81,36 @@ def weighted_sum_scores(scores: np.ndarray, weights: List[float], ideal: np.ndar
     finite range do not discriminate and contribute 0.
     """
     score_range = nadir - ideal
-    valid = np.isfinite(score_range) & (score_range > 0)
     total = np.zeros(len(scores))
-    for k in np.where(valid)[0]:
+    for k in np.where(np.isfinite(score_range))[0]:
         if weights[k] != 0:
-            # Scores outside the reference (e.g. infinite values from NaN objectives) fall below 0 or to -inf.
-            total += weights[k] * (nadir[k] - scores[:, k]) / score_range[k]
+            # With a zero range (every reference solution has the same value) solutions outside the reference
+            # are still ranked by their raw distance to it. Infinite scores (e.g. NaN objectives) give -inf.
+            scale = score_range[k] if score_range[k] > 0 else 1.0
+            total += weights[k] * (nadir[k] - scores[:, k]) / scale
 
     return total
 
 
 class ParetoArchive:
     """
-    Keeps every non dominated solution found during the optimization. An evaluated solution is either stored in
-    the archive or dominated by a solution of the archive, so the best solutions are never lost.
-    Solutions with exactly the same scores are stored only once (the first one found).
+    Keeps the non dominated solutions found during the optimization, up to max_size solutions. When it is full,
+    the most crowded solutions are removed so the front stays well spread. Solutions with exactly the same scores
+    are stored only once (the first one found).
+
+    Solutions returned by best() are protected: they are never removed for crowding and, when a new solution
+    dominates them, the new solution inherits the protection. So a reported best solution is never lost, and every
+    best solution reported is either in the archive or dominated by a solution of the archive.
     """
 
-    def __init__(self, direction: List[str]):
+    def __init__(self, direction: List[str], max_size: int):
         self.direction = direction
+        self.max_size = max_size
         self.genes: List[Dict] = list()
         self.fitnesses: List[Tuple] = list()
         self.generations: List[int] = list()
         self.scores = np.empty((0, len(direction)))
+        self.protected = np.empty(0, dtype=bool)
 
     def __len__(self) -> int:
         return len(self.fitnesses)
@@ -120,18 +131,38 @@ class ParetoArchive:
         candidates = [index for index, dominated in zip(candidates, candidates_dominated) if not dominated]
         candidate_scores = candidate_scores[~candidates_dominated]
 
-        archive_dominated = dominance_matrix(candidate_scores, self.scores).any(axis=0)
-        keep = np.where(~archive_dominated)[0]
-        self.genes = [self.genes[i] for i in keep]
-        self.fitnesses = [self.fitnesses[i] for i in keep]
-        self.generations = [self.generations[i] for i in keep]
-        self.scores = self.scores[keep]
+        dominated_by_candidates = dominance_matrix(candidate_scores, self.scores)
+        inherits_protection = dominated_by_candidates[:, self.protected].any(axis=1)
+        self._keep(~dominated_by_candidates.any(axis=0))
 
-        for index, scores in zip(candidates, candidate_scores):
+        for index in candidates:
             self.genes.append(individuals[index].get_name_genome_genes())
             self.fitnesses.append(tuple(individuals[index].fitness))
             self.generations.append(generation)
         self.scores = np.vstack([self.scores, candidate_scores])
+        self.protected = np.concatenate([self.protected, inherits_protection])
+
+        self._truncate()
+
+    def _truncate(self) -> None:
+        excess = len(self) - self.max_size
+        if excess <= 0:
+            return
+        distances = crowding_distance(self.scores)
+        distances[self.protected] = np.inf
+        most_crowded = np.argsort(distances, kind='stable')[:excess]
+        # Extreme and protected solutions (infinite distance) are always kept, so max_size is a soft limit.
+        keep = np.ones(len(self), dtype=bool)
+        keep[most_crowded[np.isfinite(distances[most_crowded])]] = False
+        self._keep(keep)
+
+    def _keep(self, mask: np.ndarray) -> None:
+        indexes = np.where(mask)[0]
+        self.genes = [self.genes[i] for i in indexes]
+        self.fitnesses = [self.fitnesses[i] for i in indexes]
+        self.generations = [self.generations[i] for i in indexes]
+        self.scores = self.scores[indexes]
+        self.protected = self.protected[indexes]
 
     def _contains_scores(self, scores: Tuple) -> bool:
         return len(self.scores) > 0 and bool((self.scores == np.array(scores)).all(axis=1).any())
@@ -148,8 +179,9 @@ class ParetoArchive:
         return weighted_sum_scores(self.scores, weights, self.ideal, self.nadir)
 
     def best(self, weights: List[float]) -> Tuple[Dict, Tuple]:
-        """Best compromise solution according to the weights."""
+        """Best compromise solution according to the weights. It becomes protected (see the class docstring)."""
         best_index = int(np.argmax(self.weighted_scores(weights)))
+        self.protected[best_index] = True
         return self.genes[best_index], self.fitnesses[best_index]
 
     def to_dataframe(self, weights: List[float], score_names: Union[List[str], None]) -> pd.DataFrame:

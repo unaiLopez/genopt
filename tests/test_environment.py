@@ -12,6 +12,7 @@ import pandas as pd
 from genopt.environment import Environment
 from genopt.individual import Individual
 from genopt.parameters import Parameters
+from genopt.pareto import non_dominated_sort
 
 
 FLEXIBLE_PARAMS = {
@@ -47,6 +48,22 @@ def concave_front(individual):
     f1 = individual['x']
     g = 1 + 9 * individual['y']
     return f1, g * (1 - (f1 / g) ** 2)
+
+
+def zdt1(individual):
+    xs = [individual[f'x{i}'] for i in range(5)]
+    g = 1 + 9 * sum(xs[1:]) / 4
+    return xs[0], g * (1 - np.sqrt(xs[0] / g))
+
+
+def hypervolume_2d(points, reference):
+    # Area dominated by the points (minimization) and bounded by the reference point.
+    area, best_f2 = 0.0, reference[1]
+    for f1, f2 in sorted(point for point in points if point[0] < reference[0] and point[1] < reference[1]):
+        if f2 < best_f2:
+            area += (reference[0] - f1) * (best_f2 - f2)
+            best_f2 = f2
+    return area
 
 
 def two_params_objective(individual):
@@ -168,7 +185,7 @@ class TestEnvironment(unittest.TestCase):
         self.assertEqual((front_row['a'], front_row['b']), tuple(results.best_score))
         self.assertEqual({name: front_row[name] for name in results.best_individual}, results.best_individual)
 
-    def test_multiple_objectives_pareto_front_contains_every_non_dominated_solution_evaluated(self):
+    def test_multiple_objectives_pareto_front_contains_only_non_dominated_solutions(self):
         evaluated = list()
 
         def objective(individual):
@@ -176,12 +193,33 @@ class TestEnvironment(unittest.TestCase):
             evaluated.append(fitness)
             return fitness
 
-        _, results = run(objective=objective, direction=['minimize', 'maximize'], num_generations=10)
+        _, results = run(objective=objective, direction=['minimize', 'maximize'], num_generations=20)
         scores = np.array([[f0, -f1] for f0, f1 in evaluated])
         dominated = ((scores[:, None] <= scores[None]).all(-1) & (scores[:, None] < scores[None]).any(-1)).any(0)
-        expected = {tuple(fitness) for fitness, is_dominated in zip(evaluated, dominated) if not is_dominated}
+        non_dominated = {tuple(fitness) for fitness, is_dominated in zip(evaluated, dominated) if not is_dominated}
         front = set(zip(results.pareto_front_dataframe['best_score_0'], results.pareto_front_dataframe['best_score_1']))
-        self.assertEqual(front, expected)
+        self.assertTrue(front.issubset(non_dominated))
+        self.assertLessEqual(len(front), 20)
+
+    def test_multiple_objectives_population_is_ordered_by_pareto_front(self):
+        _, results = run(objective=multiple_objective, direction=['minimize', 'maximize'], num_generations=3)
+        df = results.last_generation_individuals_dataframe
+        scores = np.column_stack([df['best_score_0'], -df['best_score_1']])
+        ranks = np.empty(len(df))
+        for rank, front in enumerate(non_dominated_sort(scores)):
+            ranks[front] = rank
+        self.assertTrue((np.diff(ranks) >= 0).all(), ranks)
+
+    def test_multiple_objectives_converge_on_zdt1(self):
+        # Hypervolume of the front found for ZDT1 (best possible ~0.87). Pareto ordering with (mu + lambda)
+        # survival reaches ~0.75, a weighted sum ordering or keeping only the elite reach ~0.65.
+        params = {f'x{i}': Parameters.suggest_float(0, 1) for i in range(5)}
+        hypervolumes = list()
+        for seed in range(3):
+            environment = Environment(params, num_population=50, prob_mutation=0.3, verbose=0, random_state=seed)
+            front = environment.optimize(zdt1, ['minimize', 'minimize'], num_generations=60).pareto_front_dataframe
+            hypervolumes.append(hypervolume_2d(zip(front['best_score_0'], front['best_score_1']), (1.1, 1.1)))
+        self.assertGreater(np.mean(hypervolumes), 0.72, hypervolumes)
 
     def test_multiple_objectives_best_compromise_is_not_lost(self):
         # Regression: with population relative normalization, a better compromise found in generation 0 could be
