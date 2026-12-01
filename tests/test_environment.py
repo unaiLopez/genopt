@@ -36,6 +36,19 @@ def multiple_objective(individual):
     return individual['x'] ** 2 + individual['y'] ** 2, individual['k']
 
 
+def schaffer(individual):
+    # Pareto optimal solutions are exactly x in [0, 2].
+    return individual['x'] ** 2, (individual['x'] - 2) ** 2
+
+
+def concave_front(individual):
+    # ZDT2 like problem with a concave Pareto front f2 = 1 - f1^2 (reached when g = 1). A weighted sum population
+    # ordering can only find the two extremes of a concave front.
+    f1 = individual['x']
+    g = 1 + 9 * individual['y']
+    return f1, g * (1 - (f1 / g) ** 2)
+
+
 def two_params_objective(individual):
     return individual['x'] ** 2 + individual['y'] ** 2
 
@@ -146,6 +159,69 @@ class TestEnvironment(unittest.TestCase):
             _, results = run(objective=lambda individual: container(multiple_objective(individual)), direction=['minimize', 'maximize'], score_names=['a', 'b'])
             self.assertEqual(len(results.best_score), 2)
             self.assertIn('a', results.last_generation_individuals_dataframe.columns)
+
+    def test_multiple_objectives_best_score_matches_tables(self):
+        _, results = run(objective=multiple_objective, direction=['minimize', 'maximize'], weights=[0.7, 0.3], score_names=['a', 'b'], num_generations=15)
+        best_row = results.best_per_generation_dataframe.iloc[0]
+        front_row = results.pareto_front_dataframe.iloc[0]
+        self.assertEqual((best_row['a'], best_row['b']), tuple(results.best_score))
+        self.assertEqual((front_row['a'], front_row['b']), tuple(results.best_score))
+        self.assertEqual({name: front_row[name] for name in results.best_individual}, results.best_individual)
+
+    def test_multiple_objectives_pareto_front_contains_every_non_dominated_solution_evaluated(self):
+        evaluated = list()
+
+        def objective(individual):
+            fitness = multiple_objective(individual)
+            evaluated.append(fitness)
+            return fitness
+
+        _, results = run(objective=objective, direction=['minimize', 'maximize'], num_generations=10)
+        scores = np.array([[f0, -f1] for f0, f1 in evaluated])
+        dominated = ((scores[:, None] <= scores[None]).all(-1) & (scores[:, None] < scores[None]).any(-1)).any(0)
+        expected = {tuple(fitness) for fitness, is_dominated in zip(evaluated, dominated) if not is_dominated}
+        front = set(zip(results.pareto_front_dataframe['best_score_0'], results.pareto_front_dataframe['best_score_1']))
+        self.assertEqual(front, expected)
+
+    def test_multiple_objectives_best_compromise_is_not_lost(self):
+        # Regression: with population relative normalization, a better compromise found in generation 0 could be
+        # dropped because outliers of later populations changed the normalization.
+        _, results = run(objective=multiple_objective, direction=['minimize', 'maximize'], weights=[0.7, 0.3], num_generations=20)
+        df = results.best_per_generation_dataframe.sort_values('generation')
+        reference = results.pareto_front_dataframe
+        ideal = np.array([reference['best_score_0'].min(), -reference['best_score_1'].max()])
+        nadir = np.array([reference['best_score_0'].max(), -reference['best_score_1'].min()])
+        scores = np.column_stack([df['best_score_0'], -df['best_score_1']])
+        weighted = (((nadir - scores) / np.where(nadir - ideal > 0, nadir - ideal, 1)) * [0.7, 0.3]).sum(axis=1)
+        self.assertTrue(all(np.diff(weighted) >= -1e-12), weighted)
+
+    def test_multiple_objectives_schaffer_front(self):
+        params = {'x': Parameters.suggest_float(-10, 10), 'y': Parameters.suggest_float(-10, 10)}
+        _, results = run(params, objective=schaffer, direction=['minimize', 'minimize'], num_generations=40,
+                         environment_kwargs={'num_population': 40, 'prob_mutation': 0.5})
+        x = results.pareto_front_dataframe['x']
+        # The front found is an approximation, so points slightly outside [0, 2] can still be non dominated.
+        self.assertTrue(((x >= -0.05) & (x <= 2.05)).all(), x.tolist())
+        self.assertLess(x.min(), 0.2)
+        self.assertGreater(x.max(), 1.8)
+        self.assertTrue(((x > 0.5) & (x < 1.5)).any())
+
+    def test_multiple_objectives_concave_front_is_covered(self):
+        params = {'x': Parameters.suggest_float(0, 1), 'y': Parameters.suggest_float(0, 1)}
+        _, results = run(params, objective=concave_front, direction=['minimize', 'minimize'], num_generations=40,
+                         environment_kwargs={'num_population': 40, 'prob_mutation': 0.5})
+        f1 = results.pareto_front_dataframe['best_score_0']
+        self.assertTrue(((f1 > 0.3) & (f1 < 0.7)).any(), f1.tolist())
+        self.assertLess(f1.min(), 0.1)
+        self.assertGreater(f1.max(), 0.9)
+
+    def test_negative_weights_fail(self):
+        with self.assertRaises(Exception):
+            run(objective=multiple_objective, direction=['minimize', 'maximize'], weights=[1.5, -0.5])
+
+    def test_single_objective_has_empty_pareto_front(self):
+        _, results = run()
+        self.assertTrue(results.pareto_front_dataframe.empty)
 
     def test_multiple_objectives_with_default_weights_and_names(self):
         _, results = run(objective=multiple_objective, direction=['minimize', 'maximize'])

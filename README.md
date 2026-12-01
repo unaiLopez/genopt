@@ -141,7 +141,11 @@ if __name__ == '__main__':
         score_names=['complex_equation_score', 'simple_equation_score']
     )
 ```
-For multi-objective optimization, `stop_score` must be a list with one value per objective (e.g. `stop_score=[-1000, 50]`). The optimization stops when every objective reaches its stop score.
+#### How multi-objective optimization works
+- The population is ranked with Pareto dominance (non-dominated sorting and crowding distance, as in NSGA-II). A solution is better than another only if it is at least as good in every objective and better in one, so the ranking does not depend on the scale of each objective or on outliers.
+- Every non-dominated solution found during the optimization is kept in `results.pareto_front_dataframe`, so good trade-offs are never lost.
+- `weights` (positive values that sum up to 1) do not steer the search. They only choose the best compromise of the Pareto front: each objective is normalized between its best and worst value in the final Pareto front and the solution with the highest weighted sum is returned as `results.best_individual` and `results.best_score`. The same reference is used to sort `results.best_per_generation_dataframe`, so its first row is always the best solution.
+- `stop_score` must be a list with one value per objective (e.g. `stop_score=[-1000, 50]`). The optimization stops when the best compromise reaches every stop score.
 ### 2.7. Show Optimization  Results
 ```python
 print(f'EXECUTION TIME={results.execution_time}')
@@ -151,4 +155,7 @@ print('BEST PER GENERATION:')
 print(results.best_per_generation_dataframe)
 print('LAST GENERATION INDIVIDUALS:')
 print(results.last_generation_individuals_dataframe)
+#only for multi-objective optimization
+print('PARETO FRONT:')
+print(results.pareto_front_dataframe)
 ```

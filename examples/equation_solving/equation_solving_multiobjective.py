@@ -60,3 +60,5 @@ if __name__ == '__main__':
     print(results.last_generation_individuals_dataframe)
 
     
+    print('PARETO FRONT:')
+    print(results.pareto_front_dataframe)

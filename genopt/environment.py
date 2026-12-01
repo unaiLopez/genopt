@@ -12,7 +12,8 @@ from genopt.mutation import Mutation
 from genopt.individual import Individual
 from genopt.datatype_inference import DataTypeInference
 from genopt.results import Results
-from genopt.utils import define_weights_by_default_if_not_defined, normalize_best_score_by_index, calculate_weighted_sum_score_by_index, get_logger
+from genopt.utils import define_weights_by_default_if_not_defined, get_logger
+from genopt.pareto import ParetoArchive, pareto_order, to_minimization_space
 
 
 MAX_GENERATIONS = 999999999999999
@@ -113,21 +114,15 @@ class Environment:
         return new_individuals
 
     def _order_population_by_multiple_fitness(self, individuals: List[Individual], direction: List[str], weights: List[Union[int, float]]) -> List[Individual]:
-        weights = define_weights_by_default_if_not_defined(weights, direction)
+        # Individuals are ordered by Pareto front and, inside each front, by crowding distance (NSGA-II). The order
+        # only depends on dominance relations, so it does not change with the scale of the objectives or with the
+        # rest of the population. Weights are not used here: they only choose the best compromise solution.
         for individual in individuals:
             if not isinstance(individual.fitness, (list, tuple, np.ndarray)) or len(individual.fitness) != len(direction):
                 raise Exception(f'Direction and weights do not match number of fitness values.')
-        number_of_fitnesses = len(direction)
-        df_ranks = pd.DataFrame({'idx_individual': range(len(individuals))})
-        for i in range(number_of_fitnesses):
-            df_ranks[f'best_score_{i}'] = [individual.fitness[i] for individual in individuals]
-            df_ranks = normalize_best_score_by_index(df_ranks, direction, i)
-            df_ranks = calculate_weighted_sum_score_by_index(df_ranks, weights, i)
-        df_ranks_sorted = df_ranks.sort_values(['overall_best_score'], ascending=False, kind='stable')
-        idx_individuals = df_ranks_sorted['idx_individual'].values
-        individuals = [individuals[i] for i in idx_individuals]
+        scores = to_minimization_space([individual.fitness for individual in individuals], direction)
 
-        return individuals
+        return [individuals[i] for i in pareto_order(scores)]
 
     def _order_population_by_single_fitness(self, individuals: List[Individual], direction: str):
         if direction == 'maximize':
@@ -276,16 +271,27 @@ class Environment:
         individuals = self._calculate_population_fitness(individuals, n_jobs)
         individuals = self._order_population_by_fitness(individuals, direction, weights)
 
+        # For multiple objectives, every non dominated solution found is kept and the best solution is the best
+        # compromise of the archive according to the weights.
+        archive = ParetoArchive(direction) if isinstance(direction, list) else None
+
         while True:
-            best_individual = individuals[0].get_name_genome_genes()
-            best_score = individuals[0].fitness
+            if archive is None:
+                best_individual = individuals[0].get_name_genome_genes()
+                best_score = individuals[0].fitness
+                stop_score_criteria = self._check_stop_score(stop_score, best_score, direction)
+            else:
+                archive.update(individuals, generation)
+                best_individual, best_score = archive.best(weights)
+                stop_score_criteria = self._check_stop_score(stop_score, best_score, direction)
             self.results.add_generation_results(generation, best_score, best_individual)
 
             stop_timeout_criteria = self._check_stop_timeout(timeout, start_time)
-            stop_score_criteria = self._check_stop_score(stop_score, best_score, direction)
             stop_num_generations_criteria = self._check_num_generations_criteria(num_generations, generation)
             if self.verbose >= 1:
                 logger.info(f'THE BEST SOLUTION IN GENERATION {generation} IS {best_individual} WITH A SCORE OF {best_score}')
+                if archive is not None:
+                    logger.info(f'PARETO FRONT SIZE IN GENERATION {generation} IS {len(archive)}')
                 if stop_timeout_criteria:
                     logger.info('TIMEOUT STOP CRITERIA SATISFIED.')
                 if stop_score_criteria:
@@ -310,6 +316,12 @@ class Environment:
         self.results.best_score = best_score
         self.results.best_individual = best_individual
         self.results.create_last_generation_individuals_dataframe(generation, individuals, score_names)
-        self.results.sort_best_per_generation_dataframe(direction, weights, score_names)
+        if archive is None:
+            self.results.sort_best_per_generation_dataframe(direction, weights, score_names)
+        else:
+            # Every table is scored with the same fixed reference (the final Pareto front), so the best solution
+            # is also the first row of the best per generation dataframe.
+            self.results.pareto_front_dataframe = archive.to_dataframe(weights, score_names)
+            self.results.sort_best_per_generation_dataframe(direction, weights, score_names, reference=(archive.ideal, archive.nadir))
 
         return self.results

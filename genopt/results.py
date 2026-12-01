@@ -1,9 +1,10 @@
 import numpy as np
 import pandas as pd
 
-from typing import Union, List
+from typing import Union, List, Tuple
 from genopt.individual import Individual
-from genopt.utils import rename_best_score_name_by_index, define_weights_by_default_if_not_defined, calculate_weighted_sum_score_by_index, normalize_best_score_by_index
+from genopt.utils import rename_best_score_name_by_index, define_weights_by_default_if_not_defined
+from genopt.pareto import to_minimization_space, weighted_sum_scores
 
 SCORE_COLUMN_DEFAULT_NAME = 'best_score'
 
@@ -19,6 +20,7 @@ class Results:
         self._execution_time = None
         self._last_generation_individuals_dataframe = pd.DataFrame()
         self._best_per_generation_dataframe = pd.DataFrame()
+        self._pareto_front_dataframe = pd.DataFrame()
 
     @property
     def best_score(self):
@@ -39,6 +41,16 @@ class Results:
     @property
     def best_per_generation_dataframe(self):
         return self._best_per_generation_dataframe
+
+    @property
+    def pareto_front_dataframe(self):
+        # Every non dominated solution found in a multiple objective optimization, from the best to the worst
+        # compromise according to the weights. Empty for single objective optimizations.
+        return self._pareto_front_dataframe
+
+    @pareto_front_dataframe.setter
+    def pareto_front_dataframe(self, pareto_front_dataframe):
+        self._pareto_front_dataframe = pareto_front_dataframe
 
     @best_score.setter
     def best_score(self, best_score):
@@ -114,25 +126,30 @@ class Results:
                 SCORE_COLUMN_DEFAULT_NAME: score_names
             }, inplace=True)
 
-    def _sort_best_per_generation_dataframe_by_multiple_objectives(self, direction: List[str], weights: Union[List[float], None], score_names: Union[List[str], None]) -> None:
+    def _sort_best_per_generation_dataframe_by_multiple_objectives(self, direction: List[str], weights: Union[List[float], None], score_names: Union[List[str], None], reference: Union[Tuple[np.ndarray, np.ndarray], None] = None) -> None:
         weights = define_weights_by_default_if_not_defined(weights, direction)
         number_of_fitnesses = len(self.best_per_generation_dataframe[SCORE_COLUMN_DEFAULT_NAME].iloc[0])
         if number_of_fitnesses != len(direction):
             raise Exception(f'Direction and weights do not match number of fitness values.')
         if score_names is not None and number_of_fitnesses != len(score_names):
             raise Exception(f'Score_names does not match number of fitness values.')
+        for single_direction in direction:
+            if single_direction not in ('minimize', 'maximize'):
+                raise Exception(f'Direction {single_direction} is not supported.')
         df = self.best_per_generation_dataframe
+        scores = to_minimization_space(df[SCORE_COLUMN_DEFAULT_NAME].tolist(), direction)
+        # The reference (ideal and nadir points) must be the same one used to choose the best solution so that
+        # rows are comparable. Without reference, the rows of the dataframe are the reference.
+        ideal, nadir = reference if reference is not None else (scores.min(axis=0), scores.max(axis=0))
+        overall_best_score = weighted_sum_scores(scores, weights, np.asarray(ideal), np.asarray(nadir))
         for i in range(number_of_fitnesses):
             df[f'best_score_{i}'] = df[SCORE_COLUMN_DEFAULT_NAME].apply(lambda best_score: best_score[i])
-            df = normalize_best_score_by_index(df, direction, i)
-            df = calculate_weighted_sum_score_by_index(df, weights, i)
             df = rename_best_score_name_by_index(df, score_names, i)
-            df.drop(f'normalized_best_score_{i}', axis=1, inplace=True)
-        df = df.sort_values(by='overall_best_score', ascending=False, kind='stable')
-        df.drop([SCORE_COLUMN_DEFAULT_NAME, 'overall_best_score'], axis=1, inplace=True)
+        df = df.iloc[np.argsort(-overall_best_score, kind='stable')]
+        df.drop([SCORE_COLUMN_DEFAULT_NAME], axis=1, inplace=True)
         self.best_per_generation_dataframe = df
 
-    def sort_best_per_generation_dataframe(self, direction: Union[str, List[str]], weights: Union[List[float], None] = None, score_names: Union[str, List[str]] = None) -> None:
+    def sort_best_per_generation_dataframe(self, direction: Union[str, List[str]], weights: Union[List[float], None] = None, score_names: Union[str, List[str]] = None, reference: Union[Tuple[np.ndarray, np.ndarray], None] = None) -> None:
         if isinstance(direction, str):
             if isinstance(score_names, str) or score_names is None:
                 self._sort_best_per_generation_dataframe_by_single_objective(direction, score_names)
@@ -140,7 +157,7 @@ class Results:
                 raise Exception(f'Score_names must be string or None type for single objective optimization.')
         elif isinstance(direction, list):
             if (isinstance(weights, list) or weights is None) and (isinstance(score_names, list) or score_names is None):
-                self._sort_best_per_generation_dataframe_by_multiple_objectives(direction, weights, score_names)
+                self._sort_best_per_generation_dataframe_by_multiple_objectives(direction, weights, score_names, reference)
             else:
                 raise Exception(f'Weights and score_names must be list or None type for multiple objective optimization.')
         else:

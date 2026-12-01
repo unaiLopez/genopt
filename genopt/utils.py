@@ -66,6 +66,8 @@ def define_weights_by_default_if_not_defined(weights: Union[List[float], None], 
         logger.warning(f'Weights value is None. Weights will be defined as {weights}.')
     elif len(weights) != len(direction):
         raise Exception(f'Direction length does not match weights length.')
+    elif any(weight < 0 for weight in weights):
+        raise Exception(f'Weights must be positive or zero.')
     elif not np.isclose(np.sum(weights), 1):
         raise Exception(f'Weights must sum up to 1.')
 
