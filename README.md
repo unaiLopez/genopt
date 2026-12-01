@@ -119,7 +119,7 @@ python -m pytest tests          # or: sh tests/run_tests.sh
 python docs/scripts/make_figures.py   # regenerates the documentation figures (needs matplotlib)
 ```
 
-Every pull request is tested on Python 3.8 to 3.13. Merging to `master` publishes the new version to PyPI: see
+Every pull request is tested on Python 3.10 to 3.14. Merging to `master` publishes the new version to PyPI: see
 [Releasing](docs/releasing.md).
 
 ## License

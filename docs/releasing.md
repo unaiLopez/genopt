@@ -6,7 +6,7 @@ Releases are automated by the [CI/CD workflow](../.github/workflows/ci-cd.yml).
 
 ```mermaid
 flowchart LR
-    A[Pull request to master] --> B[lint + tests on Python 3.8-3.13 + build]
+    A[Pull request to master] --> B[lint + tests on Python 3.10-3.14 + build]
     B -- merge --> C[Same checks on master]
     C --> D{Version already<br/>on PyPI?}
     D -- no --> E[Publish to PyPI]

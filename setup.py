@@ -4,8 +4,8 @@ with open('README.md') as f:
     long_description = f.read()
 
 INSTALL_REQUIRES = [
-    'numpy>=1.19',
-    'pandas>=1.1.5',
+    'numpy>=1.21.3',
+    'pandas>=1.3.4',
 ]
 
 VERSION = '0.10.0'
@@ -24,15 +24,14 @@ if __name__ == '__main__':
         packages=['genopt'],
         include_package_data=True,
         install_requires=INSTALL_REQUIRES,
-        python_requires='>=3.8',
+        python_requires='>=3.10',
         classifiers=[
             'Programming Language :: Python :: 3',
-            'Programming Language :: Python :: 3.8',
-            'Programming Language :: Python :: 3.9',
             'Programming Language :: Python :: 3.10',
             'Programming Language :: Python :: 3.11',
             'Programming Language :: Python :: 3.12',
             'Programming Language :: Python :: 3.13',
+            'Programming Language :: Python :: 3.14',
             'Operating System :: OS Independent',
         ],
     )
