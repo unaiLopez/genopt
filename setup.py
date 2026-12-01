@@ -24,5 +24,15 @@ if __name__ == '__main__':
         packages=['genopt'],
         include_package_data=True,
         install_requires=INSTALL_REQUIRES,
-        python_requires='>=3.6'
+        python_requires='>=3.8',
+        classifiers=[
+            'Programming Language :: Python :: 3',
+            'Programming Language :: Python :: 3.8',
+            'Programming Language :: Python :: 3.9',
+            'Programming Language :: Python :: 3.10',
+            'Programming Language :: Python :: 3.11',
+            'Programming Language :: Python :: 3.12',
+            'Programming Language :: Python :: 3.13',
+            'Operating System :: OS Independent',
+        ],
     )

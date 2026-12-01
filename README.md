@@ -2,7 +2,8 @@
 
 # Genopt: optimization with genetic algorithms
 
-[![Python](https://img.shields.io/badge/python-3.6%20%7C%203.7%20%7C%203.8%20%7C%203.9%20%7C%203.10-blue)](https://www.python.org)
+[![CI/CD](https://github.com/unaiLopez/genopt/actions/workflows/ci-cd.yml/badge.svg)](https://github.com/unaiLopez/genopt/actions/workflows/ci-cd.yml)
+[![Python](https://img.shields.io/pypi/pyversions/genopt.svg)](https://pypi.python.org/pypi/genopt)
 [![pypi](https://img.shields.io/pypi/v/genopt.svg)](https://pypi.python.org/pypi/genopt)
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
 
@@ -117,6 +118,9 @@ pip install -r requirements.txt
 python -m pytest tests          # or: sh tests/run_tests.sh
 python docs/scripts/make_figures.py   # regenerates the documentation figures (needs matplotlib)
 ```
+
+Every pull request is tested on Python 3.8 to 3.13. Merging to `master` publishes the new version to PyPI: see
+[Releasing](docs/releasing.md).
 
 ## License
 
