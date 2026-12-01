@@ -4,56 +4,37 @@ import numpy as np
 from typing import List, Tuple
 from genopt.individual import Individual
 
+SELECTION_TYPES = ('roulette', 'tournament', 'ranking')
+
+
 class Selection:
-    __instance = None
+    """Chooses pairs of parents. Individuals must be ordered from best to worst."""
 
-    @staticmethod
-    def getInstance(selection_type: str, tournament_size: int):
-        if Selection.__instance == None:
-            Selection(selection_type, tournament_size)
-        return Selection.__instance 
-
-    def __init__(self, selection_type: str, tournament_size: int):
-        Selection.__instance = self
+    def __init__(self, selection_type: str, tournament_size: int = 5):
+        if selection_type not in SELECTION_TYPES:
+            raise ValueError(f'Selection {selection_type} not supported. Must be one of {SELECTION_TYPES}.')
+        if selection_type == 'tournament' and tournament_size < 2:
+            raise ValueError(f'Tournament size must be at least 2. Got {tournament_size}.')
         self.selection_type = selection_type
         self.tournament_size = tournament_size
 
-    def _roulette_selection(self, individuals: List[Individual], number_of_parents: int) -> List[Tuple[Individual, Individual]]:
-        all_parents = list()
-        for _ in range(number_of_parents):
-            weights = np.arange(len(individuals), 0, step=-1)
-            parents = random.choices(
-                population=individuals,
-                weights=weights,
-                k=2
-            )
-            all_parents.append(parents)
+    def select(self, individuals: List[Individual], number_of_pairs: int) -> List[Tuple[Individual, Individual]]:
+        select_pair = {'roulette': self._roulette, 'tournament': self._tournament, 'ranking': self._ranking}[self.selection_type]
+        return [select_pair(individuals, i) for i in range(number_of_pairs)]
 
-        return all_parents
+    @staticmethod
+    def _roulette(individuals: List[Individual], _) -> Tuple[Individual, Individual]:
+        # The probability of being selected decreases linearly with the rank.
+        parent_1, parent_2 = random.choices(individuals, weights=range(len(individuals), 0, -1), k=2)
+        return parent_1, parent_2
 
-    def _tournament_selection(self, individuals: List[Individual], number_of_parents: int) -> List[Tuple[Individual, Individual]]:
-        all_parents = list()
-        for _ in range(number_of_parents):
-            indexes = sorted(np.random.randint(0, len(individuals) - 1, size=self.tournament_size))
-            all_parents.append([individuals[indexes[0]], individuals[indexes[1]]])
+    def _tournament(self, individuals: List[Individual], _) -> Tuple[Individual, Individual]:
+        # Distinct random contestants. As individuals are ordered, the two lowest indexes win.
+        size = min(self.tournament_size, len(individuals))
+        winners = sorted(np.random.choice(len(individuals), size=size, replace=False))[:2]
+        return individuals[winners[0]], individuals[winners[-1]]
 
-        return all_parents
-    
-    def _ranking_selection(self, individuals: List[Individual], number_of_parents: int) -> List[Tuple[Individual, Individual]]:
-        all_parents = list()
-        parent_individual = iter(range(number_of_parents))
-        parents = zip(parent_individual, parent_individual)
-        for parent_index_1, parent_index_2 in parents:
-            all_parents.append([individuals[parent_index_1], individuals[parent_index_2]])
-        
-        return all_parents
-
-    def selection(self, individuals: List[Individual], number_of_parents: int) -> List[Individual]:
-        if self.selection_type == 'tournament':
-            return self._tournament_selection(individuals, number_of_parents)
-        elif self.selection_type == 'roulette':
-            return self._roulette_selection(individuals, number_of_parents)
-        elif self.selection_type == 'ranking':
-            return self._ranking_selection(individuals, number_of_parents)
-        else:
-            raise Exception(f'Selection {self.selection_type} not supported.')
+    @staticmethod
+    def _ranking(individuals: List[Individual], pair_index: int) -> Tuple[Individual, Individual]:
+        # Best ranked individuals are paired in order: (1st, 2nd), (3rd, 4th), ...
+        return individuals[(2 * pair_index) % len(individuals)], individuals[(2 * pair_index + 1) % len(individuals)]

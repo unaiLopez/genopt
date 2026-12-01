@@ -1,5 +1,6 @@
+import os
 import sys
-sys.path.append('../')
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
 from genopt.environment import Environment #pip install genopt
 from genopt.parameters import Parameters
 
@@ -59,3 +60,5 @@ if __name__ == '__main__':
     print(results.last_generation_individuals_dataframe)
 
     
+    print('PARETO FRONT:')
+    print(results.pareto_front_dataframe)

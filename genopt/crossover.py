@@ -1,94 +1,46 @@
 import numpy as np
 
-from copy import copy
-from typing import Tuple
+from typing import List, Tuple
 from genopt.individual import Individual
 
-class Crossover:
-    __instance = None
+CROSSOVER_POINTS = {'one-point': 1, 'two-point': 2, 'three-point': 3, 'uniform': 0}
 
-    @staticmethod
-    def getInstance(crossover_type: str):
-        if Crossover.__instance == None:
-            Crossover(crossover_type)
-        return Crossover.__instance 
+
+class Crossover:
+    """Combines the genomes of two parents into two children."""
 
     def __init__(self, crossover_type: str):
-        Crossover.__instance = self
+        if crossover_type not in CROSSOVER_POINTS:
+            raise ValueError(f'Crossover {crossover_type} not supported. Must be one of {tuple(CROSSOVER_POINTS)}.')
         self.crossover_type = crossover_type
+        self.number_of_points = CROSSOVER_POINTS[crossover_type]
 
-    def _one_point_crossover(self, parent_1: Individual, parent_2: Individual) -> Tuple[Individual, Individual]:
-        point = np.random.randint(1, len(parent_1) - 1)
-        
-        child_1_genome = parent_1.genome[:point] + parent_2.genome[point:]
-        child_2_genome = parent_2.genome[:point] + parent_1.genome[point:]
-        
-        child_1 = copy(parent_1)
-        child_2 = copy(parent_2)
-        child_1.genome = child_1_genome
-        child_2.genome = child_2_genome
-        
-        return child_1, child_2
-        
-    def _two_point_crossover(self, parent_1: Individual, parent_2: Individual) -> Tuple[Individual, Individual]:
-        max_points = len(parent_1) - 2
-        if max_points < 2:
-            raise Exception(f'Too much points tried. Try less points for the crossover.')
-        else:     
-            points = sorted(np.random.randint(1, len(parent_1) - 1, size=2))
-            point_1 = points[0]
-            point_2 = points[1]
-            
-            child_1_genome = parent_1.genome[:point_1] + parent_2.genome[point_1:point_2] + parent_1.genome[point_2:]
-            child_2_genome = parent_2.genome[:point_1] + parent_1.genome[point_1:point_2] + parent_2.genome[point_2:]
+    @property
+    def min_genes(self) -> int:
+        return self.number_of_points + 1
 
-            child_1 = copy(parent_1)
-            child_2 = copy(parent_2)
-            child_1.genome = child_1_genome
-            child_2.genome = child_2_genome
-        
-        return child_1, child_2
-    
-    def _three_point_crossover(self, parent_1: Individual, parent_2: Individual) -> Tuple[Individual, Individual]:
-        max_points = len(parent_1) - 2
-        if max_points < 3:
-            raise Exception(f'Too much points tried. Try less points for the crossover.')
-        else:
-            points = sorted(np.random.randint(1, len(parent_1) - 1, size=3))
-            point_1 = points[0]
-            point_2 = points[1]
-            point_3 = points[2]
-
-            child_1_genome = parent_1.genome[:point_1] + parent_2.genome[point_1:point_2] + parent_1.genome[point_2:point_3] +  parent_2.genome[point_3:]
-            child_2_genome = parent_2.genome[:point_1] + parent_1.genome[point_1:point_2] + parent_2.genome[point_2:point_3] +  parent_1.genome[point_3:]
-
-            child_1 = copy(parent_1)
-            child_2 = copy(parent_2)
-            child_1.genome = child_1_genome
-            child_2.genome = child_2_genome
-        
-        return child_1, child_2
-    
-    def _uniform_crossover(self, parent_1: Individual, parent_2: Individual) -> Tuple[Individual, Individual]:
-        parents_genome = list(zip(*[parent_1.genome, parent_2.genome]))
-        child_1_genome = list([np.random.choice(genome) for genome in parents_genome])
-        child_2_genome = list([np.random.choice(genome) for genome in parents_genome])
-
-        child_1 = copy(parent_1)
-        child_2 = copy(parent_2)
-        child_1.genome = child_1_genome
-        child_2.genome = child_2_genome
-
-        return child_1, child_2
-        
     def crossover(self, parent_1: Individual, parent_2: Individual) -> Tuple[Individual, Individual]:
-        if self.crossover_type == 'one-point':
-            return self._one_point_crossover(parent_1, parent_2)
-        elif self.crossover_type == 'two-point':
-            return self._two_point_crossover(parent_1, parent_2)
-        elif self.crossover_type == 'three-point':
-            return self._three_point_crossover(parent_1, parent_2)
-        elif self.crossover_type == 'uniform':
-            return self._uniform_crossover(parent_1, parent_2)
+        if len(parent_1) < self.min_genes:
+            raise ValueError(f'Crossover {self.crossover_type} needs at least {self.min_genes} genes. Got {len(parent_1)}.')
+        if self.crossover_type == 'uniform':
+            genomes = self._uniform(parent_1.genome, parent_2.genome)
         else:
-            raise Exception(f'Crossover {self.crossover_type} not supported.')
+            genomes = self._n_point(parent_1.genome, parent_2.genome)
+        return tuple(Individual(parent_1.params, parent_1.objective, genome) for genome in genomes)
+
+    def _n_point(self, genome_1: list, genome_2: list) -> Tuple[List, List]:
+        # Distinct cut points in 1..n-1, so every segment has at least one gene. Segments alternate parents.
+        points = sorted(np.random.choice(np.arange(1, len(genome_1)), size=self.number_of_points, replace=False))
+        child_1, child_2 = list(), list()
+        for segment, (start, end) in enumerate(zip([0] + points, points + [len(genome_1)])):
+            first, second = (genome_1, genome_2) if segment % 2 == 0 else (genome_2, genome_1)
+            child_1 += list(first[start:end])
+            child_2 += list(second[start:end])
+        return child_1, child_2
+
+    @staticmethod
+    def _uniform(genome_1: list, genome_2: list) -> Tuple[List, List]:
+        # Every gene comes from a random parent. Genes are picked by index to keep their type.
+        def child():
+            return [genes[np.random.randint(2)] for genes in zip(genome_1, genome_2)]
+        return child(), child()

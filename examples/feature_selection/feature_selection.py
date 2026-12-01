@@ -1,52 +1,45 @@
-from tensorflow.keras.datasets import mnist
-from sklearn.metrics import accuracy_score
+"""
+Multi-objective feature selection: maximize the accuracy of a decision tree while minimizing the number of
+features it uses. Every gene is 1 (use the feature) or 0 (drop it).
+Requires scikit-learn.
+"""
+import os
+import sys
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
+
+import numpy as np
+from sklearn.datasets import load_digits
+from sklearn.model_selection import cross_val_score
 from sklearn.tree import DecisionTreeClassifier
 
-from genopt.environment import Environment #pip install genopt
+from genopt.environment import Environment  # pip install genopt
 
-(X_train, y_train), (X_test, y_test) = mnist.load_data()
+X, y = load_digits(return_X_y=True)
 
-X_train = X_train.reshape(X_train.shape[0], X_train.shape[1] * X_train.shape[2])
-X_test = X_test.reshape(X_test.shape[0], X_test.shape[1] * X_test.shape[2])
-num_columns = X_train.shape[1]
+# One binary param per feature (8x8 pixel images: 64 features).
+params = {f'pixel_{i}': [0, 1] for i in range(X.shape[1])}
 
-params = dict()
-for i in range(num_columns):
-    params[i] = [0, 1]
 
 def objective(individual):
-    (X_train, y_train), (X_test, y_test) = mnist.load_data()
+    mask = np.array(list(individual.values()), dtype=bool)
+    if not mask.any():
+        return 0.0, 0
+    accuracy = float(cross_val_score(DecisionTreeClassifier(random_state=0), X[:, mask], y, cv=3).mean())
+    return accuracy, int(mask.sum())
 
-    X_train = X_train.reshape(X_train.shape[0], X_train.shape[1] * X_train.shape[2])
-    X_test = X_test.reshape(X_test.shape[0], X_test.shape[1] * X_test.shape[2])
-    columns_mask = [item[1] for item in individual.items()]
-    X_train = X_train[:, columns_mask]
-    X_test = X_test[:, columns_mask]
-
-    model = DecisionTreeClassifier()
-    model.fit(X_train, y_train)
-    predictions = model.predict(X_test)
-    
-    return accuracy_score(y_test, predictions)
 
 if __name__ == '__main__':
-    environment = Environment(
-        params=params,
-        num_population=100,
-        generations=25,
-        crossover_type='three-point',
-        mutation_type='single-gene',
-        prob_mutation=0.25,
-        verbose=2
+    environment = Environment(params=params, num_population=50, crossover_type='uniform', prob_mutation=0.3, random_state=42)
+    results = environment.optimize(
+        objective=objective,
+        direction=['maximize', 'minimize'],
+        weights=[0.8, 0.2],
+        score_names=['accuracy', 'number_of_features'],
+        num_generations=20,
+        n_jobs=-1,
     )
 
-    results = environment.optimize(objective=objective, direction='maximize')
-
-    print()
-    print(f'EXECUTION TIME={results.execution_time}')
-    print(f'BEST SCORE={results.best_score}')
-    print(f'BEST INDIVIDUAL={results.best_individual}')
-    print('BEST INDIVIDUALS PER GENERATION:')
-    print(results.best_per_generation_dataframe)
-    print('LAST GENERATION INDIVIDUALS:')
-    print(results.last_generation_individuals_dataframe)
+    print(f'\nEXECUTION TIME={results.execution_time}')
+    print(f'BEST SCORE (accuracy, number of features)={results.best_score}')
+    print('PARETO FRONT (best trade-offs between accuracy and number of features):')
+    print(results.pareto_front_dataframe[['generation', 'accuracy', 'number_of_features']].sort_values('number_of_features').to_string(index=False))

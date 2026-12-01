@@ -1,0 +1,72 @@
+# API reference
+
+## `Environment`
+
+```python
+from genopt.environment import Environment
+
+Environment(params, num_population=100, selection_rate=0.5, selection_type='roulette', tournament_size=5,
+            crossover_type='one-point', mutation_type='single-gene', prob_mutation=0.1, elite_rate=0.1,
+            verbose=1, random_state=None)
+```
+
+| Argument | Default | Description |
+|---|---|---|
+| `params` | required | Search space: `{name: list of values}` or `{name: Parameters value}`. See [Getting started](getting-started.md#2-define-the-search-space). |
+| `num_population` | `100` | Number of individuals per generation. |
+| `selection_rate` | `0.5` | Share of the non elite population replaced by children, between 0 and 1. |
+| `selection_type` | `'roulette'` | `'roulette'`, `'tournament'` or `'ranking'`. See [Selection](how-it-works.md#selection). |
+| `tournament_size` | `5` | Contestants per tournament (at least 2). Only for `'tournament'`. |
+| `crossover_type` | `'one-point'` | `'one-point'`, `'two-point'`, `'three-point'` or `'uniform'`. See [Crossover](how-it-works.md#crossover). |
+| `mutation_type` | `'single-gene'` | `'single-gene'` or `'multiple-genes'`. See [Mutation](how-it-works.md#mutation). |
+| `prob_mutation` | `0.1` | Probability that a child mutates, between 0 and 1. |
+| `elite_rate` | `0.1` | Share of the best individuals that survive unchanged, between 0 and 1. |
+| `verbose` | `1` | `0` silent, `1` logs the best solution of every generation, `2` also logs every step. |
+| `random_state` | `None` | Seed for reproducible optimizations. |
+
+Invalid arguments raise a `ValueError`.
+
+### `Environment.optimize`
+
+```python
+environment.optimize(objective, direction, weights=None, score_names=None, num_generations=None, timeout=None,
+                     stop_score=None, n_jobs=1)
+```
+
+| Argument | Default | Description |
+|---|---|---|
+| `objective` | required | Function that receives `{param name: value}` and returns a score, or a tuple of scores for several objectives. |
+| `direction` | required | `'minimize'` or `'maximize'`. For several objectives, a list with one direction per objective. |
+| `weights` | `None` | Several objectives only: positive weights that sum up to 1, used to choose the [best compromise](multi-objective.md#the-best-compromise). Equal weights by default. |
+| `score_names` | `None` | Name of the score column (a string), or one name per objective (a list). |
+| `num_generations` | `None` | Stop after this number of generations, generation 0 included. |
+| `timeout` | `None` | Stop after this number of seconds. Checked at the end of every generation. |
+| `stop_score` | `None` | Stop when the best score reaches this value (one value per objective for several objectives). |
+| `n_jobs` | `1` | Parallel processes to evaluate the objective. `-1` uses every CPU core. |
+
+At least one of `num_generations`, `timeout` or `stop_score` is required. Returns a `Results`.
+
+## `Results`
+
+| Attribute | Description |
+|---|---|
+| `best_score` | Best score found (a tuple for several objectives). |
+| `best_individual` | Params of the best solution. |
+| `execution_time` | Duration of the optimization, e.g. `'0 hours 01 minutes 12.304512 seconds'`. |
+| `best_per_generation_dataframe` | Best solution of every generation, from best to worst. The index is the generation. |
+| `last_generation_individuals_dataframe` | Every individual of the last generation, from best to worst. |
+| `pareto_front_dataframe` | Several objectives only: the Pareto front found, from the best to the worst compromise. |
+
+Dataframes have a `generation` column, one column per score and one column per param.
+
+## `Parameters`
+
+```python
+from genopt.parameters import Parameters
+```
+
+| Method | Returns | Description |
+|---|---|---|
+| `Parameters.suggest_int(low, high)` | `{'type': 'int', 'low': low, 'high': high}` | Any integer between `low` and `high`, both included. |
+| `Parameters.suggest_float(low, high)` | `{'type': 'float', 'low': low, 'high': high}` | Any float between `low` and `high`. |
+| `Parameters.suggest_categorical(choices)` | `{'type': 'categorical', 'choices': choices}` | One of the choices (non empty list of strings). |

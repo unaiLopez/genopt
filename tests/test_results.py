@@ -1,81 +1,67 @@
 import unittest
 import pandas as pd
 
-from genetist.results import Results
+from genopt.individual import Individual
+from genopt.pareto import ParetoArchive
+from genopt.results import Results, build_results, score_columns, to_dataframe
+
+SINGLE_OBJECTIVE_HISTORY = [(generation, {'x': generation}, score) for generation, score in enumerate([5, 3, 9, 1])]
+
 
 class TestResults(unittest.TestCase):
-    def setUp(self):
-        self.results = Results()
-    
-    def test_get_best_score(self):
-        self.assertEqual(self.results.best_score, None)
-    
-    def test_set_best_score(self):
-        score = 100
 
-        self.results.best_score = score
+    def test_empty_results(self):
+        results = Results()
+        self.assertIsNone(results.best_score)
+        self.assertIsNone(results.best_individual)
+        self.assertIsNone(results.execution_time)
+        for df in [results.best_per_generation_dataframe, results.last_generation_individuals_dataframe, results.pareto_front_dataframe]:
+            self.assertTrue(isinstance(df, pd.DataFrame) and df.empty)
 
-        self.assertEqual(self.results.best_score, score)
-    
-    def test_get_best_individual(self):
-        self.assertEqual(self.results.best_individual, None)
-    
-    def test_set_best_individual(self):
-        best_individual = {'x': 100, 'y': 3}
+    def test_score_columns(self):
+        self.assertEqual(score_columns('minimize', None), ['best_score'])
+        self.assertEqual(score_columns('minimize', 'loss'), ['loss'])
+        self.assertEqual(score_columns(['minimize', 'maximize'], None), ['best_score_0', 'best_score_1'])
+        self.assertEqual(score_columns(['minimize', 'maximize'], ['a', 'b']), ['a', 'b'])
 
-        self.results.best_individual = best_individual
+    def test_to_dataframe(self):
+        df = to_dataframe([(1, {'x': 2, 'y': 3}, 10)], 'minimize', None)
+        self.assertEqual(df.to_dict('records'), [{'generation': 1, 'best_score': 10, 'x': 2, 'y': 3}])
+        df = to_dataframe([(1, {'x': 2}, (10, 0.5))], ['minimize', 'maximize'], ['a', 'b'])
+        self.assertEqual(df.to_dict('records'), [{'generation': 1, 'a': 10, 'b': 0.5, 'x': 2}])
 
-        self.assertEqual(self.results.best_individual, best_individual)
-    
-    def test_get_execution_time(self):
-        self.assertEqual(self.results.execution_time, None)
+    def test_single_objective_tables_are_sorted_from_best_to_worst(self):
+        for direction, expected in [('minimize', [1, 3, 5, 9]), ('maximize', [9, 5, 3, 1])]:
+            results = build_results(SINGLE_OBJECTIVE_HISTORY, SINGLE_OBJECTIVE_HISTORY[-1:], direction, 'loss', '0 seconds')
+            self.assertEqual(results.best_per_generation_dataframe['loss'].tolist(), expected)
+            # The index is the position of the generation, so the original order can be restored.
+            self.assertEqual(results.best_per_generation_dataframe.sort_index()['loss'].tolist(), [5, 3, 9, 1])
 
-    def test_set_execution_time(self):
-        time = 10
-        execution_time_string = '0 hours 00 minutes 10 seconds'
+    def test_best_solution_is_the_last_generation_best(self):
+        results = build_results(SINGLE_OBJECTIVE_HISTORY, SINGLE_OBJECTIVE_HISTORY[-1:], 'minimize', None, '0 seconds')
+        self.assertEqual((results.best_score, results.best_individual, results.execution_time), (1, {'x': 3}, '0 seconds'))
+        self.assertEqual(results.last_generation_individuals_dataframe.to_dict('records'), [{'generation': 3, 'best_score': 1, 'x': 3}])
 
-        self.results.execution_time = time
+    def test_multiple_objective_tables_are_ranked_with_the_archive(self):
+        direction, weights = ['minimize', 'maximize'], [0.5, 0.5]
+        archive = ParetoArchive(direction, max_size=10)
+        individuals = list()
+        for x, fitness in enumerate([(0, 0), (10, 10), (2, 8)]):
+            individual = Individual({'x': None}, None, [x])
+            individual.fitness = fitness
+            individuals.append(individual)
+        archive.update(individuals, 0)
+        best_individual, best_score = archive.best(weights)
+        history = [(0, {'x': 0}, (5, 1)), (1, best_individual, best_score)]
 
-        self.assertEqual(self.results.execution_time, execution_time_string)
-    
-    def test_best_per_generation_dataframe(self):
-        self.assertTrue(isinstance(self.results.best_per_generation_dataframe, pd.DataFrame))
-    
-    def test_set_best_per_generation_dataframe(self):
-        new_best_per_generation_dataframe = pd.DataFrame({
-            'generation': [1],
-            'best_score': [10],
-            'x': [2],
-            'y': [1]
-        })
+        results = build_results(history, history[-1:], direction, None, '0 seconds', archive, weights)
+        self.assertEqual(best_score, (2, 8))
+        self.assertEqual(results.best_per_generation_dataframe['generation'].tolist(), [1, 0])
+        front = results.pareto_front_dataframe
+        self.assertEqual(list(front.columns), ['generation', 'best_score_0', 'best_score_1', 'x'])
+        self.assertEqual(list(zip(front['best_score_0'], front['best_score_1']))[0], (2, 8))
+        self.assertEqual(list(front.index), [0, 1, 2])
 
-        self.results.best_per_generation_dataframe = new_best_per_generation_dataframe
-
-        self.assertEqual(len(self.results.best_per_generation_dataframe), 1)
-
-    def test_add_generation_results(self):
-        generation = 1
-        best_score = 10
-        best_individual = {'x': 5, 'y': 5}
-        length_df_after_adding_a_result = 1
-
-        self.results.add_generation_results(generation, best_score, best_individual)
-
-        self.assertTrue(len(self.results.best_per_generation_dataframe), length_df_after_adding_a_result)
-
-    def test_sort_best_per_generation_dataframe_not_supported_direction_fails(self):
-        #TODO
-        self.assertTrue(False, True)
-
-
-    def test_sort_best_per_generation_dataframe_minimize(self):
-        #TODO
-        self.assertTrue(False, True)
-
-    def test_sort_best_per_generation_dataframe_maximize(self):
-        #TODO
-        self.assertTrue(False, True)
 
 if __name__ == '__main__':
     unittest.main()
- 
