@@ -1,0 +1,46 @@
+[build-system]
+requires = ['setuptools>=77']
+build-backend = 'setuptools.build_meta'
+
+[project]
+name = 'genopt'
+description = 'Genopt: optimization with genetic algorithms'
+readme = 'README.md'
+dynamic = ['version']
+license = 'MIT'
+license-files = ['LICENSE']
+authors = [{name = 'Unai Lopez Ansoleaga', email = 'unai19970315@gmail.com'}]
+requires-python = '>=3.10'
+dependencies = [
+    'numpy>=1.21.3',
+    'pandas>=1.3.4',
+]
+classifiers = [
+    'Programming Language :: Python :: 3',
+    'Programming Language :: Python :: 3.10',
+    'Programming Language :: Python :: 3.11',
+    'Programming Language :: Python :: 3.12',
+    'Programming Language :: Python :: 3.13',
+    'Programming Language :: Python :: 3.14',
+    'Operating System :: OS Independent',
+]
+
+[project.urls]
+Homepage = 'https://github.com/unaiLopez/genopt'
+
+[project.optional-dependencies]
+plot = ['plotly>=5.0']
+dev = ['pytest>=7.1.2', 'pyflakes', 'plotly>=5.0']
+docs = ['mkdocs-material>=9']
+
+[tool.setuptools.packages.find]
+include = ['genopt*']
+
+[tool.setuptools.package-data]
+genopt = ['py.typed']
+
+[tool.setuptools.dynamic]
+version = {attr = 'genopt.__version__'}
+
+[tool.pytest.ini_options]
+testpaths = ['tests']

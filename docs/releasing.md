@@ -13,7 +13,7 @@ flowchart LR
     D -- yes --> F[Nothing to publish]
 ```
 
-1. Bump `VERSION` in [`setup.py`](../setup.py) in your pull request, following [semantic versioning](https://semver.org):
+1. Bump `__version__` in [`genopt/__init__.py`](../genopt/__init__.py) (`pyproject.toml` reads it) in your pull request, following [semantic versioning](https://semver.org):
    patch (`0.10.1`) for fixes, minor (`0.11.0`) for new features or behaviour changes, major for breaking changes.
 2. The pull request checks run: lint, tests on every supported Python version (the oldest one also with the
    oldest supported numpy and pandas), the package build, `twine check` and a smoke test of the built package. If the
