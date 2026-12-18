@@ -339,14 +339,14 @@ class TestGeneticOptimizer(unittest.TestCase):
 
     def test_random_individuals_avoid_genomes_seen_before(self):
         optimizer = GeneticOptimizer({'x': list(range(100)), 'y': list(range(100))}, verbose=0, random_state=0)
-        genomes = [tuple(individual.genome) for individual in optimizer._random_individuals(100, None)]
+        genomes = [tuple(individual.genome) for individual in optimizer._random_individuals(100, None, np.random.default_rng(0))]
         # With 10000 possible genomes and 5 attempts per individual, duplicates are practically impossible.
         self.assertEqual(len(set(genomes)), 100)
         self.assertEqual(optimizer.history_genomes, set(genomes))
 
     def test_random_individuals_accept_duplicates_when_search_space_is_exhausted(self):
         optimizer = GeneticOptimizer({'x': [0, 1], 'y': [0, 1]}, verbose=0, random_state=0)
-        genomes = [tuple(individual.genome) for individual in optimizer._random_individuals(10, None)]
+        genomes = [tuple(individual.genome) for individual in optimizer._random_individuals(10, None, np.random.default_rng(0))]
         self.assertEqual(len(genomes), 10)
         self.assertEqual(set(genomes), {(0, 0), (0, 1), (1, 0), (1, 1)})
 

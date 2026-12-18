@@ -28,7 +28,7 @@ GeneticOptimizer(params, num_population=100, selection_rate=0.5, selection_type=
 | `prob_mutation` | `0.1` | Probability that a child mutates, between 0 and 1. |
 | `elite_rate` | `0.1` | Share of the best individuals that survive unchanged, between 0 and 1. |
 | `verbose` | `1` | `0` silent, `1` logs the best solution of every generation, `2` also logs every step. |
-| `random_state` | `None` | Seed for reproducible optimizations. |
+| `random_state` | `None` | Integer seed (every `optimize()` call is reproducible) or a `numpy.random.Generator` (used as is, so successive calls differ). Never touches the global random state of Python or NumPy. |
 
 Invalid arguments raise a `ValueError`.
 

@@ -32,8 +32,9 @@ def test_environment_still_works_and_warns(import_path):
     with pytest.warns(DeprecationWarning, match='GeneticOptimizer'):
         environment = Environment(PARAMS, num_population=20, verbose=0, random_state=3)
     assert isinstance(environment, GeneticOptimizer)
-    deprecated_score = run(environment).best_score
-    assert deprecated_score == run(GeneticOptimizer(PARAMS, num_population=20, verbose=0, random_state=3)).best_score
+    optimizer = GeneticOptimizer(PARAMS, num_population=20, verbose=0, random_state=3)
+    # Seeds are not global: running both optimizers in turn gives the same score.
+    assert run(environment).best_score == run(optimizer).best_score
 
 
 def test_importing_genopt_does_not_warn():
