@@ -1,11 +1,17 @@
 # API reference
 
-## `Environment`
+## Migrating from `Environment`
+
+`Environment` was renamed to `GeneticOptimizer` in 0.11.0. The old name still works (`from genopt import Environment`
+and `from genopt.environment import Environment`) but emits a `DeprecationWarning` and will be removed in 1.0.0.
+Replace it with `from genopt import GeneticOptimizer`; arguments and behaviour are identical.
+
+## `GeneticOptimizer`
 
 ```python
-from genopt.environment import Environment
+from genopt import GeneticOptimizer
 
-Environment(params, num_population=100, selection_rate=0.5, selection_type='roulette', tournament_size=5,
+GeneticOptimizer(params, num_population=100, selection_rate=0.5, selection_type='roulette', tournament_size=5,
             crossover_type='one-point', mutation_type='single-gene', prob_mutation=0.1, elite_rate=0.1,
             verbose=1, random_state=None)
 ```
@@ -26,10 +32,10 @@ Environment(params, num_population=100, selection_rate=0.5, selection_type='roul
 
 Invalid arguments raise a `ValueError`.
 
-### `Environment.optimize`
+### `GeneticOptimizer.optimize`
 
 ```python
-environment.optimize(objective, direction, weights=None, score_names=None, num_generations=None, timeout=None,
+optimizer.optimize(objective, direction, weights=None, score_names=None, num_generations=None, timeout=None,
                      stop_score=None, n_jobs=1)
 ```
 

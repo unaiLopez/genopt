@@ -8,7 +8,7 @@ import unittest
 import numpy as np
 import pandas as pd
 
-from genopt.environment import Environment
+from genopt import GeneticOptimizer
 from genopt.individual import Individual
 from genopt.parameters import Parameters
 from genopt.pareto import non_dominated_sort
@@ -69,15 +69,15 @@ def two_params_objective(individual):
     return individual['x'] ** 2 + individual['y'] ** 2
 
 
-def run(params=FLEXIBLE_PARAMS, objective=single_objective, environment_kwargs=None, **optimize_kwargs):
-    environment_kwargs = dict({'num_population': 20, 'verbose': 0, 'random_state': 0}, **(environment_kwargs or {}))
-    environment = Environment(params, **environment_kwargs)
+def run(params=FLEXIBLE_PARAMS, objective=single_objective, optimizer_kwargs=None, **optimize_kwargs):
+    optimizer_kwargs = dict({'num_population': 20, 'verbose': 0, 'random_state': 0}, **(optimizer_kwargs or {}))
+    optimizer = GeneticOptimizer(params, **optimizer_kwargs)
     optimize_kwargs.setdefault('direction', 'minimize')
     optimize_kwargs.setdefault('num_generations', 5)
-    return environment, environment.optimize(objective=objective, **optimize_kwargs)
+    return optimizer, optimizer.optimize(objective=objective, **optimize_kwargs)
 
 
-class TestEnvironment(unittest.TestCase):
+class TestGeneticOptimizer(unittest.TestCase):
 
     def test_every_operator_combination_runs_in_both_search_spaces(self):
         combinations = itertools.product(
@@ -88,7 +88,7 @@ class TestEnvironment(unittest.TestCase):
         )
         for selection_type, crossover_type, mutation_type, params in combinations:
             with self.subTest(selection=selection_type, crossover=crossover_type, mutation=mutation_type):
-                _, results = run(params, environment_kwargs={
+                _, results = run(params, optimizer_kwargs={
                     'selection_type': selection_type, 'crossover_type': crossover_type,
                     'mutation_type': mutation_type, 'prob_mutation': 0.5,
                 })
@@ -128,8 +128,8 @@ class TestEnvironment(unittest.TestCase):
 
     def test_population_size_is_kept(self):
         for elite_rate, selection_rate in [(0.0, 1.0), (0.05, 1.0), (1.0, 1.0), (0.3, 0.0), (0.15, 0.7)]:
-            environment = Environment(FLEXIBLE_PARAMS, num_population=10, elite_rate=elite_rate, selection_rate=selection_rate, verbose=0)
-            results = environment.optimize(single_objective, 'minimize', num_generations=3)
+            optimizer = GeneticOptimizer(FLEXIBLE_PARAMS, num_population=10, elite_rate=elite_rate, selection_rate=selection_rate, verbose=0)
+            results = optimizer.optimize(single_objective, 'minimize', num_generations=3)
             self.assertEqual(len(results.last_generation_individuals_dataframe), 10)
 
     def test_random_state_makes_results_reproducible(self):
@@ -138,18 +138,18 @@ class TestEnvironment(unittest.TestCase):
         pd.testing.assert_frame_equal(results_1.best_per_generation_dataframe, results_2.best_per_generation_dataframe)
 
     def test_optimize_twice_starts_from_scratch(self):
-        environment = Environment(FLEXIBLE_PARAMS, num_population=10, verbose=0)
-        first_results = environment.optimize(single_objective, 'minimize', num_generations=3)
-        second_results = environment.optimize(single_objective, 'minimize', num_generations=4)
+        optimizer = GeneticOptimizer(FLEXIBLE_PARAMS, num_population=10, verbose=0)
+        first_results = optimizer.optimize(single_objective, 'minimize', num_generations=3)
+        second_results = optimizer.optimize(single_objective, 'minimize', num_generations=4)
         self.assertEqual(len(first_results.best_per_generation_dataframe), 3)
         self.assertEqual(len(second_results.best_per_generation_dataframe), 4)
         self.assertEqual(len(second_results.last_generation_individuals_dataframe), 10)
 
     def test_several_environments_do_not_share_operators(self):
-        run(FIXED_PARAMS, environment_kwargs={'mutation_type': 'single-gene', 'prob_mutation': 1.0})
+        run(FIXED_PARAMS, optimizer_kwargs={'mutation_type': 'single-gene', 'prob_mutation': 1.0})
         int_params = {'a': Parameters.suggest_int(0, 3), 'b': Parameters.suggest_int(0, 3)}
         _, results = run(int_params, objective=lambda individual: individual['a'] + individual['b'],
-                         environment_kwargs={'mutation_type': 'multiple-genes', 'prob_mutation': 1.0, 'selection_type': 'tournament'})
+                         optimizer_kwargs={'mutation_type': 'multiple-genes', 'prob_mutation': 1.0, 'selection_type': 'tournament'})
         for name in ['a', 'b']:
             for gene in results.last_generation_individuals_dataframe[name]:
                 self.assertIn(gene, [0, 1, 2, 3])
@@ -215,8 +215,8 @@ class TestEnvironment(unittest.TestCase):
         params = {f'x{i}': Parameters.suggest_float(0, 1) for i in range(5)}
         hypervolumes = list()
         for seed in range(3):
-            environment = Environment(params, num_population=50, prob_mutation=0.3, verbose=0, random_state=seed)
-            front = environment.optimize(zdt1, ['minimize', 'minimize'], num_generations=60).pareto_front_dataframe
+            optimizer = GeneticOptimizer(params, num_population=50, prob_mutation=0.3, verbose=0, random_state=seed)
+            front = optimizer.optimize(zdt1, ['minimize', 'minimize'], num_generations=60).pareto_front_dataframe
             hypervolumes.append(hypervolume_2d(zip(front['best_score_0'], front['best_score_1']), (1.1, 1.1)))
         self.assertGreater(np.mean(hypervolumes), 0.72, hypervolumes)
 
@@ -236,7 +236,7 @@ class TestEnvironment(unittest.TestCase):
     def test_multiple_objectives_schaffer_front(self):
         params = {'x': Parameters.suggest_float(-10, 10), 'y': Parameters.suggest_float(-10, 10)}
         _, results = run(params, objective=schaffer, direction=['minimize', 'minimize'], num_generations=40,
-                         environment_kwargs={'num_population': 40, 'prob_mutation': 0.5})
+                         optimizer_kwargs={'num_population': 40, 'prob_mutation': 0.5})
         x = results.pareto_front_dataframe['x']
         # The front found is an approximation, so points slightly outside [0, 2] can still be non dominated.
         self.assertTrue(((x >= -0.05) & (x <= 2.05)).all(), x.tolist())
@@ -247,7 +247,7 @@ class TestEnvironment(unittest.TestCase):
     def test_multiple_objectives_concave_front_is_covered(self):
         params = {'x': Parameters.suggest_float(0, 1), 'y': Parameters.suggest_float(0, 1)}
         _, results = run(params, objective=concave_front, direction=['minimize', 'minimize'], num_generations=40,
-                         environment_kwargs={'num_population': 40, 'prob_mutation': 0.5})
+                         optimizer_kwargs={'num_population': 40, 'prob_mutation': 0.5})
         f1 = results.pareto_front_dataframe['best_score_0']
         self.assertTrue(((f1 > 0.3) & (f1 < 0.7)).any(), f1.tolist())
         self.assertLess(f1.min(), 0.1)
@@ -282,7 +282,7 @@ class TestEnvironment(unittest.TestCase):
             individual = Individual(FLEXIBLE_PARAMS, None, [])
             individual.fitness = fitness
             individuals.append(individual)
-        ordered = Environment._sort(individuals, ['minimize', 'maximize'])
+        ordered = GeneticOptimizer._sort(individuals, ['minimize', 'maximize'])
         self.assertEqual([individual.fitness for individual in ordered], [(1, 10), (3, 5), (5, 1)])
 
     def test_multiple_objectives_wrong_inputs_fail(self):
@@ -338,15 +338,15 @@ class TestEnvironment(unittest.TestCase):
         pd.testing.assert_frame_equal(results_parallel.best_per_generation_dataframe, results_sequential.best_per_generation_dataframe)
 
     def test_random_individuals_avoid_genomes_seen_before(self):
-        environment = Environment({'x': list(range(100)), 'y': list(range(100))}, verbose=0, random_state=0)
-        genomes = [tuple(individual.genome) for individual in environment._random_individuals(100, None)]
+        optimizer = GeneticOptimizer({'x': list(range(100)), 'y': list(range(100))}, verbose=0, random_state=0)
+        genomes = [tuple(individual.genome) for individual in optimizer._random_individuals(100, None)]
         # With 10000 possible genomes and 5 attempts per individual, duplicates are practically impossible.
         self.assertEqual(len(set(genomes)), 100)
-        self.assertEqual(environment.history_genomes, set(genomes))
+        self.assertEqual(optimizer.history_genomes, set(genomes))
 
     def test_random_individuals_accept_duplicates_when_search_space_is_exhausted(self):
-        environment = Environment({'x': [0, 1], 'y': [0, 1]}, verbose=0, random_state=0)
-        genomes = [tuple(individual.genome) for individual in environment._random_individuals(10, None)]
+        optimizer = GeneticOptimizer({'x': [0, 1], 'y': [0, 1]}, verbose=0, random_state=0)
+        genomes = [tuple(individual.genome) for individual in optimizer._random_individuals(10, None)]
         self.assertEqual(len(genomes), 10)
         self.assertEqual(set(genomes), {(0, 0), (0, 1), (1, 0), (1, 1)})
 
@@ -357,7 +357,7 @@ class TestEnvironment(unittest.TestCase):
 
     def test_single_param_with_uniform_crossover_and_multiple_genes_mutation(self):
         _, results = run({'x': Parameters.suggest_float(-10, 10)}, objective=lambda individual: individual['x'] ** 2,
-                         environment_kwargs={'crossover_type': 'uniform', 'mutation_type': 'multiple-genes', 'prob_mutation': 1.0})
+                         optimizer_kwargs={'crossover_type': 'uniform', 'mutation_type': 'multiple-genes', 'prob_mutation': 1.0})
         self.assertEqual(len(results.best_per_generation_dataframe), 5)
 
     def test_fixed_params_with_mixed_types_keep_their_types(self):
@@ -368,7 +368,7 @@ class TestEnvironment(unittest.TestCase):
             seen.append(individual)
             return 0 if individual['max_depth'] is None else individual['max_depth']
 
-        run(params, objective=objective, environment_kwargs={'crossover_type': 'uniform', 'prob_mutation': 1.0})
+        run(params, objective=objective, optimizer_kwargs={'crossover_type': 'uniform', 'prob_mutation': 1.0})
         for individual in seen:
             self.assertIn(individual['max_depth'], [None, 3, 5])
             self.assertIn(individual['max_features'], ['auto', 'sqrt', 0.5])
@@ -380,17 +380,17 @@ class TestEnvironment(unittest.TestCase):
             {'mutation_type': 'unknown'}, {'selection_type': 'tournament', 'tournament_size': 1},
         ]:
             with self.assertRaises(ValueError, msg=str(kwargs)):
-                Environment(FLEXIBLE_PARAMS, **kwargs)
+                GeneticOptimizer(FLEXIBLE_PARAMS, **kwargs)
 
     def test_crossover_needs_enough_params(self):
         for crossover_type, params in [('one-point', {'x': [1, 2]}), ('two-point', {'x': [1, 2], 'y': [1, 2]}),
                                        ('three-point', {'x': [1, 2], 'y': [1, 2], 'z': [1, 2]})]:
             with self.assertRaises(ValueError):
-                Environment(params, crossover_type=crossover_type)
+                GeneticOptimizer(params, crossover_type=crossover_type)
 
     def test_importing_genopt_does_not_configure_the_root_logger(self):
         code = (
-            'import logging, genopt.environment, genopt.utils; '
+            'import logging, genopt.optimizer, genopt.utils; '
             'root = logging.getLogger(); '
             'assert root.handlers == [], root.handlers; '
             'assert root.level == logging.WARNING, root.level'
@@ -399,7 +399,7 @@ class TestEnvironment(unittest.TestCase):
 
     def test_verbose_logs_progress(self):
         with self.assertLogs('genopt', level='INFO') as logs:
-            run(environment_kwargs={'verbose': 1}, num_generations=2)
+            run(optimizer_kwargs={'verbose': 1}, num_generations=2)
         self.assertTrue(any('GENERATION 1' in line for line in logs.output))
 
 if __name__ == '__main__':

@@ -26,7 +26,7 @@ pip install genopt
 ## Quickstart
 
 ```python
-from genopt import Environment
+from genopt import GeneticOptimizer
 from genopt.parameters import Parameters
 
 # 1. What can change: the search space.
@@ -43,8 +43,8 @@ def objective(individual):
 
 # 3. Evolve the solutions.
 if __name__ == '__main__':
-    environment = Environment(params=params, num_population=50, random_state=42)
-    results = environment.optimize(objective=objective, direction='minimize', num_generations=30)
+    optimizer = GeneticOptimizer(params=params, num_population=50, random_state=42)
+    results = optimizer.optimize(objective=objective, direction='minimize', num_generations=30)
 
     print(results.best_score)       # 4.24e-05 (the optimum is 0)
     print(results.best_individual)  # {'x': 3.0065..., 'y': -2, 'kernel': 'rbf'}
@@ -79,7 +79,7 @@ def objective(individual):
     accuracy, number_of_features = evaluate(individual)
     return accuracy, number_of_features
 
-results = environment.optimize(
+results = optimizer.optimize(
     objective=objective,
     direction=['maximize', 'minimize'],
     weights=[0.8, 0.2],          # priorities used to pick the best compromise of the Pareto front

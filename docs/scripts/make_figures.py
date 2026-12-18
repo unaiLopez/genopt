@@ -14,7 +14,7 @@ import numpy as np
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
 sys.path.insert(0, ROOT)
-from genopt.environment import Environment  # noqa: E402
+from genopt import GeneticOptimizer  # noqa: E402
 from genopt.parameters import Parameters  # noqa: E402
 
 IMAGES = os.path.join(ROOT, 'docs', 'images')
@@ -52,8 +52,8 @@ def convergence_figure():
     params = {f'x{i}': Parameters.suggest_float(-5.12, 5.12) for i in range(5)}
     curves = list()
     for seed in range(10):
-        environment = Environment(params, num_population=100, prob_mutation=0.3, verbose=0, random_state=seed)
-        results = environment.optimize(rastrigin, 'minimize', num_generations=100)
+        optimizer = GeneticOptimizer(params, num_population=100, prob_mutation=0.3, verbose=0, random_state=seed)
+        results = optimizer.optimize(rastrigin, 'minimize', num_generations=100)
         curves.append(results.best_per_generation_dataframe.sort_values('generation')['best_score'].to_numpy())
     curves = np.array(curves)
     generations = np.arange(curves.shape[1])
@@ -81,8 +81,8 @@ def pareto_fronts_figure():
         (axes[0], zdt1, 1 - np.sqrt(f1), 'ZDT1: convex front'),
         (axes[1], zdt2, 1 - f1 ** 2, 'ZDT2: concave front'),
     ]:
-        environment = Environment(params, num_population=100, prob_mutation=0.3, verbose=0, random_state=0)
-        front = environment.optimize(objective, ['minimize', 'minimize'], weights=[0.5, 0.5], num_generations=150).pareto_front_dataframe
+        optimizer = GeneticOptimizer(params, num_population=100, prob_mutation=0.3, verbose=0, random_state=0)
+        front = optimizer.optimize(objective, ['minimize', 'minimize'], weights=[0.5, 0.5], num_generations=150).pareto_front_dataframe
         ax.plot(f1, true_front, color=GRAY, linewidth=2, label='True Pareto front')
         ax.scatter(front['best_score_0'], front['best_score_1'], s=22, color=BLUE, edgecolors='white', linewidths=1,
                    zorder=3, label='Front found by genopt')

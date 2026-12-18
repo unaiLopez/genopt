@@ -44,3 +44,4 @@ version = {attr = 'genopt.__version__'}
 
 [tool.pytest.ini_options]
 testpaths = ['tests']
+filterwarnings = ['error::DeprecationWarning:genopt.*']

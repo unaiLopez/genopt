@@ -51,11 +51,11 @@ def objective(individual):
 ## 4. Optimize
 
 ```python
-from genopt.environment import Environment
+from genopt import GeneticOptimizer
 
 if __name__ == '__main__':
-    environment = Environment(params=params, num_population=50, random_state=42)
-    results = environment.optimize(objective=objective, direction='minimize', num_generations=30, n_jobs=-1)
+    optimizer = GeneticOptimizer(params=params, num_population=50, random_state=42)
+    results = optimizer.optimize(objective=objective, direction='minimize', num_generations=30, n_jobs=-1)
 ```
 
 - `direction` is `'minimize'` or `'maximize'`.
@@ -93,7 +93,7 @@ def objective(individual):
     accuracy, number_of_features = evaluate(individual)
     return accuracy, number_of_features
 
-results = environment.optimize(
+results = optimizer.optimize(
     objective=objective,
     direction=['maximize', 'minimize'],
     weights=[0.8, 0.2],                       # what the best compromise favors (they must sum up to 1)
