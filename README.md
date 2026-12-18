@@ -26,7 +26,7 @@ pip install genopt
 ## Quickstart
 
 ```python
-from genopt.environment import Environment
+from genopt import Environment
 from genopt.parameters import Parameters
 
 # 1. What can change: the search space.
@@ -109,12 +109,10 @@ whole front is explored, concave parts included:
 | [Feature selection](examples/feature_selection/feature_selection.py) | Multi-objective: accuracy vs number of features (scikit-learn). |
 | [LightGBM hyperparameter tuning](examples/model_hyperparameter_tuning/lighgbm_cv_hyperparameter_tuning.py) | Cross-validated tuning in parallel (LightGBM, scikit-learn). |
 
-See also the [benchmark against Optuna](benchmark/README.md).
-
 ## Development
 
 ```bash
-pip install -r requirements.txt
+pip install -e ".[dev]"
 python -m pytest tests          # or: sh tests/run_tests.sh
 python docs/scripts/make_figures.py   # regenerates the documentation figures (needs matplotlib)
 ```

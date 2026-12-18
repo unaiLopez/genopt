@@ -1,5 +1,5 @@
 # Checks every pull request to master. When master changes (a merge), the same checks run and, if they all pass
-# and the version in setup.py is not on PyPI yet, the package is published to PyPI. See docs/releasing.md.
+# and the version in genopt/__init__.py is not on PyPI yet, the package is published to PyPI. See docs/releasing.md.
 name: CI/CD
 
 on:
@@ -43,7 +43,7 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
           cache: pip
-      - run: pip install -r requirements.txt ${{ matrix.oldest-dependencies }}
+      - run: pip install -e ".[dev]" ${{ matrix.oldest-dependencies }}
       - run: python -m pytest tests -v
 
   build:
@@ -65,8 +65,7 @@ jobs:
         run: |
           pip install ${{ github.workspace }}/dist/*.whl
           python -c "
-          from genopt.environment import Environment
-          from genopt.parameters import Parameters
+          from genopt import Environment, Parameters
           params = {'x': Parameters.suggest_float(-10, 10), 'y': Parameters.suggest_int(-10, 10)}
           results = Environment(params, verbose=0, random_state=0).optimize(lambda p: (p['x'] - 3) ** 2 + p['y'] ** 2, 'minimize', num_generations=20)
           assert results.best_score < 0.1, results.best_score
@@ -79,7 +78,7 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "published=$([ "$status" = 200 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
           if [ "$status" = 200 ]; then
-            echo "::warning::genopt $version is already on PyPI. Bump VERSION in setup.py to publish a new release."
+            echo "::warning::genopt $version is already on PyPI. Bump __version__ in genopt/__init__.py to publish a new release."
           fi
       - uses: actions/upload-artifact@v7
         with:

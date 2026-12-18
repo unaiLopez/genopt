@@ -5,3 +5,5 @@ dist/
 genopt.egg-info/
 build/
 .pytest_cache/
+.venv/
+*.egg-info/
