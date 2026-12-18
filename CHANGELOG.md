@@ -10,8 +10,12 @@ All notable changes to genopt are documented here. The format follows [Keep a Ch
 - Packaging moved from `setup.py`, `setup.cfg` and `requirements.txt` to `pyproject.toml`. The version lives in
   `genopt.__version__`. Install for development with `pip install -e ".[dev]"`.
 - The package ships a `py.typed` marker.
+- `random_state` no longer seeds (or changes) Python's `random` and NumPy's global random state. Each `optimize()`
+  call draws from its own `numpy.random.Generator`, so optimizations are reproducible and independent of each other.
+  Results for a given seed differ from previous versions.
 
 ### Added
+- `random_state` also accepts a `numpy.random.Generator` (used as is, so successive calls differ). Invalid values raise `ValueError`.
 - `from genopt import GeneticOptimizer`.
 - `from genopt import GeneticOptimizer, Parameters, Results` and `genopt.__version__`.
 - Optional extras: `genopt[plot]`, `genopt[dev]` and `genopt[docs]`.

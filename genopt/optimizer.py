@@ -1,5 +1,4 @@
 import math
-import random
 import time
 import numpy as np
 
@@ -25,7 +24,8 @@ Direction = Union[str, List[str]]
 class GeneticOptimizer:
     def __init__(self, params: dict, num_population: int = 100, selection_rate: float = 0.5, selection_type: str = 'roulette',
                  tournament_size: int = 5, crossover_type: str = 'one-point', mutation_type: str = 'single-gene',
-                 prob_mutation: float = 0.1, elite_rate: float = 0.1, verbose: int = 1, random_state: int = None):
+                 prob_mutation: float = 0.1, elite_rate: float = 0.1, verbose: int = 1,
+                 random_state: Union[int, np.random.Generator, None] = None):
         if not _is_positive_integer(num_population):
             raise ValueError(f'num_population must be a positive integer. Got {num_population}.')
         for name, rate in [('selection_rate', selection_rate), ('prob_mutation', prob_mutation), ('elite_rate', elite_rate)]:
@@ -44,10 +44,10 @@ class GeneticOptimizer:
         if len(params) < self.crossover.min_genes:
             raise ValueError(f'Crossover {crossover_type} needs at least {self.crossover.min_genes} params. '
                              f'Got {len(params)}. Try a crossover with less points.')
+        _validate_random_state(random_state)
+        self.random_state = random_state
         self.results = Results()
         self.history_genomes = set()
-        random.seed(random_state)
-        np.random.seed(random_state)
 
     def optimize(self, objective: Callable[[dict], Union[Score, Tuple[Score, ...]]], direction: Direction,
                  weights: List[float] = None, score_names: Union[str, List[str]] = None, num_generations: int = None,
@@ -61,12 +61,13 @@ class GeneticOptimizer:
         weights = resolve_weights(weights, len(direction)) if multiple_objectives else None
         archive = ParetoArchive(direction, max_size=self.num_population) if multiple_objectives else None
         self.history_genomes = set()
+        rng = np.random.default_rng(self.random_state)
         start_time = time.time()
         best_per_generation = list()
 
         # Generation 0 is the initial random population.
         generation = 0
-        population = self._evaluate(self._random_individuals(self.num_population, objective), n_jobs)
+        population = self._evaluate(self._random_individuals(self.num_population, objective, rng), n_jobs)
         population = self._sort(population, direction)
         while True:
             if archive is None:
@@ -90,7 +91,7 @@ class GeneticOptimizer:
                 break
 
             generation += 1
-            population = self._next_generation(population, objective, direction, n_jobs, keep_previous=multiple_objectives)
+            population = self._next_generation(population, objective, direction, n_jobs, rng, keep_previous=multiple_objectives)
 
         last_generation = [(generation, individual.get_name_genome_genes(), individual.fitness) for individual in population]
         self.results = build_results(best_per_generation, last_generation, direction, score_names,
@@ -98,33 +99,33 @@ class GeneticOptimizer:
         return self.results
 
     def _next_generation(self, population: List[Individual], objective: Callable, direction: Direction, n_jobs: int,
-                         keep_previous: bool) -> List[Individual]:
+                         rng: np.random.Generator, keep_previous: bool) -> List[Individual]:
         """Elite + mutated children of the selected parents + new random individuals up to num_population."""
         elite = population[:math.ceil(len(population) * self.elite_rate)]
         number_of_pairs = int(len(population) * (1 - self.elite_rate) * self.selection_rate // 2)
         if self.verbose > 1:
             logger.info('Selecting parents and creating children...')
         children = list()
-        for parent_1, parent_2 in self.selection.select(population, number_of_pairs):
-            for child in self.crossover.crossover(parent_1, parent_2):
-                child = self.mutation.mutate(child)
+        for parent_1, parent_2 in self.selection.select(population, number_of_pairs, rng):
+            for child in self.crossover.crossover(parent_1, parent_2, rng):
+                child = self.mutation.mutate(child, rng)
                 self.history_genomes.add(tuple(child.genome))
                 children.append(child)
 
         new_population = children + elite
-        new_population += self._random_individuals(self.num_population - len(new_population), objective)
+        new_population += self._random_individuals(self.num_population - len(new_population), objective, rng)
         new_population = self._evaluate(new_population, n_jobs)
         if keep_previous:
             # NSGA-II survival: the best individuals of the previous and the new population survive.
             new_population = list({tuple(individual.genome): individual for individual in population + new_population}.values())
         return self._sort(new_population, direction)[:self.num_population]
 
-    def _random_individuals(self, count: int, objective: Callable) -> List[Individual]:
+    def _random_individuals(self, count: int, objective: Callable, rng: np.random.Generator) -> List[Individual]:
         """Random individuals avoiding genomes seen before (a few attempts, so small search spaces still work)."""
         individuals = list()
         for _ in range(count):
             for _ in range(MAX_ATTEMPTS_PER_INDIVIDUAL):
-                individual = Individual.random(self.params, objective)
+                individual = Individual.random(self.params, objective, rng)
                 if tuple(individual.genome) not in self.history_genomes:
                     break
             self.history_genomes.add(tuple(individual.genome))
@@ -162,6 +163,13 @@ def _reaches(score, stop_score, direction: Direction) -> bool:
         score, stop_score, direction = [score], [stop_score], [direction]
     return all(value <= limit if single_direction == 'minimize' else value >= limit
                for value, limit, single_direction in zip(score, stop_score, direction))
+
+
+def _validate_random_state(random_state) -> None:
+    try:
+        np.random.default_rng(random_state)
+    except (TypeError, ValueError) as error:
+        raise ValueError(f'random_state must be None, a non negative integer or a numpy Generator. Got {random_state!r}.') from error
 
 
 def _is_positive_integer(value) -> bool:

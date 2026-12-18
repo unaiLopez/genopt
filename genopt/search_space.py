@@ -26,26 +26,26 @@ def validate_params(params: dict) -> None:
         raise ValueError('Fixed (list of values) and flexible (Parameters) params cannot be mixed.')
 
 
-def random_gene(space):
+def random_gene(space, rng: np.random.Generator):
     if isinstance(space, dict):
         if space['type'] == 'int':
-            return np.random.randint(space['low'], space['high'] + 1)
+            return rng.integers(space['low'], space['high'], endpoint=True)
         if space['type'] == 'float':
-            return np.random.uniform(space['low'], space['high'])
-        return random_choice(space['choices'])
-    return random_choice(space)
+            return rng.uniform(space['low'], space['high'])
+        return random_choice(space['choices'], rng)
+    return random_choice(space, rng)
 
 
-def mutate_gene(gene, space):
+def mutate_gene(gene, space, rng: np.random.Generator):
     """Returns a different value from the search space. The gene is kept when it is the only possible value."""
     if isinstance(space, dict) and space['type'] == 'float':
-        return np.random.uniform(space['low'], space['high'])
+        return rng.uniform(space['low'], space['high'])
     if isinstance(space, dict) and space['type'] == 'int':
         if space['low'] == space['high']:
             return gene
         # Draws one of the other (high - low) values: values from the gene upwards are shifted to skip it.
-        new_gene = np.random.randint(space['low'], space['high'])
+        new_gene = rng.integers(space['low'], space['high'])
         return new_gene + 1 if new_gene >= gene else new_gene
     values = space['choices'] if isinstance(space, dict) else space
     other_values = [value for value in values if value != gene]
-    return random_choice(other_values) if other_values else gene
+    return random_choice(other_values, rng) if other_values else gene
