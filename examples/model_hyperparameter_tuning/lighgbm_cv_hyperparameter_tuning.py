@@ -11,7 +11,7 @@ import pandas as pd
 from lightgbm import LGBMRegressor
 from sklearn.model_selection import cross_val_score
 
-from genopt.environment import Environment  # pip install genopt
+from genopt import GeneticOptimizer  # pip install genopt
 from genopt.parameters import Parameters
 
 DATASET_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'datasets', 'california_housing.csv')
@@ -34,8 +34,8 @@ def objective(individual):
 
 
 if __name__ == '__main__':
-    environment = Environment(params=params, num_population=40, prob_mutation=0.25, random_state=42)
-    results = environment.optimize(objective=objective, direction='minimize', score_names='mae', num_generations=15, n_jobs=-1)
+    optimizer = GeneticOptimizer(params=params, num_population=40, prob_mutation=0.25, random_state=42)
+    results = optimizer.optimize(objective=objective, direction='minimize', score_names='mae', num_generations=15, n_jobs=-1)
 
     print(f'\nEXECUTION TIME={results.execution_time}')
     print(f'BEST MAE={results.best_score}')

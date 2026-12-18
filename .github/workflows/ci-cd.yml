@@ -65,9 +65,9 @@ jobs:
         run: |
           pip install ${{ github.workspace }}/dist/*.whl
           python -c "
-          from genopt import Environment, Parameters
+          from genopt import GeneticOptimizer, Parameters
           params = {'x': Parameters.suggest_float(-10, 10), 'y': Parameters.suggest_int(-10, 10)}
-          results = Environment(params, verbose=0, random_state=0).optimize(lambda p: (p['x'] - 3) ** 2 + p['y'] ** 2, 'minimize', num_generations=20)
+          results = GeneticOptimizer(params, verbose=0, random_state=0).optimize(lambda p: (p['x'] - 3) ** 2 + p['y'] ** 2, 'minimize', num_generations=20)
           assert results.best_score < 0.1, results.best_score
           "
       - name: Check if the version is already on PyPI

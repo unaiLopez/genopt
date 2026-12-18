@@ -5,7 +5,7 @@ more. Genopt optimizes several objectives at once and returns **every best trade
 picture.
 
 ```python
-results = environment.optimize(
+results = optimizer.optimize(
     objective=objective,                      # returns (accuracy, number_of_features)
     direction=['maximize', 'minimize'],       # one direction per objective
     weights=[0.8, 0.2],                       # optional: what the best compromise favors
@@ -74,7 +74,7 @@ lost.
 `stop_score` takes one value per objective. The optimization stops when the best compromise reaches every value:
 
 ```python
-results = environment.optimize(objective, direction=['maximize', 'minimize'], stop_score=[0.95, 20], timeout=600)
+results = optimizer.optimize(objective, direction=['maximize', 'minimize'], stop_score=[0.95, 20], timeout=600)
 ```
 
 ## Results

@@ -12,7 +12,7 @@ from sklearn.datasets import load_digits
 from sklearn.model_selection import cross_val_score
 from sklearn.tree import DecisionTreeClassifier
 
-from genopt.environment import Environment  # pip install genopt
+from genopt import GeneticOptimizer  # pip install genopt
 
 X, y = load_digits(return_X_y=True)
 
@@ -29,8 +29,8 @@ def objective(individual):
 
 
 if __name__ == '__main__':
-    environment = Environment(params=params, num_population=50, crossover_type='uniform', prob_mutation=0.3, random_state=42)
-    results = environment.optimize(
+    optimizer = GeneticOptimizer(params=params, num_population=50, crossover_type='uniform', prob_mutation=0.3, random_state=42)
+    results = optimizer.optimize(
         objective=objective,
         direction=['maximize', 'minimize'],
         weights=[0.8, 0.2],

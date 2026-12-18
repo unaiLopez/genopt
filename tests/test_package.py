@@ -7,9 +7,9 @@ import genopt
 
 
 def test_public_api_is_exported():
-    from genopt import Environment, Parameters, Results
+    from genopt import GeneticOptimizer, Parameters, Results
 
-    assert all([Environment, Parameters, Results])
+    assert all([GeneticOptimizer, Parameters, Results])
     assert isinstance(genopt.__version__, str)
 
 

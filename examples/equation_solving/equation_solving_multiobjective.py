@@ -1,7 +1,7 @@
 import os
 import sys
 sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
-from genopt.environment import Environment #pip install genopt
+from genopt import GeneticOptimizer #pip install genopt
 from genopt.parameters import Parameters
 
 #defining a 4 variable search space of float values from -100.0 to 100.0
@@ -25,10 +25,10 @@ def objective(individual):
     return objective_1, objective_2
 
 if __name__ == '__main__':
-    #defining our Environment instance with a population of 100 individuals,
+    #defining our GeneticOptimizer instance with a population of 100 individuals,
     #one-point crossover, a single gene mutation with a 25% probability of mutation
     #some verbose and a seed for reproducibility
-    environment = Environment(
+    optimizer = GeneticOptimizer(
         params=params,
         num_population=100,
         selection_rate=0.7,
@@ -42,7 +42,7 @@ if __name__ == '__main__':
     #minimizing the first value and maximazing the second value of the objective function,
     #adding 1 stop criterias (timeout), adding 50% weight to each objective and
     #assigning a name to each objective score for the final dataframe
-    results = environment.optimize(
+    results = optimizer.optimize(
         objective=objective,
         direction=['minimize', 'maximize'],
         weights=[0.5, 0.5],
