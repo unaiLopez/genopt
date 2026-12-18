@@ -1,8 +1,8 @@
-# Benchmark, efficient evaluations, float operators, visualization and bounded memory — Implementation Plan
+# GeneticOptimizer rename, explicit RNG, benchmark, efficient evaluations, float operators, visualization and bounded memory — Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Make every future change of genopt measurable with a broad, reproducible benchmark that runs in CI, and use
+**Goal:** Give the optimizer a clear name and an explicit random generator, make every future change of genopt measurable with a broad, reproducible benchmark that runs in CI, and use
 it to ship: no wasted evaluations, strong operators for numeric params, a professional interactive `Visualizer`
 (convergence, Pareto front, parameter evolution and an animated evolution tree) and bounded memory for long runs.
 
@@ -16,7 +16,7 @@ with the run (cache, history, genealogy, archive) has a fixed upper bound.
 **Tech Stack:** Python ≥ 3.10, numpy, pandas; plotly (optional extra `genopt[plot]`); pytest; mkdocs-material for the
 documentation site; GitHub Actions.
 
-**Spec:** the user's request in this session (items 1, 2, 3, 6, 10 and 11 of the improvement list), summarized in
+**Spec:** the user's request in this session (items 1, 2, 3, 6, 10 and 11 of the improvement list, plus the rename of `Environment` and the explicit random generator), summarized in
 *Global Constraints*.
 
 ## Global Constraints
@@ -26,8 +26,12 @@ documentation site; GitHub Actions.
 - Runtime dependencies stay `numpy>=1.21.3` and `pandas>=1.3.4`; plotly is only required by `genopt.visualization`
   (`pip install genopt[plot]`) and fails with a clear message when missing.
 - Python 3.10 to 3.14, tested in CI with the oldest dependencies on 3.10 (as today).
-- The public API stays backwards compatible: `from genopt.environment import Environment` and
-  `from genopt.parameters import Parameters` keep working; new arguments are optional.
+- The public API stays backwards compatible: `from genopt.environment import Environment` keeps working with a
+  `DeprecationWarning` until 1.0.0, `from genopt.parameters import Parameters` keeps working; new arguments are
+  optional and keyword-only where they are new.
+- No code in `genopt` uses the global random state (`random`, `np.random.*` functions); randomness comes from one
+  `np.random.Generator` passed explicitly.
+- Every user-visible change gets an entry in `CHANGELOG.md`; type hints on every public signature (`py.typed`).
 - The root `benchmark/` folder (Optuna notebooks) is removed: the benchmark lives in the package and runs in CI.
 - Benchmark results must be bit-for-bit reproducible for a given code version (fixed seeds, no time-based stops).
 - No structure may grow without bound with the number of generations or evaluations.
@@ -35,15 +39,19 @@ documentation site; GitHub Actions.
 
 ## Review Focus
 
+- Code that still uses `Environment` (imports from `genopt.environment` or `genopt`) must run unchanged and show a
+  `DeprecationWarning` that names `GeneticOptimizer`. Test in Task 2.
+- A user who seeds `np.random` / `random` in their own program must get the same random numbers after calling
+  `optimize()` as before. Test in Task 3.
 - Unhashable fixed-list values (e.g. `[[1, 2], {'a': 1}]`) as genes: caching must not crash; genomes fall back to a
-  `repr` key. Test in Task 4.
+  `repr` key. Test in Task 6.
 - Noisy objectives: users must be able to turn caching off (`cache_size=0`) and then elite individuals are still not
-  re-evaluated (documented). Test in Task 4.
-- `log=True` with `low <= 0` must raise a `ValueError`; int log ranges with `low == high` must work. Test in Task 5.
+  re-evaluated (documented). Test in Task 6.
+- `log=True` with `low <= 0` must raise a `ValueError`; int log ranges with `low == high` must work. Test in Task 7.
 - Parallel evaluation (`n_jobs > 1`) with a lambda objective on Linux (fork) keeps working and creates one pool per
-  run. Test in Task 4.
+  run. Test in Task 6.
 - `Visualizer` on single-objective, 2/3/4+-objective results and on results without genealogy (e.g. one
-  generation) must render without errors. Test in Task 9.
+  generation) must render without errors. Test in Task 11.
 
 ---
 
@@ -56,7 +64,7 @@ documentation site; GitHub Actions.
 - Test: `tests/test_package.py`
 
 **Interfaces:**
-- Produces: `genopt.__version__ == '0.11.0'`; `from genopt import Environment, Parameters, Results`;
+- Produces: `genopt.__version__ == '0.11.0'`; `from genopt import Environment, Parameters, Results` (renamed in Task 2);
   extras `plot = ['plotly>=5.0']`, `dev = ['pytest>=7.1.2', 'pyflakes', 'plotly>=5.0']`,
   `docs = ['mkdocs-material>=9']`.
 
@@ -72,14 +80,82 @@ documentation site; GitHub Actions.
 - [ ] **Step 5:** `python -m pytest tests -q` → all pass; `python -m build && twine check --strict dist/*` → PASSED.
 - [ ] **Step 6:** Commit `Package with pyproject.toml and export the public API`.
 
-### Task 2: `max_evaluations` stop criterion and evaluation count
+### Task 2: Rename `Environment` to `GeneticOptimizer` with a deprecation period
+
+`Environment` says nothing about what the class does; `GeneticOptimizer` does. Users' code must keep working and be
+told how to migrate, following the usual deprecation practice: warn first, remove in the next major version.
 
 **Files:**
-- Modify: `genopt/environment.py`, `genopt/results.py`
-- Test: `tests/test_environment.py`
+- Create: `genopt/optimizer.py` (the class, moved from `genopt/environment.py`), `CHANGELOG.md`
+  (Keep a Changelog format; every later task adds its entry under `## [0.11.0] - Unreleased`)
+- Modify: `genopt/environment.py` (only the deprecated alias), `genopt/__init__.py`, `tests/*.py`, `examples/**`,
+  `README.md`, `docs/*.md`, `.github/workflows/ci-cd.yml` (smoke test)
+- Test: `tests/test_deprecations.py`
 
 **Interfaces:**
-- Produces: `Environment.optimize(..., max_evaluations: int = None)`; `Results.num_evaluations: int` (calls made
+- Produces: `genopt.optimizer.GeneticOptimizer` (same arguments and behavior as `Environment`), exported as
+  `from genopt import GeneticOptimizer`. `genopt.environment.Environment` is a subclass of `GeneticOptimizer` whose
+  `__init__` emits `DeprecationWarning('Environment is deprecated and will be removed in genopt 1.0.0. Use
+  GeneticOptimizer instead.', stacklevel=2)`; `genopt.Environment` is served by a module-level `__getattr__`
+  (PEP 562) that returns that alias, so importing `genopt` alone never warns.
+  Every later task in this plan uses `GeneticOptimizer` and `genopt/optimizer.py`.
+
+- [ ] **Step 1:** Tests: `test_genetic_optimizer_is_exported`; `test_environment_still_works_and_warns` (both import
+  paths, `pytest.warns(DeprecationWarning, match='GeneticOptimizer')`, same results as `GeneticOptimizer` with the
+  same seed); `test_importing_genopt_does_not_warn` (`warnings.simplefilter('error')` + fresh import in a
+  subprocess); `isinstance(Environment(...), GeneticOptimizer)`.
+- [ ] **Step 2:** Run `python -m pytest tests/test_deprecations.py -v` → FAIL (ImportError).
+- [ ] **Step 3:** Move the class with `git mv genopt/environment.py genopt/optimizer.py` (keeps history), rename it,
+  recreate `genopt/environment.py` with the alias; rename `tests/test_environment.py` to `tests/test_optimizer.py`
+  and use the new name everywhere (tests, examples, docs, README, CI smoke test). Configure pytest
+  (`[tool.pytest.ini_options] filterwarnings = ['error::DeprecationWarning:genopt.*']`) so the library itself never
+  uses a deprecated name.
+- [ ] **Step 4:** `python -m pytest tests -q` → PASS; `grep -rn "Environment" genopt examples docs README.md` only
+  shows the alias, the changelog and the migration note in `docs/api-reference.md`.
+- [ ] **Step 5:** Commit `Rename Environment to GeneticOptimizer and deprecate the old name`.
+
+### Task 3: Explicit random generator: never touch the global random state
+
+Today `random_state` calls `random.seed` and `np.random.seed`, which silently changes the random state of the
+user's program (and of any other library). Follow NumPy's recommendation (SPEC 7): one `np.random.Generator`
+created from the seed and passed explicitly to every random operation.
+
+**Files:**
+- Modify: `genopt/optimizer.py`, `genopt/selection.py`, `genopt/crossover.py`, `genopt/mutation.py`,
+  `genopt/search_space.py`, `genopt/individual.py`, `genopt/utils.py`, their tests
+- Test: `tests/test_random_state.py`
+
+**Interfaces:**
+- Produces: `GeneticOptimizer(..., random_state: int | np.random.Generator | None = None)`. Each `optimize()` call
+  creates `rng = np.random.default_rng(self.random_state)`: an int seed makes every call reproducible on its own,
+  a `Generator` is used as is (and advances), `None` gives fresh entropy. The `rng` is a parameter of every random
+  function, never stored in a module and never global:
+  `Selection.select(individuals, number_of_pairs, rng)`, `Crossover.crossover(parent_1, parent_2, rng)`,
+  `Mutation.mutate(child, rng)`, `Individual.random(params, rng)`, `search_space.random_gene(space, rng)`,
+  `search_space.mutate_gene(gene, space, rng)`, `utils.random_choice(values, rng)` (keeps mixed types).
+  The roulette uses `rng.choice(len(individuals), size=2, p=weights)` instead of `random.choices`; the `random`
+  module is no longer imported anywhere in `genopt`. Every later task takes `rng` the same way.
+
+- [ ] **Step 1:** Tests: `test_optimize_does_not_change_the_global_random_state` (save `random.getstate()` and
+  `np.random.get_state()`, run with `random_state=0`, assert both unchanged); `test_same_seed_same_results` and
+  `test_optimize_twice_with_a_seed_gives_the_same_results`; `test_different_seeds_give_different_results`;
+  `test_generator_is_accepted_and_advances` (two calls with one `Generator` differ, two fresh `default_rng(0)`
+  agree); `test_interleaved_optimizers_are_independent` (running B between two runs of A does not change A's
+  results); invalid `random_state` (e.g. `'a'`) raises `ValueError`.
+- [ ] **Step 2:** Run `python -m pytest tests/test_random_state.py -v` → FAIL.
+- [ ] **Step 3:** Thread `rng` through the operators; update their unit tests to pass `np.random.default_rng(0)`.
+  `grep -rn "np.random\.\(rand\|randint\|choice\|uniform\|seed\)\|import random" genopt` → no matches.
+- [ ] **Step 4:** `python -m pytest tests -q` → PASS. Commit `Use an explicit random generator instead of the global
+  random state`.
+
+### Task 4: `max_evaluations` stop criterion and evaluation count
+
+**Files:**
+- Modify: `genopt/optimizer.py`, `genopt/results.py`
+- Test: `tests/test_optimizer.py`
+
+**Interfaces:**
+- Produces: `GeneticOptimizer.optimize(..., *, max_evaluations: int | None = None)`; `Results.num_evaluations: int` (calls made
   to the objective). Stops after the first generation where `num_evaluations >= max_evaluations` (it may overshoot
   by at most one generation; documented).
 
@@ -90,7 +166,7 @@ documentation site; GitHub Actions.
 - [ ] **Step 3:** Count in `_evaluate`; add the criterion to `stop_reasons` and `_validate_optimize_arguments`.
 - [ ] **Step 4:** Run `python -m pytest tests -q` → PASS. Commit `Add max_evaluations stop criterion`.
 
-### Task 3: Benchmark subpackage, CI gate and baseline of the current algorithm
+### Task 5: Benchmark subpackage, CI gate and baseline of the current algorithm
 
 **Files:**
 - Create: `genopt/benchmark/__init__.py`, `__main__.py` (CLI), `problem.py` (Problem dataclass + scoring),
@@ -114,7 +190,7 @@ documentation site; GitHub Actions.
     Suite score = mean of category means.
   - CLI: `python -m genopt.benchmark [--suite quick|full] [--jobs N] [--output PATH] [--compare BASELINE]
     [--markdown PATH] [--tolerance 0.02]`; exit code 1 when `score < baseline_score - tolerance`.
-- Problems (budget = `clip(1000 * dims, 2000, 20000)` evaluations, Environment defaults, seeds 0–9 full / 0–2 quick):
+- Problems (budget = `clip(1000 * dims, 2000, 20000)` evaluations, `GeneticOptimizer` defaults, seeds 0–9 full / 0–2 quick):
   - unimodal (d = 2, 10, 30): sphere, ellipsoid, rosenbrock, zakharov, bent cigar, discus, dixon-price,
     sum of different powers; plateau: step.
   - multimodal (d = 2, 10, 30): rastrigin, ackley, griewank, schwefel, levy, styblinski-tang.
@@ -140,19 +216,19 @@ documentation site; GitHub Actions.
   writes the markdown diff to `$GITHUB_STEP_SUMMARY`, uploads `results.json` as artifact. Commit
   `Add reproducible benchmark that gates CI`.
 
-### Task 4: No wasted evaluations (cache, elite, single pool)
+### Task 6: No wasted evaluations (cache, elite, single pool)
 
 **Files:**
 - Create: `genopt/evaluation.py`
-- Modify: `genopt/environment.py`, `genopt/individual.py`, `genopt/crossover.py`
-- Test: `tests/test_evaluation.py`, `tests/test_environment.py`
+- Modify: `genopt/optimizer.py`, `genopt/individual.py`, `genopt/crossover.py`
+- Test: `tests/test_evaluation.py`, `tests/test_optimizer.py`
 
 **Interfaces:**
 - Produces: `EvaluationCache(max_size)` — LRU `genome_key -> fitness` (`OrderedDict`), `__contains__`, `get`, `put`,
   `__len__`; `genome_key(genome) -> Hashable` (tuple, `repr` fallback). `Evaluator(objective, n_jobs, cache)` —
   context manager owning one `multiprocessing.Pool`, `evaluate(individuals)` fills `fitness` only where it is
   `None`, looks up the cache, evaluates each distinct genome once, counts `num_evaluations`.
-  `Environment(..., cache_size: int = 100_000)`; the cache replaces `history_genomes` (random individuals avoid
+  `GeneticOptimizer(..., *, cache_size: int = 100_000)`; the cache replaces `history_genomes` (random individuals avoid
   cached genomes). `Individual` no longer stores the objective.
 
 - [ ] **Step 1:** Tests: elite is not re-evaluated (counter == `num_evaluations` and, for a fixed list space with
@@ -163,7 +239,7 @@ documentation site; GitHub Actions.
 - [ ] **Step 5:** Run the benchmark with `--compare`; expected: same or better score. Commit
   `Never evaluate a genome twice`.
 
-### Task 5: Normalized numeric genes and log-scale params
+### Task 7: Normalized numeric genes and log-scale params
 
 **Files:**
 - Modify: `genopt/parameters.py`, `genopt/search_space.py`
@@ -183,7 +259,7 @@ documentation site; GitHub Actions.
   `low <= 0` raises; `low == high` works.
 - [ ] **Step 2–4:** FAIL → implement → PASS. **Step 5:** benchmark compare, commit `Support log-scale params`.
 
-### Task 6: Polynomial mutation and SBX crossover for numeric genes
+### Task 8: Polynomial mutation and SBX crossover for numeric genes
 
 **Files:**
 - Modify: `genopt/search_space.py` (mutation of one gene), `genopt/crossover.py`
@@ -212,11 +288,11 @@ SBX of u1, u2 (r ~ U(0, 1)):
 - [ ] **Step 5:** Benchmark compare; adopt as default (`crossover_type='sbx'`) only if the suite score improves and no
   category drops by more than the tolerance. Record numbers in `docs/how-it-works.md`. Commit.
 
-### Task 7: Bounded memory for long runs: history, top solutions, archive
+### Task 9: Bounded memory for long runs: history, top solutions, archive
 
 **Files:**
 - Create: `genopt/memory.py`
-- Modify: `genopt/environment.py`, `genopt/results.py`, `genopt/pareto.py`
+- Modify: `genopt/optimizer.py`, `genopt/results.py`, `genopt/pareto.py`
 - Test: `tests/test_memory.py`, `tests/test_results.py`, `tests/test_pareto.py`
 
 **Interfaces:**
@@ -234,11 +310,11 @@ SBX of u1, u2 (r ~ U(0, 1)):
   distinct and sorted; archive never exceeds `2 * max_size` on a 2 000 generation MO run.
 - [ ] **Step 2–4:** FAIL → implement → PASS. **Step 5:** Commit `Bound every structure that grows with the run`.
 
-### Task 8: Genealogy of the solutions
+### Task 10: Genealogy of the solutions
 
 **Files:**
 - Create: `genopt/genealogy.py`
-- Modify: `genopt/individual.py`, `genopt/environment.py`, `genopt/results.py`
+- Modify: `genopt/individual.py`, `genopt/optimizer.py`, `genopt/results.py`
 - Test: `tests/test_genealogy.py`
 
 **Interfaces:**
@@ -253,7 +329,7 @@ SBX of u1, u2 (r ~ U(0, 1)):
   generation; pruning keeps the size ≤ `max_nodes`; elite survivors keep their id.
 - [ ] **Step 2–4:** FAIL → implement → PASS. **Step 5:** Commit `Track the genealogy of the solutions`.
 
-### Task 9: Visualizer
+### Task 11: Visualizer
 
 **Files:**
 - Create: `genopt/visualization/__init__.py` (`Visualizer`), `genopt/visualization/theme.py` (template, palette),
@@ -262,7 +338,7 @@ SBX of u1, u2 (r ~ U(0, 1)):
 - Test: `tests/test_visualization.py` (skipped without plotly)
 
 **Interfaces:**
-- Consumes: `Results` fields of Tasks 2, 7 and 8.
+- Consumes: `Results` fields of Tasks 4, 9 and 10.
 - Produces: `Visualizer(results)` with methods returning `plotly.graph_objects.Figure`: `convergence()` (best so
   far + population band per generation, x by generation or evaluations), `pareto_front()` (2D/3D scatter coloured
   by generation, best compromise highlighted; parallel coordinates for > 3 objectives), `parameter_evolution()`
@@ -274,7 +350,7 @@ SBX of u1, u2 (r ~ U(0, 1)):
   1-generation run; `report` writes an HTML containing every title; clear `ImportError` without plotly.
 - [ ] **Step 2–4:** FAIL → implement → PASS. **Step 5:** Screenshot every figure, review them visually. Commit.
 
-### Task 10: Documentation site, defaults and final baseline
+### Task 12: Documentation site, defaults and final baseline
 
 **Files:**
 - Create: `mkdocs.yml`, `docs/index.md`
