@@ -15,6 +15,8 @@ All notable changes to genopt are documented here. The format follows [Keep a Ch
   Results for a given seed differ from previous versions.
 
 ### Added
+- `optimize(..., max_evaluations=N)` (keyword only) stops after the first generation that reaches `N` objective calls,
+  and `Results.num_evaluations` reports the calls made.
 - `random_state` also accepts a `numpy.random.Generator` (used as is, so successive calls differ). Invalid values raise `ValueError`.
 - `from genopt import GeneticOptimizer`.
 - `from genopt import GeneticOptimizer, Parameters, Results` and `genopt.__version__`.

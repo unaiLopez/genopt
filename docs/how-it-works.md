@@ -31,8 +31,8 @@ With a population of `N` individuals, every new generation is made of:
 New random individuals avoid genomes that were already created, so the evaluations are not wasted on duplicates.
 Small search spaces still work: after a few attempts a duplicate is accepted.
 
-The optimization stops after the first generation that satisfies a stop criterion: `num_generations`, `timeout` or
-`stop_score`. Generation 0 is the initial population, so `num_generations=10` evaluates generations 0 to 9.
+The optimization stops after the first generation that satisfies a stop criterion: `num_generations`, `timeout`,
+`stop_score` or `max_evaluations`. Generation 0 is the initial population, so `num_generations=10` evaluates generations 0 to 9.
 
 ## Selection
 

@@ -48,19 +48,25 @@ class GeneticOptimizer:
         self.random_state = random_state
         self.results = Results()
         self.history_genomes = set()
+        self.num_evaluations = 0
 
     def optimize(self, objective: Callable[[dict], Union[Score, Tuple[Score, ...]]], direction: Direction,
                  weights: List[float] = None, score_names: Union[str, List[str]] = None, num_generations: int = None,
-                 timeout: float = None, stop_score: Union[Score, List[Score]] = None, n_jobs: int = 1) -> Results:
+                 timeout: float = None, stop_score: Union[Score, List[Score]] = None, n_jobs: int = 1, *,
+                 max_evaluations: Optional[int] = None) -> Results:
         """
         Optimizes the objective. To optimize several objectives, pass a list of directions (one per objective):
         the best solution is then the best compromise of the Pareto front according to the weights.
+
+        `max_evaluations` stops after the first generation in which the objective has been called that many times
+        (or more), so the run may exceed it by at most one generation.
         """
-        _validate_optimize_arguments(direction, score_names, num_generations, timeout, stop_score)
+        _validate_optimize_arguments(direction, score_names, num_generations, timeout, stop_score, max_evaluations)
         multiple_objectives = isinstance(direction, list)
         weights = resolve_weights(weights, len(direction)) if multiple_objectives else None
         archive = ParetoArchive(direction, max_size=self.num_population) if multiple_objectives else None
         self.history_genomes = set()
+        self.num_evaluations = 0
         rng = np.random.default_rng(self.random_state)
         start_time = time.time()
         best_per_generation = list()
@@ -83,6 +89,7 @@ class GeneticOptimizer:
                 ('TIMEOUT STOP CRITERIA SATISFIED.', timeout is not None and time.time() - start_time >= timeout),
                 ('SCORE STOP CRITERIA SATISFIED.', stop_score is not None and _reaches(best_score, stop_score, direction)),
                 ('NUM GENERATIONS CRITERIA SATISFIED.', num_generations is not None and generation >= num_generations - 1),
+                ('MAX EVALUATIONS CRITERIA SATISFIED.', max_evaluations is not None and self.num_evaluations >= max_evaluations),
             ] if is_satisfied]
             if stop_reasons:
                 if self.verbose >= 1:
@@ -95,7 +102,7 @@ class GeneticOptimizer:
 
         last_generation = [(generation, individual.get_name_genome_genes(), individual.fitness) for individual in population]
         self.results = build_results(best_per_generation, last_generation, direction, score_names,
-                                     format_duration(time.time() - start_time), archive, weights)
+                                     format_duration(time.time() - start_time), archive, weights, self.num_evaluations)
         return self.results
 
     def _next_generation(self, population: List[Individual], objective: Callable, direction: Direction, n_jobs: int,
@@ -135,6 +142,7 @@ class GeneticOptimizer:
     def _evaluate(self, individuals: List[Individual], n_jobs: int) -> List[Individual]:
         if self.verbose > 1:
             logger.info('Calculating population fitness...')
+        self.num_evaluations += len(individuals)
         if n_jobs == 1:
             return [_calculate_fitness(individual) for individual in individuals]
         with Pool(cpu_count() if n_jobs == -1 else n_jobs) as pool:
@@ -177,11 +185,13 @@ def _is_positive_integer(value) -> bool:
 
 
 def _validate_optimize_arguments(direction: Direction, score_names, num_generations: Optional[int],
-                                 timeout: Optional[float], stop_score) -> None:
-    if num_generations is None and timeout is None and stop_score is None:
-        raise ValueError('Stop criteria does not exist. Define num_generations, timeout, stop_score or all of them.')
+                                 timeout: Optional[float], stop_score, max_evaluations: Optional[int]) -> None:
+    if num_generations is None and timeout is None and stop_score is None and max_evaluations is None:
+        raise ValueError('Stop criteria does not exist. Define num_generations, timeout, stop_score, max_evaluations or all of them.')
     if num_generations is not None and not _is_positive_integer(num_generations):
         raise ValueError(f'num_generations must be a positive integer. Got {num_generations}.')
+    if max_evaluations is not None and not _is_positive_integer(max_evaluations):
+        raise ValueError(f'max_evaluations must be a positive integer. Got {max_evaluations}.')
     if timeout is not None and timeout < 0:
         raise ValueError(f'timeout must be a positive number. Got {timeout}.')
 

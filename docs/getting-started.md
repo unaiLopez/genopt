@@ -59,7 +59,7 @@ if __name__ == '__main__':
 ```
 
 - `direction` is `'minimize'` or `'maximize'`.
-- At least one stop criterion is required: `num_generations`, `timeout` (seconds) and/or `stop_score`. The first one
+- At least one stop criterion is required: `num_generations`, `timeout` (seconds), `stop_score` and/or `max_evaluations` (calls to the objective). The first one
   satisfied stops the optimization.
 - `n_jobs=-1` evaluates individuals on every CPU core. The objective must then be defined at module level and the
   optimization started inside `if __name__ == '__main__':`.

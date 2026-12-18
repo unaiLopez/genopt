@@ -18,17 +18,20 @@ class Results:
     last_generation_individuals_dataframe: pd.DataFrame = field(default_factory=pd.DataFrame)
     # Multiple objective optimization only: non dominated solutions, from the best to the worst compromise.
     pareto_front_dataframe: pd.DataFrame = field(default_factory=pd.DataFrame)
+    # Number of calls made to the objective.
+    num_evaluations: int = 0
 
 
 def build_results(best_per_generation: List[Solution], last_generation: List[Solution], direction: Union[str, List[str]],
                   score_names: Union[str, List[str], None], execution_time: str,
-                  archive: Optional[ParetoArchive] = None, weights: Optional[List[float]] = None) -> Results:
+                  archive: Optional[ParetoArchive] = None, weights: Optional[List[float]] = None,
+                  num_evaluations: int = 0) -> Results:
     """
     The best solution is the best one of the last generation. Tables are sorted from best to worst solution.
     For multiple objectives they are ranked with the archive as reference, so their first rows are the best solution.
     """
     _, best_individual, best_score = best_per_generation[-1]
-    results = Results(best_score, best_individual, execution_time)
+    results = Results(best_score, best_individual, execution_time, num_evaluations=num_evaluations)
     results.last_generation_individuals_dataframe = to_dataframe(last_generation, direction, score_names)
     best_per_generation_dataframe = to_dataframe(best_per_generation, direction, score_names)
 
