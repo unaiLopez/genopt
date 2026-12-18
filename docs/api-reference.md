@@ -12,8 +12,8 @@ Replace it with `from genopt import GeneticOptimizer`; arguments and behaviour a
 from genopt import GeneticOptimizer
 
 GeneticOptimizer(params, num_population=100, selection_rate=0.5, selection_type='roulette', tournament_size=5,
-            crossover_type='one-point', mutation_type='single-gene', prob_mutation=0.1, elite_rate=0.1,
-            verbose=1, random_state=None)
+                 crossover_type='one-point', mutation_type='single-gene', prob_mutation=0.1, elite_rate=0.1,
+                 verbose=1, random_state=None)
 ```
 
 | Argument | Default | Description |
@@ -36,7 +36,7 @@ Invalid arguments raise a `ValueError`.
 
 ```python
 optimizer.optimize(objective, direction, weights=None, score_names=None, num_generations=None, timeout=None,
-                     stop_score=None, n_jobs=1)
+                   stop_score=None, n_jobs=1)
 ```
 
 | Argument | Default | Description |
