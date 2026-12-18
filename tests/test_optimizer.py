@@ -323,6 +323,30 @@ class TestGeneticOptimizer(unittest.TestCase):
         self.assertLess(time.time() - start, 5)
         self.assertGreaterEqual(len(results.best_per_generation_dataframe), 1)
 
+    def test_max_evaluations_stops_the_run(self):
+        _, results = run(num_generations=None, max_evaluations=55)
+        self.assertTrue(55 <= results.num_evaluations < 65)
+
+    def test_num_evaluations_counts_objective_calls(self):
+        calls = list()
+
+        def counting_objective(individual):
+            calls.append(individual)
+            return single_objective(individual)
+
+        _, results = run(objective=counting_objective, num_generations=4)
+        self.assertEqual(results.num_evaluations, len(calls))
+
+    def test_max_evaluations_alone_is_a_valid_stop_criterion(self):
+        _, results = run(num_generations=None, max_evaluations=1)
+        self.assertEqual(len(results.best_per_generation_dataframe), 1)
+        self.assertEqual(results.num_evaluations, 20)
+
+    def test_invalid_max_evaluations_fails(self):
+        for max_evaluations in [0, -5, 2.5, True]:
+            with self.assertRaises(ValueError, msg=str(max_evaluations)):
+                run(max_evaluations=max_evaluations)
+
     def test_without_stop_criteria_fails(self):
         with self.assertRaises(Exception):
             run(num_generations=None)

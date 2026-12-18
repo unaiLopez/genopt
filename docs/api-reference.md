@@ -36,7 +36,7 @@ Invalid arguments raise a `ValueError`.
 
 ```python
 optimizer.optimize(objective, direction, weights=None, score_names=None, num_generations=None, timeout=None,
-                   stop_score=None, n_jobs=1)
+                   stop_score=None, n_jobs=1, *, max_evaluations=None)
 ```
 
 | Argument | Default | Description |
@@ -49,8 +49,9 @@ optimizer.optimize(objective, direction, weights=None, score_names=None, num_gen
 | `timeout` | `None` | Stop after this number of seconds. Checked at the end of every generation. |
 | `stop_score` | `None` | Stop when the best score reaches this value (one value per objective for several objectives). |
 | `n_jobs` | `1` | Parallel processes to evaluate the objective. `-1` uses every CPU core. |
+| `max_evaluations` | `None` | Keyword only. Stop after the first generation in which the objective has been called this many times; the run may exceed it by at most one generation. |
 
-At least one of `num_generations`, `timeout` or `stop_score` is required. Returns a `Results`.
+At least one of `num_generations`, `timeout`, `stop_score` or `max_evaluations` is required. Returns a `Results`.
 
 ## `Results`
 
@@ -59,6 +60,7 @@ At least one of `num_generations`, `timeout` or `stop_score` is required. Return
 | `best_score` | Best score found (a tuple for several objectives). |
 | `best_individual` | Params of the best solution. |
 | `execution_time` | Duration of the optimization, e.g. `'0 hours 01 minutes 12.304512 seconds'`. |
+| `num_evaluations` | Number of calls made to the objective. |
 | `best_per_generation_dataframe` | Best solution of every generation, from best to worst. The index is the generation. |
 | `last_generation_individuals_dataframe` | Every individual of the last generation, from best to worst. |
 | `pareto_front_dataframe` | Several objectives only: the Pareto front found, from the best to the worst compromise. |
