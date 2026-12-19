@@ -21,13 +21,16 @@ All notable changes to genopt are documented here. The format follows [Keep a Ch
   `optimize()` call instead of one per generation. With `max_evaluations`, the run stops when a generation has no new genome
   to evaluate (`NO NEW SOLUTIONS TO EVALUATE`, a heuristic stop). The cache keys genes by type, so `0`, `False` and
   `0.0` in a fixed list keep their own scores, and `num_evaluations` is right even when the objective raises.
+- The evaluation cache is also bounded by the total number of cached genes (2 000 000), so it stays small in high dimensions.
 - `Individual` no longer stores the objective (`Individual(params, genome)`, `Individual.random(params, rng)`).
 
 ### Added
+- Benchmark category `high-dimensional`: sphere, ellipsoid, rosenbrock, rastrigin, ackley and onemax with 100, 300 and
+  1 000 dimensions (3 seeds, full suite only; `Problem.seeds`), and the speed case `float-1000d`.
 - `genopt.benchmark`: a reproducible benchmark with 82 problems (unimodal, multimodal, classic, integer, mixed,
   combinatorial and multi-objective) run with `python -m genopt.benchmark`. CI fails when the score drops below
   `docs/benchmark/baseline.json`. See `docs/benchmark.md`.
-- Benchmark speed metric: optimizer overhead per evaluation (excluding the objective) for six cases, also relative
+- Benchmark speed metric: optimizer overhead per evaluation (excluding the objective) for seven cases, also relative
   to a calibration workload so machines are comparable. `--compare` fails when it is more than `--speed-tolerance`
   (50 %) slower than the baseline; `--no-speed` skips it. See `docs/benchmark.md`.
 - `optimize(..., max_evaluations=N)` (keyword only) stops after the first generation that reaches `N` objective calls,

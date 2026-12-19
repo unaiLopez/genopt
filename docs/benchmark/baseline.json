@@ -1,10 +1,15 @@
 {
-  "anytime_score": 2.309524,
+  "anytime_score": 2.061576,
   "categories": {
     "combinatorial": {
       "anytime": 2.884109,
       "final": 4.157075,
       "random_search": 0.536095
+    },
+    "high-dimensional": {
+      "anytime": 0.325938,
+      "final": 0.472652,
+      "random_search": 0.153145
     },
     "integer": {
       "anytime": 2.289705,
@@ -38,6 +43,18 @@
     }
   },
   "problems": {
+    "ackley-1000d": {
+      "anytime": 0.006364,
+      "category": "high-dimensional",
+      "final": 0.0086,
+      "random_search": 0.002737
+    },
+    "ackley-100d": {
+      "anytime": 0.039018,
+      "category": "high-dimensional",
+      "final": 0.064314,
+      "random_search": 0.011424
+    },
     "ackley-10d": {
       "anytime": 0.325223,
       "category": "multimodal",
@@ -49,6 +66,12 @@
       "category": "multimodal",
       "final": 1.769611,
       "random_search": 0.777524
+    },
+    "ackley-300d": {
+      "anytime": 0.0144,
+      "category": "high-dimensional",
+      "final": 0.022006,
+      "random_search": 0.005429
     },
     "ackley-30d": {
       "anytime": 0.156418,
@@ -164,6 +187,18 @@
       "final": 1.438459,
       "random_search": 1.275759
     },
+    "ellipsoid-1000d": {
+      "anytime": 0.23801,
+      "category": "high-dimensional",
+      "final": 0.311427,
+      "random_search": 0.174242
+    },
+    "ellipsoid-100d": {
+      "anytime": 0.871531,
+      "category": "high-dimensional",
+      "final": 1.147341,
+      "random_search": 0.582973
+    },
     "ellipsoid-10d": {
       "anytime": 2.729238,
       "category": "unimodal",
@@ -175,6 +210,12 @@
       "category": "unimodal",
       "final": 6.2961,
       "random_search": 5.862547
+    },
+    "ellipsoid-300d": {
+      "anytime": 0.442154,
+      "category": "high-dimensional",
+      "final": 0.591194,
+      "random_search": 0.317723
     },
     "ellipsoid-30d": {
       "anytime": 1.756484,
@@ -320,11 +361,41 @@
       "final": 2.868867,
       "random_search": 0.227993
     },
+    "onemax-100-bits": {
+      "anytime": 0.870583,
+      "category": "high-dimensional",
+      "final": 1.598627,
+      "random_search": 0.242009
+    },
+    "onemax-1000-bits": {
+      "anytime": 0.132766,
+      "category": "high-dimensional",
+      "final": 0.177996,
+      "random_search": 0.058829
+    },
+    "onemax-300-bits": {
+      "anytime": 0.292112,
+      "category": "high-dimensional",
+      "final": 0.443896,
+      "random_search": 0.107905
+    },
     "onemax-50": {
       "anytime": 4.329567,
       "category": "combinatorial",
       "final": 8.0,
       "random_search": 0.353489
+    },
+    "rastrigin-1000d": {
+      "anytime": 0.077363,
+      "category": "high-dimensional",
+      "final": 0.099672,
+      "random_search": 0.034516
+    },
+    "rastrigin-100d": {
+      "anytime": 0.285645,
+      "category": "high-dimensional",
+      "final": 0.39614,
+      "random_search": 0.118371
     },
     "rastrigin-10d": {
       "anytime": 0.880622,
@@ -338,11 +409,29 @@
       "final": 2.915612,
       "random_search": 1.562785
     },
+    "rastrigin-300d": {
+      "anytime": 0.151643,
+      "category": "high-dimensional",
+      "final": 0.21616,
+      "random_search": 0.068625
+    },
     "rastrigin-30d": {
       "anytime": 0.565573,
       "category": "multimodal",
       "final": 0.806312,
       "random_search": 0.23693
+    },
+    "rosenbrock-1000d": {
+      "anytime": 0.215114,
+      "category": "high-dimensional",
+      "final": 0.293751,
+      "random_search": 0.097425
+    },
+    "rosenbrock-100d": {
+      "anytime": 0.89635,
+      "category": "high-dimensional",
+      "final": 1.275865,
+      "random_search": 0.363045
     },
     "rosenbrock-10d": {
       "anytime": 3.036137,
@@ -355,6 +444,12 @@
       "category": "unimodal",
       "final": 5.185534,
       "random_search": 5.258059
+    },
+    "rosenbrock-300d": {
+      "anytime": 0.44466,
+      "category": "high-dimensional",
+      "final": 0.639394,
+      "random_search": 0.201262
     },
     "rosenbrock-30d": {
       "anytime": 2.004083,
@@ -398,6 +493,18 @@
       "final": 4.318576,
       "random_search": 3.186894
     },
+    "sphere-1000d": {
+      "anytime": 0.128918,
+      "category": "high-dimensional",
+      "final": 0.169607,
+      "random_search": 0.053541
+    },
+    "sphere-100d": {
+      "anytime": 0.507261,
+      "category": "high-dimensional",
+      "final": 0.700381,
+      "random_search": 0.200597
+    },
     "sphere-10d": {
       "anytime": 1.762346,
       "category": "unimodal",
@@ -409,6 +516,12 @@
       "category": "unimodal",
       "final": 4.311642,
       "random_search": 3.200091
+    },
+    "sphere-300d": {
+      "anytime": 0.253003,
+      "category": "high-dimensional",
+      "final": 0.351364,
+      "random_search": 0.11596
     },
     "sphere-30d": {
       "anytime": 1.083335,
@@ -531,38 +644,42 @@
       "random_search": 0.0
     }
   },
-  "random_search_score": 1.511434,
-  "score": 3.119404,
+  "random_search_score": 1.341648,
+  "score": 2.78856,
   "speed": {
-    "calibration_seconds": 0.045996,
+    "calibration_seconds": 0.044048,
     "cases": {
       "fixed-lists-50": {
-        "overhead_us": 46.445582,
-        "relative": 1009.781361
+        "overhead_us": 46.678588,
+        "relative": 1059.728816
+      },
+      "float-1000d": {
+        "overhead_us": 881.43065,
+        "relative": 20010.833495
       },
       "float-10d": {
-        "overhead_us": 18.07097,
-        "relative": 392.884049
+        "overhead_us": 18.045929,
+        "relative": 409.690858
       },
       "float-30d": {
-        "overhead_us": 36.826397,
-        "relative": 800.649007
+        "overhead_us": 35.676735,
+        "relative": 809.95731
       },
       "mixed": {
-        "overhead_us": 23.416131,
-        "relative": 509.094121
+        "overhead_us": 24.010374,
+        "relative": 545.099718
       },
       "multi-objective-2": {
-        "overhead_us": 33.804833,
-        "relative": 734.956659
+        "overhead_us": 33.032317,
+        "relative": 749.921949
       },
       "multi-objective-3": {
-        "overhead_us": 30.76181,
-        "relative": 668.797781
+        "overhead_us": 30.299878,
+        "relative": 687.888269
       }
     },
-    "overhead_us": 30.160034,
-    "relative": 655.714456
+    "overhead_us": 48.558375,
+    "relative": 1102.405011
   },
   "suite": "full",
   "version": "0.11.0"

@@ -1,6 +1,6 @@
 # Benchmark
 
-genopt ships a reproducible benchmark (`genopt.benchmark`) with 82 problems. Every change to the library is judged by
+genopt ships a reproducible benchmark (`genopt.benchmark`) with 100 problems. Every change to the library is judged by
 it: CI runs the full suite on every pull request and fails when the score drops below the committed baseline.
 
 The benchmark runs the **default** configuration of `GeneticOptimizer` (`verbose=0`, `random_state=seed`), because that
@@ -10,6 +10,10 @@ is what most users run. It makes no use of the clock, so a given version of geno
 
 Each problem gets a budget of `clip(1000 * dimensions, 2000, 20000)` objective evaluations.
 
+The `high-dimensional` category shows how the default optimizer scales: each run costs seconds (about 0.8 ms of optimizer
+overhead per evaluation at 1 000 dimensions), so a problem can set its own number of seeds (`Problem.seeds`, default 10)
+and these ones use 3. They add about 2 minutes to the full suite on a 4-core runner and are not part of the quick suite.
+
 | Category | Problems |
 |---|---|
 | `unimodal` (2, 10 and 30 dimensions) | sphere, ellipsoid, rosenbrock, zakharov, bent cigar, discus, dixon-price, sum of different powers, step (plateaus) |
@@ -18,6 +22,7 @@ Each problem gets a budget of `clip(1000 * dimensions, 2000, 20000)` objective e
 | `integer` | integer sphere (10D, [-100, 100]), integer rastrigin (10D), integer rosenbrock (5D) |
 | `mixed` | floats + integers + categoricals with a shift per category; a hyperparameter-like surrogate |
 | `combinatorial` (fixed value lists) | onemax (50, 100 bits), leading ones (30), deceptive trap (40 bits, blocks of 4), NK landscape (N=20, K=3), knapsack (30 items), max-cut (20 nodes), string matching (20 letters) |
+| `high-dimensional` (100, 300 and 1 000 dimensions) | sphere, ellipsoid, rosenbrock, rastrigin, ackley and onemax (bits); budget 20 000 evaluations, **3 seeds**, full suite only |
 | `multi-objective` | ZDT1, ZDT2, ZDT3, ZDT4, ZDT6, DTLZ1 and DTLZ2 (3 objectives), Schaffer N.1, Fonseca-Fleming, bi-objective knapsack (15 items) |
 
 Functions whose optimum is the origin are shifted by a fixed vector so the optimum is not at the centre of the search
@@ -35,7 +40,7 @@ A regret of 1 (as bad as a typical random point) scores 0, a regret of 1e-3 scor
 * Multiple objectives: `regret = 1 - HV(found) / HV(true front)`. The objectives are normalized with the ideal and
   nadir points of the true front and the hypervolume reference point is 1.1 in every objective.
 
-For every problem and seed (0 to 9 in the full suite, 0 to 2 in the quick suite) the benchmark reports:
+For every problem and seed (0 to 9 in the full suite, 0 to 2 in the quick suite; 0 to 2 for the high-dimensional problems) the benchmark reports:
 
 * **final**: quality of the result returned by `optimize()`;
 * **anytime**: mean quality after 10 %, 25 %, 50 % and 100 % of the budget, which rewards finding good solutions early;
@@ -53,8 +58,9 @@ time genopt itself spends per objective evaluation, excluding the objective (tha
 
     overhead (µs) = (wall time of optimize() - time inside the objective) / num_evaluations
 
-`num_evaluations` is the real number of objective calls (cache hits are not counted). Six cases run with the library
+`num_evaluations` is the real number of objective calls (cache hits are not counted). Seven cases run with the library
 defaults, `max_evaluations=10_000`, `random_state=0` and a trivial objective: `float-10d`, `float-30d`,
+`float-1000d` (2 000 evaluations),
 `fixed-lists-50`, `mixed`, `multi-objective-2` and `multi-objective-3`. Timing follows `timeit` practice: the runs are
 sequential (never in the process pool), and each case reports the best of 3 repeats. The suite value is the geometric
 mean over the cases. The speed part adds about 10 seconds.

@@ -25,6 +25,7 @@ class SpeedCase:
     params: dict
     direction: Union[str, List[str]]
     objective: Callable
+    max_evaluations: Optional[int] = None  # None: the `max_evaluations` given to `measure`.
 
 
 def _total(genes: dict) -> float:
@@ -46,6 +47,7 @@ _MIXED = {**{f'x{i}': Parameters.suggest_float(-5.0, 5.0) for i in range(5)},
 SPEED_CASES = [
     SpeedCase('float-10d', _float_params(10), 'minimize', _sum_of_squares),
     SpeedCase('float-30d', _float_params(30), 'minimize', _sum_of_squares),
+    SpeedCase('float-1000d', _float_params(1000), 'minimize', _sum_of_squares, max_evaluations=2_000),
     SpeedCase('fixed-lists-50', {f'b{i}': [0, 1] for i in range(50)}, 'maximize', _total),
     SpeedCase('mixed', _MIXED, 'minimize', _total),
     SpeedCase('multi-objective-2', _float_params(10), ['minimize'] * 2, lambda genes: [_sum_of_squares(genes), _total(genes)]),
@@ -89,8 +91,9 @@ class _TimedObjective:
         return value
 
 
-def _overhead_us(case: SpeedCase, max_evaluations: int) -> float:
+def _overhead_us(case: SpeedCase, default_evaluations: int) -> float:
     """Microseconds per evaluation that genopt spends outside of the objective in one run."""
+    max_evaluations = case.max_evaluations or default_evaluations
     timed = _TimedObjective(case.objective)
     weights = [1 / len(case.direction)] * len(case.direction) if isinstance(case.direction, list) else None
     optimizer = GeneticOptimizer(case.params, verbose=0, random_state=0)
