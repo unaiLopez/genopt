@@ -141,6 +141,12 @@ Before the operator and evaluation improvements of this release, the first basel
 multi-objective 16.0; log-scale and high-dimensional did not exist). Some categories gained problems since, so the
 comparison is approximate.
 
+### Speed
+
+genopt also tracks how much time it spends itself per evaluation (excluding your objective): about $76\ \mu\text{s}$, i.e. $8\,\%$ on top of an objective that takes $1\ \text{ms}$.
+
+![genopt overhead per evaluation](https://raw.githubusercontent.com/unaiLopez/genopt/master/docs/images/benchmark_speed.png)
+
 Details, speed measurements and the full per-problem table: [benchmark](docs/benchmark.md) and
 [latest results](docs/benchmark-results.md).
 

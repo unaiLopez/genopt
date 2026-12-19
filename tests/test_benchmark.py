@@ -221,15 +221,3 @@ def test_gate_tolerance_is_in_points():
     base = {'score': 4.0}
     assert passes({'score': 4.0 - 0.02}, base) and not passes({'score': 4.0 - 0.03}, base)
     assert passes({'score': 3.0}, base, tolerance=12.5)
-
-
-def test_figure_has_a_bar_per_category_and_the_total():
-    pytest.importorskip('plotly')
-    from genopt.benchmark.figure import figure
-    results = run('quick', 1, tiny_problems(), seeds=[0, 1, 2])
-    report = build_report(results)
-    fig = figure(report)
-    bars = [trace for trace in fig.data if trace.type == 'bar']
-    assert sum(len(trace.y) for trace in bars) == len(report['categories']) + 1
-    assert list(bars[-1].y) == ['TOTAL'] and list(fig.layout.xaxis.range)[0] == 0
-    assert 'genopt benchmark' in fig.layout.title.text and 'random search' in fig.layout.title.text

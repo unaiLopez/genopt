@@ -49,10 +49,22 @@ Every run is turned into a **score from 0 to 100**, like the benchmarks of langu
 | $100$ | solved (error $10^{-8}$ or exact) |
 
 Every $+12.5$ points is an error $10\times$ smaller. Random search is **not** 0: it is a random point *chosen as the best of the
-whole budget*, which is much better than a typical random point (about $17$ overall). That is why the figure shows a
+whole budget*, which is much better than a typical random point (about $17$ overall). That is why the chart shows a
 "random search" marker on every bar: it is the floor genopt has to beat, not the bottom of the scale.
 
 ![Benchmark score of genopt per category](images/benchmark.png)
+
+#### How to read the chart
+
+* **Bar**: the mean score of the category (the score of every problem is first averaged over its seeds). The amber **ALL** bar
+  is the mean of the categories, so every category weighs the same.
+* **Whisker**: the $95\,\%$ confidence interval over the seeds, also printed as `[low, high]` on the right.
+* **Black marker**: the score of random search with the same budget, the floor genopt has to beat.
+* **Dot**: one problem (its mean over the seeds). The number of dots in a row is the number of problems printed under the
+  category name, so the spread inside a group is visible.
+* **Top axis**: what the score means. A score $s$ corresponds to a remaining error of $10^{-s/12.5}$ times that of a random point:
+  $25$ points is $10^{-2}$, $50$ points is $10^{-4}$ and $100$ points is $10^{-8}$.
+* **Dagger †**: the category has fewer than 5 seeds per problem (`high-dimensional` has 3), so its interval is optimistic.
 
 ### How it is computed
 
@@ -149,6 +161,14 @@ $$
 A machine that is twice as slow makes both the overhead and the calibration twice as long, so `relative`
 stays about the same.
 
+![Overhead of genopt per evaluation](images/benchmark_speed.png)
+
+Each dot is the time genopt spends per evaluation in one case, **excluding your objective**. The axis is logarithmic because the
+$1\,000$-parameter case is about $50\times$ slower than the rest: equal distances mean equal ratios. The dashed line is the
+geometric mean ($76\ \mu\text{s}$ here): with an objective that takes $1\ \text{ms}$, genopt adds
+$76\ \mu\text{s} / 1\,000\ \mu\text{s} \approx 8\,\%$. With `--compare`, a hollow marker shows the baseline and the change is
+printed next to each row (amber when the case is more than $10\,\%$ slower).
+
 `--compare` also gates the speed: the run fails when the geometric mean of `relative` is more than `--speed-tolerance`
 ($0.5$, i.e. $50\,\%$) above the baseline. That is loose enough for the noise of shared CI runners and tight enough to catch
 an accidental $O(n^2)$. `--no-speed` skips the measurement.
@@ -159,7 +179,7 @@ an accidental $O(n^2)$. `--no-speed` skips the measurement.
 pip install -e .
 python -m genopt.benchmark --suite quick                      # about 10 seconds with --jobs 4: problems with up to 10 dimensions, 3 seeds
 python -m genopt.benchmark --suite full --jobs 4              # every problem, 10 seeds, in 4 processes
-python -m genopt.benchmark --suite full --jobs 4 --figure benchmark.html   # also the barplot
+python -m genopt.benchmark --suite full --jobs 4 --figure benchmark.html   # also the accuracy chart (--speed-figure for the speed chart)
 python -m genopt.benchmark --suite full --jobs 4 --compare docs/benchmark/baseline.json \
     --output results.json --markdown report.md                # compare with the baseline
 ```
@@ -168,7 +188,7 @@ python -m genopt.benchmark --suite full --jobs 4 --compare docs/benchmark/baseli
 about the noise of 10 seeds; the gate ignores the intervals). The markdown report starts with the score and a text barplot of the categories
 (highest first, with the change in points against the baseline), then one table per category and a PASS / FAIL line.
 A change is marked `*` when the baseline score lies outside the new 95 % interval (only if the baseline has per-seed
-data; older baselines are compared by their means). `--figure benchmark.html` writes the barplot (needs `pip install genopt[plot]`). The report ends with the speed table. The JSON has sorted keys, rounded numbers and no timestamps, so `git diff` of two
+data; older baselines are compared by their means). `--figure benchmark.html` and `--speed-figure speed.html` write the accuracy and speed charts (needs `pip install genopt[plot]`). The report ends with the speed table. The JSON has sorted keys, rounded numbers and no timestamps, so `git diff` of two
 baselines shows only real changes.
 
 ## CI
@@ -186,7 +206,7 @@ request, with the new scores in the commit message:
 python -m genopt.benchmark --suite full --jobs 4 --output docs/benchmark/baseline.json --markdown docs/benchmark-results.md
 ```
 
-Then regenerate the image with `python docs/scripts/make_figures.py`. The latest results are in [benchmark-results.md](benchmark-results.md).
+Then regenerate both charts with `python docs/scripts/make_figures.py --benchmark` (`docs/images/benchmark.png` and `benchmark_speed.png`). The latest results are in [benchmark-results.md](benchmark-results.md).
 
 ## Adding a problem
 

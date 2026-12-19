@@ -47,10 +47,11 @@ def build_report(results: dict) -> dict:
     """
     The 0-100 scores with their 95 % bootstrap intervals (see `confidence.py`), computed from the stored digits:
     `{'suite': entry, 'categories': {name: entry}, 'problems': {name: entry + 'category'}}`. An entry has `final`,
-    `anytime` and `random_search` (points) and `final_interval` / `random_search_interval`, `(low, high)` or None
+    `anytime` and `random_search` (points) and (problems) `n_seeds` (None without per-seed data) and `final_interval` / `random_search_interval`, `(low, high)` or None
     (one seed, or results without per-seed data such as an old baseline).
     """
-    problems = {name: {**_entry(row), 'category': row['category'], 'final_interval': None, 'random_search_interval': None}
+    problems = {name: {**_entry(row), 'category': row['category'], 'final_interval': None, 'random_search_interval': None,
+                       'n_seeds': len(row['seeds']['final']) if 'seeds' in row else None}
                 for name, row in results['problems'].items()}
     categories = {name: {**_entry(means), 'final_interval': None, 'random_search_interval': None}
                   for name, means in results['categories'].items()}

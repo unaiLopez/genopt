@@ -26,6 +26,7 @@ class SpeedCase:
     direction: Union[str, List[str]]
     objective: Callable
     max_evaluations: Optional[int] = None  # None: the `max_evaluations` given to `measure`.
+    description: str = ''  # Plain-language label used by the charts.
 
 
 def _total(genes: dict) -> float:
@@ -45,14 +46,15 @@ _MIXED = {**{f'x{i}': Parameters.suggest_float(-5.0, 5.0) for i in range(5)},
           **{f'c{i}': Parameters.suggest_categorical(['a', 'bb', 'ccc']) for i in range(5)}}
 
 SPEED_CASES = [
-    SpeedCase('float-10d', _float_params(10), 'minimize', _sum_of_squares),
-    SpeedCase('float-30d', _float_params(30), 'minimize', _sum_of_squares),
-    SpeedCase('float-1000d', _float_params(1000), 'minimize', _sum_of_squares, max_evaluations=2_000),
-    SpeedCase('fixed-lists-50', {f'b{i}': [0, 1] for i in range(50)}, 'maximize', _total),
-    SpeedCase('mixed', _MIXED, 'minimize', _total),
-    SpeedCase('multi-objective-2', _float_params(10), ['minimize'] * 2, lambda genes: [_sum_of_squares(genes), _total(genes)]),
+    SpeedCase('float-10d', _float_params(10), 'minimize', _sum_of_squares, description='10 float params'),
+    SpeedCase('float-30d', _float_params(30), 'minimize', _sum_of_squares, description='30 float params'),
+    SpeedCase('float-1000d', _float_params(1000), 'minimize', _sum_of_squares, max_evaluations=2_000, description='1 000 float params'),
+    SpeedCase('fixed-lists-50', {f'b{i}': [0, 1] for i in range(50)}, 'maximize', _total, description='50 value-list params'),
+    SpeedCase('mixed', _MIXED, 'minimize', _total, description='mixed floats, integers and categories'),
+    SpeedCase('multi-objective-2', _float_params(10), ['minimize'] * 2, lambda genes: [_sum_of_squares(genes), _total(genes)],
+              description='2 objectives'),
     SpeedCase('multi-objective-3', _float_params(10), ['minimize'] * 3,
-              lambda genes: [_sum_of_squares(genes), _total(genes), -_total(genes)]),
+              lambda genes: [_sum_of_squares(genes), _total(genes), -_total(genes)], description='3 objectives'),
 ]
 
 
