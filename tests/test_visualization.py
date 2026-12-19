@@ -41,7 +41,7 @@ class TestVisualizer(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.single = Visualizer(run(single, 'minimize'), PARAMS)
+        cls.single = Visualizer(run(single, 'minimize'))
         cls.multi = {count: Visualizer(run(multi(count), ['minimize', 'maximize', 'minimize', 'minimize'][:count], weights=[1 / count] * count))
                      for count in (2, 3, 4)}
 
@@ -89,8 +89,16 @@ class TestVisualizer(unittest.TestCase):
 
     def test_parameter_evolution_marks_log_params(self):
         params = {'x': Parameters.suggest_float(1e-3, 1, log=True)}
-        visualizer = Visualizer(run(lambda g: g['x'], 'minimize', params=params), params)
+        visualizer = Visualizer(run(lambda g: g['x'], 'minimize', params=params))
         self.assertEqual(visualizer.parameter_evolution().layout.yaxis.type, 'log')
+
+    def test_results_record_the_log_params(self):
+        self.assertEqual(self.single.results.log_params, [])
+        params = {'x': Parameters.suggest_float(1e-3, 1, log=True), 'y': Parameters.suggest_float(0, 1)}
+        self.assertEqual(run(lambda g: g['x'], 'minimize', params=params).log_params, ['x'])
+
+    def test_convergence_axis_title_uses_a_readable_default_score_name(self):
+        self.assertEqual(self.single.convergence().layout.yaxis.title.text, 'Score (minimize)')
 
     def test_parameter_evolution_shows_at_most_twelve_params(self):
         params = {f'p{i}': Parameters.suggest_float(0, 1) for i in range(20)}

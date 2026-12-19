@@ -9,7 +9,7 @@ All notable changes to genopt are documented here. The format follows [Keep a Ch
   `convergence()` (best so far and the population band, by generation or evaluation), `pareto_front()` (2D, 3D or
   parallel coordinates), `parameter_evolution()` (small multiples), `evolution_tree()` (ancestry of the chosen solution,
   with a play button and a generation slider) and `report(path)` (one self-contained HTML page).
-  `import genopt` never imports plotly.
+  `import genopt` never imports plotly. `Results.log_params` lists the log-scale params.
 
 ### Changed
 - Numeric genes (`int`, `float`, also with `log=True`) mutate with a bounded polynomial mutation (small steps most of

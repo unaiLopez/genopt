@@ -34,6 +34,8 @@ class Results:
     # the best solution, from its oldest known ancestor to the solution itself. None when there is no run.
     genealogy: Optional[Genealogy] = None
     best_id: Optional[int] = None  # Id of the best solution in the genealogy.
+    # Names of the params searched in log scale (used by the plots).
+    log_params: List[str] = field(default_factory=list)
 
 
 def build_results(best_per_generation: List[Solution], last_generation: List[Solution], direction: Union[str, List[str]],

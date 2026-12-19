@@ -21,7 +21,7 @@ def convergence(results: Results, x: str = 'generation', title: Optional[str] = 
     goals = objectives(results)
     figure = make_subplots(rows=len(goals), cols=1, shared_xaxes=True, vertical_spacing=0.1)
     for row, (name, direction) in enumerate(goals, start=1):
-        _add_objective(figure, history, x_values, name, direction, row, multiple=len(goals) > 1)
+        _add_objective(figure, history, x_values, name, direction, row)
     figure.update_xaxes(title_text=X_COLUMNS[x], row=len(goals), col=1)
     if x == 'generation':
         whole_generation_ticks(figure, x_values)
@@ -33,7 +33,7 @@ def convergence(results: Results, x: str = 'generation', title: Optional[str] = 
     return figure
 
 
-def _add_objective(figure: go.Figure, history, x_values, name: str, direction: str, row: int, multiple: bool) -> None:
+def _add_objective(figure: go.Figure, history, x_values, name: str, direction: str, row: int) -> None:
     best, q25, median, q75 = (history[column] for column in (name, f'{name}_q25', f'{name}_median', f'{name}_q75'))
     first = row == 1
     traces = [
@@ -50,7 +50,7 @@ def _add_objective(figure: go.Figure, history, x_values, name: str, direction: s
     ]
     for trace in traces:
         figure.add_trace(trace, row=row, col=1)
-    figure.update_yaxes(title_text=objective_label(name, direction) if multiple else f'{name} ({direction})', row=row, col=1)
+    figure.update_yaxes(title_text=objective_label('Score' if name == 'best_score' else name, direction), row=row, col=1)
     if _spans_orders_of_magnitude(np.concatenate([best, q25, median, q75])):
         decade_ticks(figure, row=row, col=1)
 

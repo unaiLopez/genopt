@@ -61,8 +61,8 @@ def _add_scatter(figure: go.Figure, results: Results, labels: List[str]) -> None
     figure.add_trace(trace_type(**best, mode='markers+text', marker=best_marker, text=['Best compromise'], textfont=dict(size=13, color=INK),
                                 hoverinfo='skip', showlegend=False, **extra))
     if three_dimensional:
-        figure.update_layout(scene=dict(xaxis_title=labels[0], yaxis_title=labels[1], zaxis_title=labels[2], aspectmode='cube', domain=dict(x=[0.08, 1.0], y=[0, 1]),
-                                        camera=dict(eye=dict(x=1.5, y=1.35, z=0.8))), margin=dict(l=40, r=20, t=84, b=20))
+        figure.update_layout(scene=dict(xaxis_title=labels[0], yaxis_title=labels[1], zaxis_title=labels[2], aspectmode='cube',
+                                        camera=dict(eye=dict(x=2.0, y=1.8, z=1.0))), margin=dict(l=10, r=10, t=84, b=10))
     else:
         figure.update_xaxes(title_text=labels[0])
         figure.update_yaxes(title_text=labels[1])

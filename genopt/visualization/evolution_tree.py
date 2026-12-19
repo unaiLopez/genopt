@@ -109,8 +109,9 @@ def _build_layers(nodes: Sequence[Node], lineage: Sequence[int], quality: Dict[i
     on_lineage = set(lineage)
     by_id = {n.id: n for n in nodes}
     edges = [(by_id[p], n) for n in nodes for p in n.parents if p in by_id]
-    lineage_edges = [(p, n) for p, n in edges if p.id in on_lineage and n.id in on_lineage and lineage.index(p.id) + 1 == lineage.index(n.id)]
-    layers = [_edge_layer([e for e in edges if e not in lineage_edges], y, color='#D1D5DB', width=1),
+    lineage_pairs = set(zip(lineage, lineage[1:]))
+    lineage_edges = [(p, n) for p, n in edges if (p.id, n.id) in lineage_pairs]
+    layers = [_edge_layer([e for e in edges if (e[0].id, e[1].id) not in lineage_pairs], y, color='#D1D5DB', width=1),
               _edge_layer(lineage_edges, y, color=AMBER, width=3.5)]
     for origin, symbol in SYMBOLS.items():
         group = [n for n in nodes if n.origin == origin and n.id not in on_lineage]

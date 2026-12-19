@@ -1,5 +1,5 @@
 """How the params of the best solution changed generation by generation."""
-from typing import Dict, Optional
+from typing import Optional
 
 import pandas as pd
 import plotly.graph_objects as go
@@ -13,15 +13,14 @@ MAX_PARAMS = 12
 MAX_COLUMNS = 3
 
 
-def parameter_evolution(results: Results, params: Optional[Dict[str, dict]] = None, title: Optional[str] = None) -> go.Figure:
-    """`params` (the search space) is optional: it only tells which params are on a log scale."""
+def parameter_evolution(results: Results, title: Optional[str] = None) -> go.Figure:
     names = param_columns(results)[:MAX_PARAMS]
     table = results.best_per_generation_dataframe.sort_values('generation', kind='stable')
     columns = min(len(names), MAX_COLUMNS) or 1
     rows = -(-len(names) // columns) or 1
     figure = make_subplots(rows=rows, cols=columns, subplot_titles=names, vertical_spacing=0.18 / rows ** 0.5, horizontal_spacing=0.09)
     for i, name in enumerate(names):
-        _add_param(figure, table, name, i // columns + 1, i % columns + 1, log=bool((params or {}).get(name, {}).get('log')))
+        _add_param(figure, table, name, i // columns + 1, i % columns + 1, log=name in results.log_params)
     _left_align_subplot_titles(figure, rows, columns)
     shown = len(names) if len(param_columns(results)) <= MAX_PARAMS else f'the first {MAX_PARAMS} of {len(param_columns(results))}'
     new_layout(figure, title or 'Parameter evolution', f'Params of the best solution found so far · {shown} params', height=190 + 210 * rows)
