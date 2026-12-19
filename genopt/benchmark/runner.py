@@ -37,7 +37,8 @@ def run_genopt(problem: Problem, seed: int) -> Dict[str, float]:
         returned = results.pareto_front_dataframe[[f'best_score_{i}' for i in range(len(problem.direction))]].to_numpy()
     else:
         returned = [results.best_score]
-    checkpoints = [max(1, round(fraction * problem.budget)) for fraction in ANYTIME_FRACTIONS]
+    # The last generation may overshoot the budget: the 100 % checkpoint covers every evaluation, like `final`.
+    checkpoints = [max(1, round(fraction * problem.budget)) for fraction in ANYTIME_FRACTIONS[:-1]] + [len(tracked.values)]
     return {'final': problem.quality(returned),
             'anytime': float(np.mean([problem.quality(tracked.values[:count]) for count in checkpoints]))}
 
