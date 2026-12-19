@@ -2,7 +2,7 @@ from collections import OrderedDict
 from multiprocessing import Pool, cpu_count
 import numpy as np
 
-from typing import Any, Callable, Hashable, List, Optional
+from typing import Any, Callable, Hashable, List, Optional, Tuple
 
 from genopt.individual import Individual
 
@@ -21,12 +21,22 @@ def genome_key(genome: list) -> Hashable:
     return key
 
 
-class EvaluationCache:
-    """Least recently used map genome key -> fitness with a fixed upper size. `max_size=0` disables it."""
+# Upper bound of the genes stored in a cache (about 80 MB worst case), whatever the dimension of the problem.
+MAX_CACHED_GENES = 2_000_000
 
-    def __init__(self, max_size: int):
+
+class EvaluationCache:
+    """
+    Least recently used map genome key -> fitness. It evicts the oldest genomes while it holds more than `max_size`
+    genomes or more than `max_genes` genes in total, so the memory is bounded in high dimensions too. `max_size=0`
+    disables it.
+    """
+
+    def __init__(self, max_size: int, max_genes: int = MAX_CACHED_GENES):
         self.max_size = max_size
-        self._items: 'OrderedDict[Hashable, Any]' = OrderedDict()
+        self.max_genes = max_genes
+        self._items: 'OrderedDict[Hashable, Tuple[Any, int]]' = OrderedDict()  # key -> (fitness, number of genes)
+        self._genes = 0
 
     def __contains__(self, key: Hashable) -> bool:
         return key in self._items
@@ -36,15 +46,19 @@ class EvaluationCache:
 
     def get(self, key: Hashable) -> Any:
         self._items.move_to_end(key)
-        return self._items[key]
+        return self._items[key][0]
 
-    def put(self, key: Hashable, fitness: Any) -> None:
+    def put(self, key: Hashable, fitness: Any, genes: int = 1) -> None:
+        """`genes` is the length of the genome, which counts against `max_genes`."""
         if self.max_size == 0:
             return
-        self._items[key] = fitness
+        if key in self._items:
+            self._genes -= self._items[key][1]
+        self._items[key] = (fitness, genes)
         self._items.move_to_end(key)
-        if len(self._items) > self.max_size:
-            self._items.popitem(last=False)
+        self._genes += genes
+        while len(self._items) > self.max_size or (self._genes > self.max_genes and len(self._items) > 1):
+            self._genes -= self._items.popitem(last=False)[1][1]
 
 
 # The objective of the current worker process. It is set when the pool starts, so it never has to be pickled
@@ -91,9 +105,9 @@ class Evaluator:
         fitnesses = {key: self.cache.get(key) for key in keys if key in self.cache}
         to_evaluate = {key: individual for key, individual in zip(keys, pending) if key not in fitnesses}
         new_fitnesses = self._call_objective([individual.get_name_genome_genes() for individual in to_evaluate.values()])
-        for key, fitness in zip(to_evaluate, new_fitnesses):
+        for (key, individual), fitness in zip(to_evaluate.items(), new_fitnesses):
             fitnesses[key] = fitness
-            self.cache.put(key, fitness)
+            self.cache.put(key, fitness, len(individual.genome))
         for key, individual in zip(keys, pending):
             individual.fitness = fitnesses[key]
         return individuals

@@ -31,6 +31,28 @@ def test_cache_is_a_bounded_lru():
     assert 24 in cache and 14 not in cache
 
 
+def test_cache_is_bounded_by_the_total_number_of_genes():
+    cache = EvaluationCache(max_size=1000, max_genes=10_000)
+    for key in range(50):
+        cache.put(key, key, genes=1000)
+    assert len(cache) == 10
+    assert 49 in cache and 39 not in cache
+
+
+def test_cache_keeps_honouring_max_size_when_genomes_are_small():
+    cache = EvaluationCache(max_size=5, max_genes=10_000)
+    for key in range(20):
+        cache.put(key, key, genes=2)
+    assert len(cache) == 5
+
+
+def test_evaluator_weighs_the_cache_by_the_genes_of_each_genome():
+    cache = EvaluationCache(max_size=1000, max_genes=20)
+    evaluator = Evaluator(lambda genes: 0.0, 1, cache)
+    evaluator.evaluate(individuals(*[(x, y) for x in range(8) for y in range(8)]))
+    assert len(cache) == 10
+
+
 def test_cache_get_refreshes_the_entry():
     cache = EvaluationCache(max_size=2)
     cache.put('a', 1)

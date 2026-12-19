@@ -18,7 +18,13 @@ def small_cases():
 
 def test_speed_cases_cover_the_search_spaces():
     assert [case.name for case in speed.SPEED_CASES] == [
-        'float-10d', 'float-30d', 'fixed-lists-50', 'mixed', 'multi-objective-2', 'multi-objective-3']
+        'float-10d', 'float-30d', 'float-1000d', 'fixed-lists-50', 'mixed', 'multi-objective-2', 'multi-objective-3']
+
+
+def test_the_1000_dimensional_case_has_its_own_evaluation_count():
+    cases = {case.name: case for case in speed.SPEED_CASES}
+    assert cases['float-1000d'].max_evaluations == 2_000
+    assert cases['float-10d'].max_evaluations is None
 
 
 def test_calibration_is_a_positive_duration():

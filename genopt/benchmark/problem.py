@@ -13,6 +13,7 @@ MIN_BUDGET, MAX_BUDGET, EVALUATIONS_PER_DIMENSION = 2000, 20000, 1000
 REFERENCE_SAMPLES = 1000
 INSTANCE_SEED = 12345  # Seed of the random instances (graph, tables, ...): different from the seeds of the runs.
 HYPERVOLUME_REFERENCE_POINT = 1.1
+DEFAULT_SEEDS = 10
 
 
 def default_budget(dims: int) -> int:
@@ -73,6 +74,7 @@ class Problem:
     optimum: Optional[float] = None
     true_front: Optional[np.ndarray] = None
     optimum_genes: Optional[dict] = None
+    seeds: int = DEFAULT_SEEDS  # Number of seeds (0 .. seeds - 1) of the full suite; the quick suite uses at most 3.
     reference: float = field(init=False, default=float('nan'))
     _ideal: Optional[np.ndarray] = field(init=False, default=None, repr=False)
     _span: Optional[np.ndarray] = field(init=False, default=None, repr=False)

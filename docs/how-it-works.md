@@ -78,7 +78,9 @@ The objective is usually the expensive part, so genopt never calls it twice for 
 - Elite individuals and survivors keep their score; they are not evaluated again.
 - Duplicated genomes inside a generation are evaluated once.
 - The last `cache_size` evaluated genomes (default 100 000, least recently used first out) are remembered, and new
-  random individuals avoid them. The memory used is bounded by `cache_size`.
+  random individuals avoid them. The memory used is bounded by `cache_size`
+  and, whatever the number of genes, by an internal cap of 2 000 000 cached genes in total (about 80 MB): in high
+  dimensions the oldest genomes are dropped first, so a 1 000-gene problem remembers at most 2 000 genomes.
 - With `cache_size=0` nothing is remembered between generations. Use it for **noisy objectives** (the same genome can
   return different scores); the elite is still not re-evaluated.
 - With `max_evaluations`, a generation that produces no new genome to evaluate stops the run

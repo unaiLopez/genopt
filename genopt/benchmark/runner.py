@@ -59,11 +59,13 @@ def run(suite: str = 'full', jobs: int = 1, problems: Optional[Sequence[Problem]
         seeds: Optional[Sequence[int]] = None) -> dict:
     """
     Runs every problem with every seed (in `jobs` processes) and returns the scores of the problems, of the categories
-    and of the suite. `problems` and `seeds` default to the ones of the suite. The result is deterministic.
+    and of the suite. `problems` and `seeds` default to the ones of the suite (a problem may limit them with `seeds`). The result is deterministic.
     """
     problems = suite_problems(suite) if problems is None else list(problems)
+    explicit = seeds is not None
     seeds = list(SEEDS[suite] if seeds is None else seeds)
-    tasks = [(problem, seed) for problem in problems for seed in seeds]
+    problem_seeds = [seeds if explicit else seeds[:problem.seeds] for problem in problems]
+    tasks = [(problem, seed) for problem, its_seeds in zip(problems, problem_seeds) for seed in its_seeds]
     if jobs == 1:
         runs = [run_one(*task) for task in tasks]
     else:
@@ -71,8 +73,10 @@ def run(suite: str = 'full', jobs: int = 1, problems: Optional[Sequence[Problem]
             runs = list(executor.map(run_one, *zip(*tasks), chunksize=1))
 
     results: Dict[str, dict] = {}
-    for index, problem in enumerate(problems):
-        problem_runs = runs[index * len(seeds):(index + 1) * len(seeds)]
+    start = 0
+    for problem, its_seeds in zip(problems, problem_seeds):
+        problem_runs = runs[start:start + len(its_seeds)]
+        start += len(its_seeds)
         results[problem.name] = {'category': problem.category,
                                  **{metric: _mean(run_[metric] for run_ in problem_runs) for metric in METRICS}}
     return {'version': genopt.__version__, 'suite': suite, 'problems': results, **_aggregate(results)}

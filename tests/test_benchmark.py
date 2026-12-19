@@ -38,11 +38,35 @@ def test_objective_at_a_point_of_the_true_front(name):
 
 
 def test_catalog_is_broad_and_the_quick_suite_is_low_dimensional():
-    assert len(PROBLEMS) >= 80
+    assert len(PROBLEMS) >= 100
     assert {problem.category for problem in PROBLEMS.values()} == {
-        'unimodal', 'multimodal', 'low-dimensional', 'integer', 'mixed', 'combinatorial', 'multi-objective'}
+        'unimodal', 'multimodal', 'low-dimensional', 'integer', 'mixed', 'combinatorial', 'multi-objective',
+        'high-dimensional'}
     assert all(problem.dims <= 10 for problem in suite_problems('quick'))
     assert {problem.budget for problem in PROBLEMS.values()} <= set(range(2000, 20001, 1000))
+
+
+HIGH_DIMENSIONAL = [problem for problem in PROBLEMS.values() if problem.category == 'high-dimensional']
+
+
+def test_high_dimensional_problems_use_three_seeds_and_only_run_in_the_full_suite():
+    assert {problem.dims for problem in HIGH_DIMENSIONAL} == {100, 300, 1000}
+    assert len(HIGH_DIMENSIONAL) == 18
+    assert all(problem.seeds == 3 and problem.budget == 20_000 for problem in HIGH_DIMENSIONAL)
+    assert PROBLEMS['sphere-30d'].seeds == 10
+    assert not set(HIGH_DIMENSIONAL) & set(suite_problems('quick'))
+    assert set(HIGH_DIMENSIONAL) <= set(suite_problems('full'))
+
+
+@pytest.mark.parametrize('problem', HIGH_DIMENSIONAL, ids=lambda problem: problem.name)
+def test_high_dimensional_objective_at_the_optimum(problem):
+    assert problem.objective(problem.optimum_genes) == pytest.approx(problem.optimum, abs=1e-3 * max(1, abs(problem.optimum)))
+
+
+def test_runner_uses_the_seeds_of_each_problem():
+    problem = dataclasses.replace(PROBLEMS['sphere-2d'], budget=300, seeds=2)
+    results = run('full', problems=[problem, dataclasses.replace(problem, name='other', seeds=1)])
+    assert set(results['problems']) == {'sphere-2d', 'other'}
 
 
 def test_exact_optima_agree_with_brute_force_on_small_instances():
