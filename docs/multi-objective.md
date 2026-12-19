@@ -16,8 +16,14 @@ results = optimizer.optimize(
 
 ## Pareto dominance
 
-Solution A **dominates** solution B when A is at least as good as B in every objective and strictly better in at
-least one. A solution that no other solution dominates is **Pareto optimal**: improving one of its objectives
+Solution $A$ **dominates** solution $B$ ($A \prec B$, minimizing every objective $f_1, \dots, f_m$) when $A$ is at least as good as $B$ in every objective and strictly better in at
+least one:
+
+$$
+A \prec B \iff f_i(A) \le f_i(B)\ \text{for all } i \quad \text{and} \quad f_j(A) < f_j(B)\ \text{for some } j.
+$$
+
+For an objective that is maximized, the inequalities are reversed. A solution that no other solution dominates is **Pareto optimal**: improving one of its objectives
 requires worsening another. The set of Pareto optimal solutions is the **Pareto front**.
 
 | Solution | Accuracy (max) | Features (min) | |
@@ -27,7 +33,7 @@ requires worsening another. The set of Pareto optimal solutions is the **Pareto 
 | C | 0.88 | 25 | Dominated by B, which is better in both objectives |
 
 Dominance compares solutions objective by objective, so it does not depend on the scale of the objectives
-(accuracy in [0, 1], features in the tens) or on outliers.
+(accuracy in $[0, 1]$, features in the tens) or on outliers.
 
 ## How genopt searches
 
@@ -36,7 +42,15 @@ for multiple objectives:
 
 1. **Sorting by Pareto front.** The population is split in fronts: the non dominated individuals, then the ones
    dominated only by the first front, and so on. Within a front, the most isolated individuals (largest **crowding
-   distance**) come first, which keeps the population spread along the whole front.
+   distance**) come first, which keeps the population spread along the whole front. For a solution $i$ of a front
+   with $m$ objectives, the crowding distance adds the normalized gap between its two neighbours in every objective
+   (solutions at the ends get an infinite distance):
+
+   $$
+   d_i = \sum_{k=1}^{m} \frac{f_k(i + 1) - f_k(i - 1)}{f_k^{\max} - f_k^{\min}}
+   $$
+
+   where $i \pm 1$ are the neighbours of $i$ when the front is sorted by objective $k$.
 2. **Survival of the best.** The previous and the new population are merged and the best `num_population`
    individuals survive, so good trade-offs are never lost during the search.
 3. **Pareto archive.** Every non dominated solution found is stored in an archive of up to `num_population`
@@ -57,11 +71,11 @@ which approaches based on a weighted sum of the objectives cannot cover: they on
 `results.best_individual` and `results.best_score` are a single solution of the Pareto front: the best compromise
 according to `weights`.
 
-1. Each objective is normalized between its best (1) and worst (0) value in the final Pareto front.
-2. The weighted sum of the normalized objectives is computed for every solution of the front.
+1. Each objective is normalized between its best ($1$) and worst ($0$) value in the final Pareto front.
+2. The weighted sum $S = \sum_{k=1}^{m} w_k\, \hat{f}_k$ of the normalized objectives $\hat{f}_k \in [0, 1]$ is computed for every solution of the front.
 3. The solution with the highest weighted sum is the best compromise.
 
-Weights must be positive or zero and sum up to 1. Without weights, every objective weighs the same. Weights do not
+Weights $w_k$ must be positive or zero and sum up to $1$ ($\sum_k w_k = 1$). Without weights, every objective weighs the same. Weights do not
 change the search: only which solution of the front is reported as the best.
 
 The same reference is used for every table, so the first row of `best_per_generation_dataframe` and of
