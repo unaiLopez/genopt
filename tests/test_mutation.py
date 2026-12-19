@@ -9,7 +9,7 @@ BINARY_PARAMS = {'a': [0, 1], 'b': [0, 1], 'c': [0, 1], 'd': [0, 1]}
 
 
 def mutate(mutation, params, genome, rng):
-    return mutation.mutate(Individual(params, None, list(genome)), rng).genome
+    return mutation.mutate(Individual(params, list(genome)), rng).genome
 
 
 class TestMutation(unittest.TestCase):

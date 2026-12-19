@@ -71,10 +71,21 @@ search space: a new value of the list, a new integer or choice in the range, or 
 | `'single-gene'` (default) | One random gene. |
 | `'multiple-genes'` | Between 1 and `n - 1` distinct random genes, `n` being the number of params. |
 
-## Parallel evaluation
+## Evaluation
 
-The objective is usually the expensive part. With `n_jobs` greater than 1 (or `-1` for every core) each generation
-is evaluated in parallel with Python's `multiprocessing`.
+The objective is usually the expensive part, so genopt never calls it twice for the same genome:
+
+- Elite individuals and survivors keep their score; they are not evaluated again.
+- Duplicated genomes inside a generation are evaluated once.
+- The last `cache_size` evaluated genomes (default 100 000, least recently used first out) are remembered, and new
+  random individuals avoid them. The memory used is bounded by `cache_size`.
+- With `cache_size=0` nothing is remembered between generations. Use it for **noisy objectives** (the same genome can
+  return different scores); the elite is still not re-evaluated.
+- If every genome of a small search space has been evaluated and `max_evaluations` is the stop criterion, the run
+  stops instead of waiting for evaluations that can no longer happen.
+
+With `n_jobs` greater than 1 (or `-1` for every core) the evaluations run in parallel with Python's `multiprocessing`.
+One pool of processes is created per `optimize()` call and reused by every generation.
 
 ## Multiple objectives
 

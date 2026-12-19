@@ -80,19 +80,14 @@ class TestIndividual(unittest.TestCase):
 
     def test_random_individual(self):
         for _ in range(50):
-            individual = Individual.random(self.params, None, self.rng)
+            individual = Individual.random(self.params, self.rng)
             self.assertEqual(len(individual), 2)
             self.assertIn(individual.genome[0], self.params['x'])
             self.assertIn(individual.genome[1], self.params['y'])
             self.assertIsNone(individual.fitness)
 
     def test_get_name_genome_genes(self):
-        self.assertEqual(Individual(self.params, None, [1, 12]).get_name_genome_genes(), {'x': 1, 'y': 12})
-
-    def test_calculate_fitness(self):
-        individual = Individual(self.params, lambda genes: genes['x'] + genes['y'], [1, 12])
-        individual.calculate_fitness()
-        self.assertEqual(individual.fitness, 13)
+        self.assertEqual(Individual(self.params, [1, 12]).get_name_genome_genes(), {'x': 1, 'y': 12})
 
 
 class TestUtils(unittest.TestCase):

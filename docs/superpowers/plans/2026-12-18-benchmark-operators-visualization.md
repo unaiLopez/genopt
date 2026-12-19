@@ -34,6 +34,8 @@ documentation site; GitHub Actions.
 - Every user-visible change gets an entry in `CHANGELOG.md`; type hints on every public signature (`py.typed`).
 - The root `benchmark/` folder (Optuna notebooks) is removed: the benchmark lives in the package and runs in CI.
 - Benchmark results must be bit-for-bit reproducible for a given code version (fixed seeds, no time-based stops).
+- The benchmark measures accuracy (deterministic, gated) and speed (optimizer overhead per evaluation, gated
+  with a loose tolerance, normalized by a calibration workload).
 - No structure may grow without bound with the number of generations or evaluations.
 - Everything is documented in `docs/` (served with mkdocs) and the README.
 
@@ -238,6 +240,44 @@ created from the seed and passed explicitly to every random operation.
 - [ ] **Step 2:** Run → FAIL. **Step 3:** implement. **Step 4:** Run all tests → PASS.
 - [ ] **Step 5:** Run the benchmark with `--compare`; expected: same or better score. Commit
   `Never evaluate a genome twice`.
+
+### Task 6b: Speed benchmark (optimizer overhead per evaluation)
+
+Accuracy alone does not show whether a version got slower. The speed metric is the time genopt itself spends per
+evaluation, **excluding the objective** (that is the user's cost, not ours): `overhead per evaluation (µs) =
+(wall time of optimize − time inside the objective) / num_evaluations`. Timings vary between machines, so the score
+is also expressed relative to a fixed calibration workload measured on the same machine at the same time, which
+makes runs on a laptop and on a CI runner comparable. Timing follows `timeit` practice: sequential runs, best of
+several repeats.
+
+**Files:**
+- Create: `genopt/benchmark/speed.py`
+- Modify: `genopt/benchmark/__main__.py`, `genopt/benchmark/report.py`, `docs/benchmark.md`, `CHANGELOG.md`,
+  `docs/benchmark/baseline.json`, `docs/benchmark-results.md`
+- Test: `tests/test_benchmark_speed.py`
+
+**Interfaces:**
+- Produces: `speed.SPEED_CASES` — representative cases run with the library defaults, `max_evaluations=10_000`,
+  `random_state=0`, `verbose=0` and a cheap objective: `float-10d`, `float-30d`, `fixed-lists-50` (binary lists),
+  `mixed` (floats + ints + categoricals), `multi-objective-2`, `multi-objective-3`.
+  `speed.calibration_seconds() -> float` — best of 5 runs of a fixed pure Python + numpy workload (~50 ms).
+  `speed.measure(repeats: int = 3) -> dict` → `{'cases': {name: {'overhead_us': float, 'relative': float}},
+  'overhead_us': geometric mean, 'relative': geometric mean}` where `relative = overhead per evaluation /
+  calibration time` (dimensionless, stored ×10⁶ for readability). Per case: best (minimum) of `repeats`.
+  The objective time is accumulated by a timing wrapper with `time.perf_counter`.
+  Results JSON gets a top-level `'speed'` key; it is excluded from the bit-for-bit determinism check.
+  CLI: speed runs by default after the accuracy suite (sequentially, never in the process pool); `--no-speed`
+  skips it; `--speed-tolerance 0.5`: compare mode fails when `relative` is more than 50 % slower than the
+  baseline's (large enough for runner noise, small enough to catch an accidental O(n²)). The markdown report gets a
+  speed table: case, overhead µs/evaluation, relative, change vs baseline.
+
+- [ ] **Step 1:** Tests: `measure(repeats=1)` on a reduced case list (allow `measure(cases=..., max_evaluations=...)`)
+  returns positive finite numbers for every case; the overhead excludes objective time (an objective that sleeps
+  1 ms gives an overhead far below 1 000 µs); compare mode fails on a fabricated baseline 2× faster and passes on
+  one 1.2× faster; the accuracy part of two runs stays identical while `speed` differs.
+- [ ] **Step 2–4:** FAIL → implement → PASS.
+- [ ] **Step 5:** Regenerate `docs/benchmark/baseline.json` and `docs/benchmark-results.md` (accuracy unchanged,
+  speed added), document the metric in `docs/benchmark.md`. Commit `Measure the optimizer speed in the benchmark`.
 
 ### Task 7: Normalized numeric genes and log-scale params
 

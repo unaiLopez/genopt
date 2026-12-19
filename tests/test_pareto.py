@@ -7,7 +7,7 @@ from genopt.pareto import (ParetoArchive, crowding_distance, dominance_matrix, n
 
 
 def make_individual(x, fitness):
-    individual = Individual({'x': None}, None, [x])
+    individual = Individual({'x': None}, [x])
     individual.fitness = fitness
     return individual
 
