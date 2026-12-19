@@ -1,13 +1,19 @@
 from collections import OrderedDict
 from multiprocessing import Pool, cpu_count
+import numpy as np
+
 from typing import Any, Callable, Hashable, List, Optional
 
 from genopt.individual import Individual
 
 
 def genome_key(genome: list) -> Hashable:
-    """Hashable identity of a genome. Unhashable genes (e.g. lists in a fixed list space) fall back to their repr."""
-    key = tuple(genome)
+    """
+    Hashable identity of a genome: (types, values), so that 0, False and 0.0 stay different while numpy scalars are
+    converted to Python ones. Unhashable genes (e.g. lists in a fixed list space) fall back to the repr.
+    """
+    values = tuple(gene.item() if isinstance(gene, np.generic) else gene for gene in genome)
+    key = (tuple(type(value) for value in values), values)
     try:
         hash(key)
     except TypeError:
@@ -85,7 +91,6 @@ class Evaluator:
         fitnesses = {key: self.cache.get(key) for key in keys if key in self.cache}
         to_evaluate = {key: individual for key, individual in zip(keys, pending) if key not in fitnesses}
         new_fitnesses = self._call_objective([individual.get_name_genome_genes() for individual in to_evaluate.values()])
-        self.num_evaluations += len(to_evaluate)
         for key, fitness in zip(to_evaluate, new_fitnesses):
             fitnesses[key] = fitness
             self.cache.put(key, fitness)
@@ -95,5 +100,11 @@ class Evaluator:
 
     def _call_objective(self, genes: List[dict]) -> list:
         if self._pool is None:
-            return [self.objective(gene) for gene in genes]
-        return self._pool.map(_call_worker_objective, genes)
+            fitnesses = []
+            for gene in genes:
+                self.num_evaluations += 1  # Counted per call, so the count is right even if the objective raises.
+                fitnesses.append(self.objective(gene))
+            return fitnesses
+        fitnesses = self._pool.map(_call_worker_objective, genes)
+        self.num_evaluations += len(genes)
+        return fitnesses

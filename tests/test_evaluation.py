@@ -1,5 +1,6 @@
 from unittest import mock
 
+import numpy as np
 import pytest
 
 from genopt import GeneticOptimizer
@@ -46,10 +47,37 @@ def test_cache_of_size_zero_stores_nothing():
 
 
 def test_genome_key_supports_unhashable_genes():
-    assert genome_key([1, 'a']) == (1, 'a')
+    assert genome_key([1, 'a']) == ((int, str), (1, 'a'))
     assert genome_key([[1, 2], {'a': 1}]) == genome_key([[1, 2], {'a': 1}])
     assert genome_key([[1, 2], {'a': 1}]) != genome_key([[1, 3], {'a': 1}])
     hash(genome_key([[1, 2], {'a': 1}]))
+
+
+def test_genome_key_distinguishes_types_but_not_numpy_scalars():
+    assert genome_key([0]) != genome_key([False]) != genome_key([0.0])
+    assert genome_key([1]) != genome_key([1.0])
+    assert genome_key([np.int64(3), np.float64(0.5)]) == genome_key([3, 0.5])
+
+
+def test_fixed_list_with_equal_values_of_different_types_keeps_every_fitness():
+    objective = lambda genes: {int: 1, bool: 2, float: 3}[type(genes['x'])] + 0 * genes['y']
+    results = GeneticOptimizer({'x': [0, False, 0.0], 'y': [0, 1]}, num_population=6, verbose=0, random_state=0).optimize(
+        objective, 'maximize', num_generations=3)
+    assert results.best_score == 3 and results.best_individual['x'] == 0.0 and type(results.best_individual['x']) is float
+
+
+def test_objective_error_still_reports_the_evaluations_made():
+    calls = []
+
+    def objective(genes):
+        calls.append(genes)
+        if len(calls) == 3:
+            raise RuntimeError('boom')
+        return 0
+    optimizer = GeneticOptimizer(PARAMS, verbose=0, random_state=0)
+    with pytest.raises(RuntimeError):
+        optimizer.optimize(objective, 'minimize', num_generations=3)
+    assert optimizer.num_evaluations == len(calls) == 3
 
 
 def test_duplicates_in_a_call_are_evaluated_once():

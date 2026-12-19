@@ -77,38 +77,40 @@ class GeneticOptimizer:
         best_per_generation = list()
 
         with Evaluator(objective, n_jobs, EvaluationCache(self.cache_size)) as evaluator:
-            # Generation 0 is the initial random population.
-            generation = 0
-            evaluations_before = 0
-            population = self._sort(evaluator.evaluate(self._random_individuals(self.num_population, rng, evaluator.cache)), direction)
-            while True:
-                if archive is None:
-                    best_individual, best_score = population[0].get_name_genome_genes(), population[0].fitness
-                else:
-                    archive.update(population, generation)
-                    best_individual, best_score = archive.best(weights)
-                best_per_generation.append((generation, best_individual, best_score))
-                if self.verbose >= 1:
-                    logger.info(f'THE BEST SOLUTION IN GENERATION {generation} IS {best_individual} WITH A SCORE OF {best_score}')
-
-                stop_reasons = [reason for reason, is_satisfied in [
-                    ('TIMEOUT STOP CRITERIA SATISFIED.', timeout is not None and time.time() - start_time >= timeout),
-                    ('SCORE STOP CRITERIA SATISFIED.', stop_score is not None and _reaches(best_score, stop_score, direction)),
-                    ('NUM GENERATIONS CRITERIA SATISFIED.', num_generations is not None and generation >= num_generations - 1),
-                    ('MAX EVALUATIONS CRITERIA SATISFIED.', max_evaluations is not None and evaluator.num_evaluations >= max_evaluations),
-                    # Without new genomes the evaluation count can no longer grow: the search space is exhausted.
-                    ('SEARCH SPACE EXHAUSTED.', max_evaluations is not None and generation > 0 and evaluator.num_evaluations == evaluations_before),
-                ] if is_satisfied]
-                if stop_reasons:
+            try:
+                # Generation 0 is the initial random population.
+                generation = 0
+                evaluations_before = 0
+                population = self._sort(evaluator.evaluate(self._random_individuals(self.num_population, rng, evaluator.cache)), direction)
+                while True:
+                    if archive is None:
+                        best_individual, best_score = population[0].get_name_genome_genes(), population[0].fitness
+                    else:
+                        archive.update(population, generation)
+                        best_individual, best_score = archive.best(weights)
+                    best_per_generation.append((generation, best_individual, best_score))
                     if self.verbose >= 1:
-                        for message in stop_reasons + ['STOPPING OPTIMIZATION...']:
-                            logger.info(message)
-                    break
+                        logger.info(f'THE BEST SOLUTION IN GENERATION {generation} IS {best_individual} WITH A SCORE OF {best_score}')
 
-                generation += 1
-                evaluations_before = evaluator.num_evaluations
-                population = self._next_generation(population, direction, evaluator, rng, keep_previous=multiple_objectives)
-        self.num_evaluations = evaluator.num_evaluations
+                    stop_reasons = [reason for reason, is_satisfied in [
+                        ('TIMEOUT STOP CRITERIA SATISFIED.', timeout is not None and time.time() - start_time >= timeout),
+                        ('SCORE STOP CRITERIA SATISFIED.', stop_score is not None and _reaches(best_score, stop_score, direction)),
+                        ('NUM GENERATIONS CRITERIA SATISFIED.', num_generations is not None and generation >= num_generations - 1),
+                        ('MAX EVALUATIONS CRITERIA SATISFIED.', max_evaluations is not None and evaluator.num_evaluations >= max_evaluations),
+                        # Without new genomes the evaluation count can no longer grow: the search is probably exhausted (a heuristic stop).
+                        ('NO NEW SOLUTIONS TO EVALUATE.', max_evaluations is not None and generation > 0 and evaluator.num_evaluations == evaluations_before),
+                    ] if is_satisfied]
+                    if stop_reasons:
+                        if self.verbose >= 1:
+                            for message in stop_reasons + ['STOPPING OPTIMIZATION...']:
+                                logger.info(message)
+                        break
+
+                    generation += 1
+                    evaluations_before = evaluator.num_evaluations
+                    population = self._next_generation(population, direction, evaluator, rng, keep_previous=multiple_objectives)
+            finally:
+                self.num_evaluations = evaluator.num_evaluations
 
         last_generation = [(generation, individual.get_name_genome_genes(), individual.fitness) for individual in population]
         self.results = build_results(best_per_generation, last_generation, direction, score_names,
