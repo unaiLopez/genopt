@@ -29,6 +29,11 @@ All notable changes to genopt are documented here. The format follows [Keep a Ch
 - `Individual` no longer stores the objective (`Individual(params, genome)`, `Individual.random(params, rng)`).
 
 ### Added
+- Bounded memory for long runs (`genopt/memory.py`): the history keeps at most 10 000 generations evenly spread over
+  the run (always the first and the last), the 100 best distinct solutions are kept in a heap, and the Pareto archive
+  never exceeds twice its size. New `Results` fields: `history_dataframe` (best score and population
+  min/q25/median/q75/max per generation and objective, with `num_evaluations`), `top_solutions_dataframe`
+  (single objective), `direction` and `score_names`. `best_per_generation_dataframe` is built from the history.
 - `Parameters.suggest_float(low, high, log=False)` and `Parameters.suggest_int(low, high, log=False)`: log-scale params
   (`low` must be greater than 0), sampled and mutated uniformly in log space. The param dictionaries now have a `log` key.
   Integer params are drawn with a different formula, so seeded runs with `suggest_int` differ from previous versions.

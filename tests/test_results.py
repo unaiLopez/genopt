@@ -18,6 +18,17 @@ class TestResults(unittest.TestCase):
         for df in [results.best_per_generation_dataframe, results.last_generation_individuals_dataframe, results.pareto_front_dataframe]:
             self.assertTrue(isinstance(df, pd.DataFrame) and df.empty)
 
+    def test_empty_results_have_the_new_fields_empty(self):
+        results = Results()
+        self.assertTrue(results.history_dataframe.empty and results.top_solutions_dataframe.empty)
+        self.assertEqual((results.direction, results.score_names), (None, []))
+
+    def test_build_results_stores_direction_score_names_and_top_solutions(self):
+        top = [(2, {'x': 2}, 1), (0, {'x': 0}, 5)]
+        results = build_results(SINGLE_OBJECTIVE_HISTORY, SINGLE_OBJECTIVE_HISTORY[-1:], 'minimize', 'loss', '0 seconds', top_solutions=top)
+        self.assertEqual((results.direction, results.score_names), ('minimize', ['loss']))
+        self.assertEqual(results.top_solutions_dataframe['loss'].tolist(), [1, 5])
+
     def test_score_columns(self):
         self.assertEqual(score_columns('minimize', None), ['best_score'])
         self.assertEqual(score_columns('minimize', 'loss'), ['loss'])
