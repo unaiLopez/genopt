@@ -1,0 +1,117 @@
+"""
+Speed of the optimizer itself: the time genopt spends per evaluation excluding the objective (the user's cost).
+
+Wall times differ between machines, so every number is also given relative to a calibration workload timed on the
+same machine at the same moment. Timing follows `timeit` practice: sequential runs, best of several repeats.
+"""
+import math
+import time
+
+import numpy as np
+
+from dataclasses import dataclass
+from typing import Callable, Dict, List, Optional, Sequence, Union
+
+from genopt import GeneticOptimizer
+from genopt.parameters import Parameters
+
+MAX_EVALUATIONS = 10_000
+CALIBRATION_REPEATS = 5
+
+
+@dataclass(frozen=True)
+class SpeedCase:
+    name: str
+    params: dict
+    direction: Union[str, List[str]]
+    objective: Callable
+
+
+def _total(genes: dict) -> float:
+    return float(sum(value if isinstance(value, (int, float)) else len(str(value)) for value in genes.values()))
+
+
+def _sum_of_squares(genes: dict) -> float:
+    return float(sum(value ** 2 for value in genes.values()))
+
+
+def _float_params(dims: int) -> dict:
+    return {f'x{i}': Parameters.suggest_float(-5.0, 5.0) for i in range(dims)}
+
+
+_MIXED = {**{f'x{i}': Parameters.suggest_float(-5.0, 5.0) for i in range(5)},
+          **{f'n{i}': Parameters.suggest_int(-10, 10) for i in range(5)},
+          **{f'c{i}': Parameters.suggest_categorical(['a', 'bb', 'ccc']) for i in range(5)}}
+
+SPEED_CASES = [
+    SpeedCase('float-10d', _float_params(10), 'minimize', _sum_of_squares),
+    SpeedCase('float-30d', _float_params(30), 'minimize', _sum_of_squares),
+    SpeedCase('fixed-lists-50', {f'b{i}': [0, 1] for i in range(50)}, 'maximize', _total),
+    SpeedCase('mixed', _MIXED, 'minimize', _total),
+    SpeedCase('multi-objective-2', _float_params(10), ['minimize'] * 2, lambda genes: [_sum_of_squares(genes), _total(genes)]),
+    SpeedCase('multi-objective-3', _float_params(10), ['minimize'] * 3,
+              lambda genes: [_sum_of_squares(genes), _total(genes), -_total(genes)]),
+]
+
+
+def calibration_seconds() -> float:
+    """Best of 5 runs of a fixed pure Python + numpy workload (about 50 ms): the unit the speed is expressed in."""
+    rng = np.random.default_rng(0)
+    data = rng.random((1000, 50))
+
+    def workload() -> None:
+        total = 0.0
+        for i in range(500_000):
+            total += (i * 31 % 17) ** 0.5
+        for row in data:
+            np.sort(row) @ row
+        sorted(rng.random(100_000).tolist())
+
+    best = math.inf
+    for _ in range(CALIBRATION_REPEATS):
+        start = time.perf_counter()
+        workload()
+        best = min(best, time.perf_counter() - start)
+    return best
+
+
+class _TimedObjective:
+    """Accumulates the time spent inside the objective."""
+
+    def __init__(self, objective: Callable):
+        self.objective = objective
+        self.seconds = 0.0
+
+    def __call__(self, genes: dict):
+        start = time.perf_counter()
+        value = self.objective(genes)
+        self.seconds += time.perf_counter() - start
+        return value
+
+
+def _overhead_us(case: SpeedCase, max_evaluations: int) -> float:
+    """Microseconds per evaluation that genopt spends outside of the objective in one run."""
+    timed = _TimedObjective(case.objective)
+    weights = [1 / len(case.direction)] * len(case.direction) if isinstance(case.direction, list) else None
+    optimizer = GeneticOptimizer(case.params, verbose=0, random_state=0)
+    start = time.perf_counter()
+    results = optimizer.optimize(timed, case.direction, weights=weights, max_evaluations=max_evaluations)
+    wall = time.perf_counter() - start
+    return (wall - timed.seconds) / results.num_evaluations * 1e6
+
+
+def _geometric_mean(values: Sequence[float]) -> float:
+    return math.exp(sum(math.log(value) for value in values) / len(values))
+
+
+def measure(repeats: int = 3, cases: Optional[Sequence[SpeedCase]] = None, max_evaluations: int = MAX_EVALUATIONS) -> dict:
+    """
+    Overhead per evaluation of every case (best of `repeats`), in microseconds and `relative` to the calibration
+    workload (overhead in microseconds divided by the calibration time in seconds), plus the geometric means.
+    """
+    cases = SPEED_CASES if cases is None else cases
+    calibration = calibration_seconds()
+    overheads = {case.name: min(_overhead_us(case, max_evaluations) for _ in range(repeats)) for case in cases}
+    per_case: Dict[str, Dict[str, float]] = {name: {'overhead_us': us, 'relative': us / calibration} for name, us in overheads.items()}
+    mean = _geometric_mean(list(overheads.values()))
+    return {'cases': per_case, 'overhead_us': mean, 'relative': mean / calibration, 'calibration_seconds': calibration}

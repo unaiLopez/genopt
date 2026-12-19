@@ -112,7 +112,7 @@ def test_cli_exit_code_follows_the_comparison(results, tmp_path, monkeypatch):
     baseline = tmp_path / 'baseline.json'
     output, markdown = tmp_path / 'results.json', tmp_path / 'results.md'
     baseline.write_text(to_json(results))
-    arguments = ['--suite', 'quick', '--compare', str(baseline), '--output', str(output), '--markdown', str(markdown)]
+    arguments = ['--suite', 'quick', '--compare', str(baseline), '--output', str(output), '--markdown', str(markdown), '--no-speed']
     assert cli.main(arguments) == 0
     assert json.loads(output.read_text())['score'] == pytest.approx(results['score'], abs=1e-6)
     assert 'PASS' in markdown.read_text()
