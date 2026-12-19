@@ -118,3 +118,17 @@
 | zakharov-10d | 5.92 | 5.60 | 5.48 |
 | zakharov-2d | 5.31 | 4.44 | 4.09 |
 | zakharov-30d | 8.00 | 8.00 | 8.00 |
+
+## Speed
+
+Time genopt spends per evaluation without the objective. `relative` is the overhead in microseconds divided by the calibration time in seconds, comparable between machines.
+
+| Case | overhead µs / evaluation | relative |
+|---|---:|---:|
+| fixed-lists-50 | 46.4 | 1010 |
+| float-10d | 18.1 | 393 |
+| float-30d | 36.8 | 801 |
+| mixed | 23.4 | 509 |
+| multi-objective-2 | 33.8 | 735 |
+| multi-objective-3 | 30.8 | 669 |
+| geometric mean | 30.2 | 656 |

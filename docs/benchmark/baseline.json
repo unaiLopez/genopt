@@ -533,6 +533,37 @@
   },
   "random_search_score": 1.511434,
   "score": 3.119404,
+  "speed": {
+    "calibration_seconds": 0.045996,
+    "cases": {
+      "fixed-lists-50": {
+        "overhead_us": 46.445582,
+        "relative": 1009.781361
+      },
+      "float-10d": {
+        "overhead_us": 18.07097,
+        "relative": 392.884049
+      },
+      "float-30d": {
+        "overhead_us": 36.826397,
+        "relative": 800.649007
+      },
+      "mixed": {
+        "overhead_us": 23.416131,
+        "relative": 509.094121
+      },
+      "multi-objective-2": {
+        "overhead_us": 33.804833,
+        "relative": 734.956659
+      },
+      "multi-objective-3": {
+        "overhead_us": 30.76181,
+        "relative": 668.797781
+      }
+    },
+    "overhead_us": 30.160034,
+    "relative": 655.714456
+  },
   "suite": "full",
   "version": "0.11.0"
 }

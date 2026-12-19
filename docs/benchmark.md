@@ -46,6 +46,30 @@ suite** is the mean of the category means of the *final* quality. The anytime an
 but only the suite score is gated. The run may exceed the budget by less than one generation, because genopt checks
 `max_evaluations` after each generation.
 
+## Speed
+
+Accuracy does not show whether a version got slower, so the benchmark also measures the **overhead per evaluation**: the
+time genopt itself spends per objective evaluation, excluding the objective (that is the user's cost):
+
+    overhead (µs) = (wall time of optimize() - time inside the objective) / num_evaluations
+
+`num_evaluations` is the real number of objective calls (cache hits are not counted). Six cases run with the library
+defaults, `max_evaluations=10_000`, `random_state=0` and a trivial objective: `float-10d`, `float-30d`,
+`fixed-lists-50`, `mixed`, `multi-objective-2` and `multi-objective-3`. Timing follows `timeit` practice: the runs are
+sequential (never in the process pool), and each case reports the best of 3 repeats. The suite value is the geometric
+mean over the cases. The speed part adds about 10 seconds.
+
+**Speed numbers depend on the machine** (CPU, Python version, load), so the values in `baseline.json` and
+[benchmark-results.md](benchmark-results.md) are only comparable with runs on similar hardware. To compare a laptop
+with a CI runner, every number is also given **relative** to a calibration workload (a fixed pure Python + numpy
+computation of about 50 ms, best of 5) timed in the same process: `relative = overhead in µs / calibration time in
+seconds`. A machine that is twice as slow makes both the overhead and the calibration twice as long, so `relative`
+stays about the same.
+
+`--compare` also gates the speed: the run fails when the geometric mean of `relative` is more than `--speed-tolerance`
+(0.5, i.e. 50 %) above the baseline. That is loose enough for the noise of shared CI runners and tight enough to catch
+an accidental O(n²). `--no-speed` skips the measurement.
+
 ## Running it
 
 ```bash
@@ -58,7 +82,7 @@ python -m genopt.benchmark --suite full --jobs 4 --compare docs/benchmark/baseli
 
 `--compare` exits with code 1 when `score < baseline score - tolerance` (`--tolerance`, 0.02 by default, which is about
 the noise of 10 seeds). The markdown report has the table of every category with a column of changes against the
-baseline and a PASS / FAIL line. The JSON has sorted keys, rounded numbers and no timestamps, so `git diff` of two
+baseline and a PASS / FAIL line. The report ends with the speed table. The JSON has sorted keys, rounded numbers and no timestamps, so `git diff` of two
 baselines shows only real changes.
 
 ## CI
