@@ -46,8 +46,8 @@ if __name__ == '__main__':
     optimizer = GeneticOptimizer(params=params, num_population=50, random_state=42)
     results = optimizer.optimize(objective=objective, direction='minimize', num_generations=30)
 
-    print(results.best_score)       # 4.24e-05 (the optimum is 0)
-    print(results.best_individual)  # {'x': 3.0065..., 'y': -2, 'kernel': 'rbf'}
+    print(results.best_score)       # 4.03e-06 (the optimum is 0)
+    print(results.best_individual)  # {'x': 2.9979..., 'y': -2, 'kernel': 'rbf'}
 ```
 
 The search space can also be a list of values per param, of any type:

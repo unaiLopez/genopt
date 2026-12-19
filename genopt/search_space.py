@@ -11,6 +11,7 @@ from typing import Tuple
 from genopt.utils import random_choice
 
 FLEXIBLE_TYPES = ('int', 'float', 'categorical')
+MUTATION_DISTRIBUTION_INDEX = 20  # Polynomial mutation: the higher, the smaller the steps.
 
 
 def validate_params(params: dict) -> None:
@@ -43,7 +44,7 @@ def decode(unit: float, space: dict):
     value = math.exp(position) if space.get('log', False) else position
     if space['type'] == 'int':
         return min(max(math.floor(value), space['low']), space['high'])
-    return min(max(value, space['low']), space['high'])
+    return float(min(max(value, space['low']), space['high']))
 
 
 def encode(gene, space: dict) -> float:
@@ -57,26 +58,36 @@ def encode(gene, space: dict) -> float:
 
 
 def random_gene(space, rng: np.random.Generator):
-    if isinstance(space, dict) and space['type'] != 'categorical':
+    if is_numeric(space):
         return decode(rng.random(), space)
     return random_choice(space['choices'] if isinstance(space, dict) else space, rng)
 
 
+def is_numeric(space) -> bool:
+    return isinstance(space, dict) and space['type'] != 'categorical'
+
+
+def polynomial_mutation(unit: float, rng: np.random.Generator, eta: int = MUTATION_DISTRIBUTION_INDEX) -> float:
+    """Bounded polynomial mutation (Deb) of a point of [0, 1]: mostly small steps, sometimes large ones."""
+    r, exponent = rng.random(), 1 / (eta + 1)
+    if r < 0.5:
+        delta = (2 * r + (1 - 2 * r) * (1 - unit) ** (eta + 1)) ** exponent - 1
+    else:
+        delta = 1 - (2 * (1 - r) + 2 * (r - 0.5) * unit ** (eta + 1)) ** exponent
+    return min(max(unit + delta, 0.0), 1.0)
+
+
 def mutate_gene(gene, space, rng: np.random.Generator):
-    """Returns a different value from the search space. The gene is kept when it is the only possible value."""
-    if isinstance(space, dict) and space['type'] == 'float':
-        return decode(rng.random(), space)
-    if isinstance(space, dict) and space['type'] == 'int':
-        if space['low'] == space['high']:
-            return gene
-        if space.get('log', False):
-            new_gene = decode(rng.random(), space)
-            while new_gene == gene:  # Every value has a positive probability below 1, so this ends.
-                new_gene = decode(rng.random(), space)
-            return new_gene
-        # Draws one of the other (high - low) values: values from the gene upwards are shifted to skip it.
-        new_gene = rng.integers(space['low'], space['high'])
-        return new_gene + 1 if new_gene >= gene else new_gene
+    """
+    Numeric genes get a polynomial mutation in the unit space (an int that would not change moves to a random
+    neighbour). Other genes change to a different value. A gene is kept when it is the only possible value.
+    """
+    if is_numeric(space):
+        new_gene = decode(polynomial_mutation(encode(gene, space), rng), space)
+        if space['type'] == 'int' and new_gene == gene:
+            neighbours = [value for value in (gene - 1, gene + 1) if space['low'] <= value <= space['high']]
+            return int(neighbours[rng.integers(len(neighbours))]) if neighbours else gene
+        return new_gene
     values = space['choices'] if isinstance(space, dict) else space
     other_values = [value for value in values if value != gene]
     return random_choice(other_values, rng) if other_values else gene

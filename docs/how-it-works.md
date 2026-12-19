@@ -56,15 +56,31 @@ parent 2   [b1  b2 | b3  b4  b5 | b6]   ->   child 2   [b1  b2 | a3  a4  a5 | b6
 
 | `crossover_type` | Description | Minimum params |
 |---|---|---|
-| `'one-point'` (default) | One random cut point, segments swapped. | 2 |
+| `'sbx'` (default) | Simulated binary crossover on `int` and `float` genes (see below); other genes are swapped at random. | 1 |
+| `'one-point'` | One random cut point, segments swapped. | 2 |
 | `'two-point'` | Two distinct random cut points. | 3 |
 | `'three-point'` | Three distinct random cut points. | 4 |
 | `'uniform'` | Every gene comes from a random parent. | 1 |
 
+### Numeric genes in the unit space
+
+`int` and `float` genes are handled in a normalized space: `encode` maps a value to a number in `[0, 1]` and
+`decode` maps it back. The map is linear, or logarithmic for params with `log=True`, so a step of the same size means
+the same relative change at any scale. An `int` owns an interval of equal width for every value
+(`low .. high + 1`), so every integer is equally likely. Values are clamped to the bounds on decoding.
+
+**SBX** (simulated binary crossover, distribution index 15) creates two children around the mean of the parents'
+unit values: with `r` uniform in `[0, 1]`, `beta = (2r)^(1/16)` if `r <= 0.5` else `(1 / (2(1 - r)))^(1/16)`,
+`child_1 = ((1 + beta) u1 + (1 - beta) u2) / 2` and `child_2 = ((1 - beta) u1 + (1 + beta) u2) / 2`, clipped to
+`[0, 1]` and swapped with probability 0.5. Children are close to the parents when the parents are close, so the
+search narrows down on its own as the population converges. Categorical and fixed-list genes are swapped at random.
+
 ## Mutation
 
-Each child mutates with probability `prob_mutation`. A mutated gene always takes a **different** value from its
-search space: a new value of the list, a new integer or choice in the range, or a new float in the range.
+Each child mutates with probability `prob_mutation`. A mutated categorical or fixed-list gene always takes a
+**different** value of its search space. `int` and `float` genes get a **polynomial mutation** (distribution index
+20) in the unit space: mostly small steps (the median step is a few percent of the range) and sometimes a large
+jump. An `int` that would not change moves to a random neighbour inside its bounds.
 
 | `mutation_type` | Genes changed |
 |---|---|
@@ -94,3 +110,19 @@ One pool of processes is created per `optimize()` call and reused by every gener
 
 With several objectives there is no single "best" score, so sorting and survival use Pareto dominance instead.
 See [Multi-objective optimization](multi-objective.md).
+
+## Choosing the operator defaults
+
+The defaults were chosen with the benchmark (score per category, higher is better; `quick` has 3 seeds and up to
+10 dimensions, `full` is the CI suite):
+
+| Option | quick | full | high-dim. | log-scale | mixed | combin. | multi-obj. |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Before (random re-draw mutation, one-point) | 3.013 | 2.779 | 0.473 | 3.111 | 2.854 | 4.157 | 1.449 |
+| Polynomial mutation + one-point | 3.199 | 3.000 | 0.434 | 3.551 | 3.407 | 4.157 | 1.557 |
+| **Polynomial mutation + SBX (default)** | **4.005** | **3.612** | **0.840** | **4.126** | **5.000** | **5.062** | **1.792** |
+| SBX, `prob_mutation=0.3` | 3.688 | | | | | | |
+| SBX, `prob_mutation=0.05` | 3.915 | | | | | | |
+
+`prob_mutation` stays at 0.1. SBX costs more optimizer time per evaluation than one-point crossover in high
+dimensions (see the speed table in [benchmark-results](benchmark-results.md)).

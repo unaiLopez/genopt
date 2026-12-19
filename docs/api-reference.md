@@ -12,7 +12,7 @@ Replace it with `from genopt import GeneticOptimizer`; arguments and behaviour a
 from genopt import GeneticOptimizer
 
 GeneticOptimizer(params, num_population=100, selection_rate=0.5, selection_type='roulette', tournament_size=5,
-                 crossover_type='one-point', mutation_type='single-gene', prob_mutation=0.1, elite_rate=0.1,
+                 crossover_type='sbx', mutation_type='single-gene', prob_mutation=0.1, elite_rate=0.1,
                  verbose=1, random_state=None)
 ```
 
@@ -23,7 +23,7 @@ GeneticOptimizer(params, num_population=100, selection_rate=0.5, selection_type=
 | `selection_rate` | `0.5` | Share of the non elite population replaced by children, between 0 and 1. |
 | `selection_type` | `'roulette'` | `'roulette'`, `'tournament'` or `'ranking'`. See [Selection](how-it-works.md#selection). |
 | `tournament_size` | `5` | Contestants per tournament (at least 2). Only for `'tournament'`. |
-| `crossover_type` | `'one-point'` | `'one-point'`, `'two-point'`, `'three-point'` or `'uniform'`. See [Crossover](how-it-works.md#crossover). |
+| `crossover_type` | `'sbx'` | `'sbx'`, `'one-point'`, `'two-point'`, `'three-point'` or `'uniform'`. See [Crossover](how-it-works.md#crossover). |
 | `mutation_type` | `'single-gene'` | `'single-gene'` or `'multiple-genes'`. See [Mutation](how-it-works.md#mutation). |
 | `prob_mutation` | `0.1` | Probability that a child mutates, between 0 and 1. |
 | `elite_rate` | `0.1` | Share of the best individuals that survive unchanged, between 0 and 1. |

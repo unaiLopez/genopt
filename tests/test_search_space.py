@@ -94,6 +94,30 @@ class TestMutateGene(unittest.TestCase):
     def setUp(self):
         self.rng = np.random.default_rng(0)
 
+    def test_float_mutation_is_a_small_step_inside_the_bounds(self):
+        for space, gene in [(Parameters.suggest_float(-10, 20), 3.0), (Parameters.suggest_float(1e-6, 1, log=True), 1e-3),
+                            (Parameters.suggest_float(0, 1), 0.0), (Parameters.suggest_float(0, 1), 1.0)]:
+            new_genes = np.array([mutate_gene(gene, space, self.rng) for _ in range(1000)])
+            self.assertTrue(np.all((space['low'] <= new_genes) & (new_genes <= space['high'])))
+            steps = np.abs(np.array([encode(g, space) for g in new_genes]) - encode(gene, space))
+            self.assertLess(np.median(steps), 0.1)
+
+    def test_int_mutation_moves_to_a_neighbour_when_the_step_is_too_small(self):
+        space = Parameters.suggest_int(0, 100)
+        new_genes = [mutate_gene(50, space, self.rng) for _ in range(500)]
+        self.assertTrue(all(type(g) is int and g != 50 and 0 <= g <= 100 for g in new_genes))
+        self.assertTrue(sum(abs(g - 50) == 1 for g in new_genes) > 100)
+        self.assertEqual({mutate_gene(0, Parameters.suggest_int(0, 100), self.rng) for _ in range(50)} - set(range(1, 101)), set())
+
+    def test_int_mutation_with_two_values_flips_at_the_bounds(self):
+        space = Parameters.suggest_int(5, 6)
+        self.assertEqual({mutate_gene(5, space, self.rng) for _ in range(50)}, {6})
+        self.assertEqual({mutate_gene(6, space, self.rng) for _ in range(50)}, {5})
+
+    def test_decode_clamped_log_floats_are_floats(self):
+        self.assertIsInstance(decode(1.0, Parameters.suggest_float(1, 10, log=True)), float)
+        self.assertIsInstance(decode(0.0, Parameters.suggest_float(1, 10, log=True)), float)
+
     def test_always_returns_a_different_value_of_the_search_space(self):
         for space, gene in [
             ([0, 1, 3, 10, -10], 3), (np.arange(5), 2), ([3, 'auto', None], 3),
@@ -106,8 +130,9 @@ class TestMutateGene(unittest.TestCase):
                 self.assertNotEqual(new_gene, gene)
                 self.assertIn(new_gene, list(values))
 
-    def test_every_other_int_value_can_be_drawn(self):
-        self.assertEqual({int(mutate_gene(2, Parameters.suggest_int(0, 4), self.rng)) for _ in range(300)}, {0, 1, 3, 4})
+    def test_int_mutation_reaches_both_neighbours_and_never_keeps_the_gene(self):
+        drawn = {mutate_gene(2, Parameters.suggest_int(0, 4), self.rng) for _ in range(300)}
+        self.assertTrue({1, 3} <= drawn <= {0, 1, 3, 4})
 
     def test_two_values_are_flipped(self):
         self.assertEqual(mutate_gene(0, [0, 1], self.rng), 1)
