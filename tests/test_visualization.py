@@ -15,7 +15,7 @@ from genopt import GeneticOptimizer, Parameters  # noqa: E402
 from genopt.results import Results  # noqa: E402
 from genopt.visualization import Visualizer  # noqa: E402
 from genopt.visualization.evolution_tree import _most_relevant  # noqa: E402
-from genopt.visualization.tree import crossings, layered_layout  # noqa: E402
+from genopt.visualization.tree import layered_layout  # noqa: E402
 
 PARAMS = {'x': Parameters.suggest_float(0, 1), 'n': Parameters.suggest_int(1, 9), 'c': Parameters.suggest_categorical(['a', 'b'])}
 
@@ -31,6 +31,17 @@ def single(genes):
 
 def multi(count):
     return lambda genes: tuple(genes['x'] * (k + 1) + genes['n'] / (k + 1) for k in range(count))
+
+
+def crossings(layout, generations, parents):
+    """Number of pairs of edges that cross each other (a measure of the quality of a layout; quadratic)."""
+    edges = [((generations[p], layout[p]), (generations[n], layout[n])) for n in generations for p in parents.get(n, ()) if p in generations]
+    count = 0
+    for i, ((xa0, ya0), (xa1, ya1)) in enumerate(edges):
+        for (xb0, yb0), (xb1, yb1) in edges[i + 1:]:
+            if xa0 == xb0 and xa1 == xb1 and (ya0 - yb0) * (ya1 - yb1) < 0:
+                count += 1
+    return count
 
 
 def has_traces(figure):
@@ -163,6 +174,21 @@ class TestVisualizer(unittest.TestCase):
             self.assertIn('<script src="https://cdn.plot.ly', open(path, encoding='utf-8').read())
             with self.assertRaises(ValueError):
                 self.single.report(path, plotlyjs='file')
+
+    def test_report_title(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, 'report.html')
+            self.single.report(path, title='My <run>')
+            page = open(path, encoding='utf-8').read()
+            self.assertIn('<title>My &lt;run&gt;</title>', page)
+            self.assertIn('<h1>My &lt;run&gt;</h1>', page)
+
+    def test_tree_animation_is_small_and_every_frame_is_complete(self):
+        figure = Visualizer(run(single, 'minimize', generations=60)).evolution_tree()
+        self.assertLessEqual(len(figure.frames), 30)
+        self.assertEqual(figure.frames[-1].name, str(max(int(f.name) for f in figure.frames)))
+        for frame in figure.frames:
+            self.assertEqual(list(frame.traces), list(range(len(frame.data))))
 
 
 class TestTreeLayout(unittest.TestCase):

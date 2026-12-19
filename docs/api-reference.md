@@ -94,7 +94,7 @@ and accepts `title: str | None = None`. See [Visualization](visualization.md).
 | `pareto_front()` | Non dominated solutions: scatter for 2 objectives, 3D scatter for 3, parallel coordinates for more. `ValueError` for single objective runs. |
 | `parameter_evolution()` | Params of the best solution per generation (up to 12 params). |
 | `evolution_tree(animate=True)` | Ancestry of the chosen solution (at most 1 500 solutions); with `animate`, play button and slider. |
-| `report(path, plotlyjs='inline')` | Writes one self-contained HTML page with every figure and returns `path`. `plotlyjs='cdn'` loads plotly.js from the CDN instead. |
+| `report(path, plotlyjs='inline', title=None)` | Writes one self-contained HTML page with every figure and returns `path`. `plotlyjs='cdn'` loads plotly.js from the CDN instead; `title` replaces the header (default "genopt optimization report"). |
 
 ## `Parameters`
 
