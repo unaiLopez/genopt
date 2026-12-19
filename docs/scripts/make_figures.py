@@ -3,8 +3,10 @@ Generates the figures of the documentation: interactive HTML pages and PNG scree
 
     pip install genopt[plot]                       # plotly
     python docs/scripts/make_figures.py            # needs Node.js with Playwright + Chromium (set NODE_PATH if needed)
+    python docs/scripts/make_figures.py benchmark  # only the benchmark barplot (docs/images/benchmark.png, from docs/benchmark/baseline.json)
     python docs/scripts/make_figures.py --review   # also screenshots every variant (4 objectives, 1 generation...) in a temp folder
 """
+import json
 import os
 import subprocess
 import sys
@@ -16,6 +18,7 @@ import plotly.offline
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
 sys.path.insert(0, ROOT)
 from genopt import GeneticOptimizer, Parameters  # noqa: E402
+from genopt.benchmark.figure import from_results  # noqa: E402
 from genopt.visualization import Visualizer  # noqa: E402
 
 IMAGES = os.path.join(ROOT, 'docs', 'images')
@@ -78,7 +81,18 @@ def screenshot(page: str, name: str, height: int, folder: str) -> None:
     subprocess.run(['node', SCREENSHOT, os.path.abspath(page), os.path.join(folder, f'{name}.png'), str(WIDTH), str(height)], check=True, env=env)
 
 
-def main(review: bool) -> None:
+def benchmark_figure():
+    with open(os.path.join(ROOT, 'docs', 'benchmark', 'baseline.json'), encoding='utf-8') as file:
+        return from_results(json.load(file))
+
+
+def main(review: bool, only: list) -> None:
+    if only == ['benchmark']:
+        figures = {'benchmark': [benchmark_figure()]}
+        work = tempfile.mkdtemp(prefix='genopt_figures_')
+        screenshot(write_page(work, 'benchmark', figures['benchmark']), 'benchmark', figures['benchmark'][0].layout.height, IMAGES)
+        print(f'Figure saved in {os.path.abspath(IMAGES)}')
+        return
     single = Visualizer(optimize(shifted_sphere, 'minimize', 80, space(extra=True)))
     params_zdt = space()
     zdt = Visualizer(optimize(zdt1, ['minimize', 'minimize'], 80, params_zdt, weights=[0.5, 0.5], score_names=['f1', 'f2']))
@@ -88,6 +102,7 @@ def main(review: bool) -> None:
         'pareto_fronts': [zdt.pareto_front(), sphere.pareto_front()],
         'parameter_evolution': [single.parameter_evolution()],
         'evolution_tree': [single.evolution_tree()],
+        'benchmark': [benchmark_figure()],
     }
     if review:
         many = Visualizer(optimize(dtlz2(4), ['minimize'] * 4, 60, params_zdt, weights=[0.25] * 4))
@@ -106,4 +121,4 @@ def main(review: bool) -> None:
 
 
 if __name__ == '__main__':
-    main('--review' in sys.argv[1:])
+    main('--review' in sys.argv[1:], [arg for arg in sys.argv[1:] if not arg.startswith('--')])

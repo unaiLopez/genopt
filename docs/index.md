@@ -6,7 +6,7 @@ model hyperparameters, feature subsets, equation variables, designs...
 - Any objective (a plain Python function), any search space (floats, integers, categories, log scales).
 - Single and [multi-objective](multi-objective.md) optimization with Pareto fronts.
 - Reproducible runs, parallel evaluation, an evaluation budget and bounded memory for very long runs.
-- Interactive [visualization](visualization.md) and a [benchmark](benchmark.md) that measures every change.
+- Interactive [visualization](visualization.md) and a [benchmark](benchmark.md) that scores every change from 0 to 100.
 
 ## Install
 

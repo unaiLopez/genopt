@@ -1,9 +1,13 @@
 """Serialization of the results (deterministic JSON) and the markdown report with the comparison to a baseline."""
 import json
 
-from typing import Any, List, Optional
+from typing import Any, Dict, List, Optional
 
-DEFAULT_TOLERANCE = 0.02
+from genopt.benchmark.confidence import Interval, bootstrap_scores
+from genopt.benchmark.metrics import to_score
+
+DEFAULT_TOLERANCE = 0.25  # Points of the 0-100 score (0.02 digits).
+BAR_WIDTH = 40
 DECIMALS = 6
 DEFAULT_SPEED_TOLERANCE = 0.5
 
@@ -13,6 +17,8 @@ def _rounded(value: Any) -> Any:
         return round(value, DECIMALS)
     if isinstance(value, dict):
         return {key: _rounded(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_rounded(item) for item in value]
     return value
 
 
@@ -22,8 +28,8 @@ def to_json(results: dict) -> str:
 
 
 def passes(results: dict, baseline: dict, tolerance: float = DEFAULT_TOLERANCE) -> bool:
-    """The gate: the suite score may not fall more than `tolerance` below the baseline score."""
-    return results['score'] >= baseline['score'] - tolerance
+    """The gate: the suite score may not fall more than `tolerance` points (of 0-100) below the baseline score."""
+    return to_score(results['score']) >= to_score(baseline['score']) - tolerance
 
 
 def speed_passes(results: dict, baseline: dict, tolerance: float = DEFAULT_SPEED_TOLERANCE) -> bool:
@@ -33,34 +39,108 @@ def speed_passes(results: dict, baseline: dict, tolerance: float = DEFAULT_SPEED
     return results['speed']['relative'] <= baseline['speed']['relative'] * (1 + tolerance)
 
 
-def _delta(value: float, reference: Optional[float]) -> Optional[float]:
-    return None if reference is None else value - reference
+def _entry(means: dict) -> dict:
+    return {metric: to_score(means[metric]) for metric in ('final', 'anytime', 'random_search')}
+
+
+def build_report(results: dict) -> dict:
+    """
+    The 0-100 scores with their 95 % bootstrap intervals (see `confidence.py`), computed from the stored digits:
+    `{'suite': entry, 'categories': {name: entry}, 'problems': {name: entry + 'category'}}`. An entry has `final`,
+    `anytime` and `random_search` (points) and `final_interval` / `random_search_interval`, `(low, high)` or None
+    (one seed, or results without per-seed data such as an old baseline).
+    """
+    problems = {name: {**_entry(row), 'category': row['category'], 'final_interval': None, 'random_search_interval': None}
+                for name, row in results['problems'].items()}
+    categories = {name: {**_entry(means), 'final_interval': None, 'random_search_interval': None}
+                  for name, means in results['categories'].items()}
+    suite = {**_entry({'final': results['score'], 'anytime': results['anytime_score'], 'random_search': results['random_search_score']}),
+             'final_interval': None, 'random_search_interval': None}
+    if all('seeds' in row for row in results['problems'].values()):
+        for metric in ('final', 'random_search'):
+            grouped: Dict[str, Dict[str, list]] = {}
+            for name, row in results['problems'].items():
+                grouped.setdefault(row['category'], {})[name] = [to_score(value) for value in row['seeds'][metric]]
+            intervals = bootstrap_scores(grouped)
+            for name, interval in intervals['problems'].items():
+                problems[name][f'{metric}_interval'] = interval
+            for name, interval in intervals['categories'].items():
+                categories[name][f'{metric}_interval'] = interval
+            suite[f'{metric}_interval'] = intervals['suite']
+    return {'suite_name': results['suite'], 'version': results['version'], 'suite': suite, 'categories': categories, 'problems': problems}
+
+
+def _interval_text(interval: Interval) -> str:
+    return '—' if interval is None else f'[{interval[0]:.1f}, {interval[1]:.1f}]'
+
+
+def _score_text(entry: dict) -> str:
+    return f"{entry['final']:.1f} {_interval_text(entry['final_interval'])}"
+
+
+def _outside(entry: dict, old: Optional[dict]) -> bool:
+    """True when the baseline score (mean) is outside the 95 % interval of the new one (only with per-seed data)."""
+    interval = entry['final_interval']
+    return old is not None and old['final_interval'] is not None and interval is not None and not interval[0] <= old['final'] <= interval[1]
+
+
+def _change_text(entry: dict, old: Optional[dict]) -> str:
+    if old is None:
+        return 'new'
+    return f"{round(entry['final'] - old['final'], 2) + 0.0:+.2f}" + (' *' if _outside(entry, old) else '')
+
+
+def _bar(score: float) -> str:
+    filled = int(round(score / 100 * BAR_WIDTH))
+    return '█' * filled + '░' * (BAR_WIDTH - filled)
+
+
+def _bar_lines(report: dict, old: Optional[dict]) -> List[str]:
+    names = sorted(report['categories'], key=lambda name: -report['categories'][name]['final'])
+    width = max(len(name) for name in names + ['TOTAL'])
+    texts = {name: _score_text(report['categories'][name]) for name in names}
+    texts['TOTAL'] = _score_text(report['suite'])
+    text_width = max(len(text) for text in texts.values())
+    random_width = max(len(f"(random search {e['random_search']:.1f})") for e in [*report['categories'].values(), report['suite']])
+
+    def line(name: str, entry: dict, previous: Optional[dict]) -> str:
+        change = '' if old is None else f"   {_change_text(entry, previous):>8}"
+        random_text = f"(random search {entry['random_search']:.1f})"
+        return f"{name:<{width}}  {_bar(entry['final'])}  {texts[name]:<{text_width}}   {random_text:<{random_width}}{change}".rstrip()
+    lines = [line(name, report['categories'][name], (old or {}).get('categories', {}).get(name)) for name in names]
+    return lines + ['', line('TOTAL', report['suite'], (old or {}).get('suite'))]
 
 
 def render_markdown(results: dict, baseline: Optional[dict] = None, tolerance: float = DEFAULT_TOLERANCE,
                     speed_tolerance: float = DEFAULT_SPEED_TOLERANCE) -> str:
-    """Overall score, one table per category and, when a baseline is given, deltas and a PASS / FAIL line."""
+    """Score out of 100 with its interval, a text barplot of the categories, one table per category and the PASS / FAIL line."""
+    report = build_report(results)
+    old = build_report(baseline) if baseline is not None else None
+    suite = report['suite']
+    interval = suite['final_interval']
     lines = [f"# genopt benchmark (suite `{results['suite']}`, genopt {results['version']})", '',
-             f"**Score: {results['score']:.3f}** (anytime {results['anytime_score']:.3f}, "
-             f"random search {results['random_search_score']:.3f}). Quality is the number of digits of precision, 0 to 8."]
+             f"**Score: {suite['final']:.1f} / 100**" + ('' if interval is None else f" [{interval[0]:.1f}, {interval[1]:.1f}]")
+             + f" — random search {suite['random_search']:.1f}", '',
+             f"Anytime score {suite['anytime']:.1f}. 0 = no better than a random point, every +12.5 points is an error 10× smaller, "
+             "100 = solved. Brackets: 95 % bootstrap interval over the seeds."]
     if baseline is not None:
         verdict = 'PASS' if passes(results, baseline, tolerance) else 'FAIL'
-        lines += ['', f"**{verdict}**: score {results['score']:.3f} vs baseline {baseline['score']:.3f} "
-                      f"({results['score'] - baseline['score']:+.3f}, tolerance {tolerance})."]
-    for category in sorted(results['categories']):
-        means = results['categories'][category]
-        baseline_means = (baseline or {}).get('categories', {}).get(category, {})
-        change = _delta(means['final'], baseline_means.get('final'))
-        header_change = '' if change is None else f', change {change:+.2f}'
-        lines += ['', f"## {category} (score {means['final']:.2f}{header_change})", '',
+        lines += ['', f"**{verdict}**: score {suite['final']:.1f} vs baseline {old['suite']['final']:.1f} "
+                      f"({round(suite['final'] - old['suite']['final'], 2) + 0.0:+.2f} points, tolerance {tolerance} points)."]
+    lines += ['', '```text', *_bar_lines(report, old), '```']
+    if baseline is not None:
+        lines += ['', '`*`: the baseline score lies outside the 95 % interval of this run (only when the baseline has per-seed data).']
+    for category in sorted(report['categories']):
+        entry = report['categories'][category]
+        previous = ((old or {}).get('categories') or {}).get(category)
+        header_change = '' if previous is None else f', change {_change_text(entry, previous)}'
+        lines += ['', f"## {category} (score {_score_text(entry)}{header_change})", '',
                   '| Problem | genopt final | anytime | random search |' + (' vs baseline |' if baseline else ''),
                   '|---|---:|---:|---:|' + ('---:|' if baseline else '')]
-        for name in sorted(n for n, r in results['problems'].items() if r['category'] == category):
-            row = results['problems'][name]
-            old = ((baseline or {}).get('problems', {}).get(name) or {}).get('final')
-            change = _delta(row['final'], old)
-            delta = ' | ' + ('new' if change is None else f'{change:+.2f}') if baseline else ''
-            lines.append(f"| {name} | {row['final']:.2f} | {row['anytime']:.2f} | {row['random_search']:.2f}{delta} |")
+        for name in sorted(n for n, r in report['problems'].items() if r['category'] == category):
+            row = report['problems'][name]
+            delta = ' | ' + _change_text(row, ((old or {}).get('problems') or {}).get(name)) if baseline else ''
+            lines.append(f"| {name} | {_score_text(row)} | {row['anytime']:.1f} | {row['random_search']:.1f}{delta} |")
     if results.get('speed'):
         lines += _speed_lines(results, baseline, speed_tolerance)
     return '\n'.join(lines) + '\n'

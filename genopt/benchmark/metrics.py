@@ -10,6 +10,14 @@ def quality(regret: float) -> float:
     return float(np.clip(-np.log10(max(regret, MIN_REGRET)), 0, MAX_DIGITS)) + 0.0
 
 
+def to_score(digits: float) -> float:
+    """
+    The 0-100 score of a quality in digits: `100 * min(digits, MAX_DIGITS) / MAX_DIGITS`. 0 is no better than a random
+    point, every +12.5 points is an error 10x smaller, 50 is 1e-4 of a random point's error and 100 is solved.
+    """
+    return 100.0 * float(np.clip(digits, 0, MAX_DIGITS)) / MAX_DIGITS
+
+
 def non_dominated(points: np.ndarray) -> np.ndarray:
     """Rows of `points` (minimization) that no other row dominates. Duplicates are kept once."""
     points = np.unique(np.asarray(points, dtype=float), axis=0)  # Sorted lexicographically: only earlier rows can dominate.
