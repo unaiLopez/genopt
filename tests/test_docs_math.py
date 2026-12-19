@@ -23,4 +23,5 @@ def formulas(text: str):
 def test_formulas_survive_github(path):
     for kind, indent, tex in formulas(path.read_text(encoding='utf-8')):
         assert not indent, f'display formula inside a list or quote is not rendered by GitHub: {tex[:60]}'
+        assert '*' not in tex, f'GitHub reads * as Markdown emphasis, use \\star or \\cdot: {tex[:60]}'
         assert not ESCAPED_PUNCTUATION.search(tex), f'GitHub drops the backslash of this escape: {tex[:60]}'

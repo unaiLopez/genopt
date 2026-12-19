@@ -7,7 +7,7 @@
   (`95 %`, `1000 dimensions`) are not formulas: leave them as text.
 - GitHub runs its Markdown pass *before* MathJax, so keep to what survives it (`tests/test_docs_math.py` enforces it):
   no backslash before ASCII punctuation (`\,`, `\;`, `\!`, `\%`, `\{`: use `\ ` for a space and `\lbrace` for a brace),
-  no spaces just inside the `$`, no `|` inside math in table cells, no `$$` display block inside a list or a quote
+  no literal `*` (use `\star` or `\cdot`), no spaces just inside the `$`, no `|` inside math in table cells, no `$$` display block inside a list or a quote
   (end the list, or write the formula inline), no custom macros, `aligned` instead of `align`, `\$` for a literal dollar.
   The site renders it with MathJax (`pymdownx.arithmatex`, `docs/javascripts/mathjax.js`).
 - No global random state: pass an explicit `np.random.Generator`; never call `np.random.seed` or the `random` module.

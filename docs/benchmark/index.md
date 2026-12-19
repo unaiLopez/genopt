@@ -83,10 +83,10 @@ computed when the report is built.
 Single objective, in minimization space:
 
 $$
-\text{regret} = \frac{f_{\text{best}} - f^{*}}{f_{\text{ref}} - f^{*}}
+\text{regret} = \frac{f_{\text{best}} - f^{\star}}{f_{\text{ref}} - f^{\star}}
 $$
 
-where $f^{*}$ is the optimum and $f_{\text{ref}}$ the median of 1000 random points (seed $0$).
+where $f^{\star}$ is the optimum and $f_{\text{ref}}$ the median of 1000 random points (seed $0$).
 
 Multiple objectives, with $\mathrm{HV}$ the hypervolume (the volume dominated by a set of solutions):
 
