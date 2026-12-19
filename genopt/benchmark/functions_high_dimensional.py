@@ -1,6 +1,6 @@
 """
 Very high-dimensional problems (100, 300 and 1 000 dimensions): how the default optimizer scales. They use the same
-functions and bounds as their low-dimensional versions, run with 3 seeds only (each run costs seconds) and belong to
+functions and bounds as their low-dimensional versions, run with 5 seeds (each run costs seconds) and belong to
 the full suite only.
 """
 from typing import List
@@ -11,7 +11,7 @@ from genopt.benchmark.problem import Problem, VectorObjective, float_params, gen
 
 DIMENSIONS = (100, 300, 1000)
 FUNCTION_NAMES = ('sphere', 'ellipsoid', 'rosenbrock', 'rastrigin', 'ackley')
-SEEDS = 3
+SEEDS = 5
 BUDGET = 20_000
 
 

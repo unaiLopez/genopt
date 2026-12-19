@@ -53,10 +53,10 @@ def test_catalog_is_broad_and_the_quick_suite_is_low_dimensional():
 HIGH_DIMENSIONAL = [problem for problem in PROBLEMS.values() if problem.category == 'high-dimensional']
 
 
-def test_high_dimensional_problems_use_three_seeds_and_only_run_in_the_full_suite():
+def test_high_dimensional_problems_use_five_seeds_and_only_run_in_the_full_suite():
     assert {problem.dims for problem in HIGH_DIMENSIONAL} == {100, 300, 1000}
     assert len(HIGH_DIMENSIONAL) == 18
-    assert all(problem.seeds == 3 and problem.budget == 20_000 for problem in HIGH_DIMENSIONAL)
+    assert all(problem.seeds == 5 and problem.budget == 20_000 for problem in HIGH_DIMENSIONAL)
     assert PROBLEMS['sphere-30d'].seeds == 10
     assert not set(HIGH_DIMENSIONAL) & set(suite_problems('quick'))
     assert set(HIGH_DIMENSIONAL) <= set(suite_problems('full'))

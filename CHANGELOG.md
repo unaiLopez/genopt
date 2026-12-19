@@ -28,7 +28,10 @@ All notable changes to genopt are documented here. The format follows [Keep a Ch
   is an error $10\times$ smaller, $100$ = solved) with 95 % bootstrap confidence intervals over the seeds (2 000 replicates,
   deterministic) for every problem, category and the suite, a text barplot in the markdown report and a figure
   (`--figure PATH.html`, `docs/images/benchmark.png`). The optimizer and the accuracy are unchanged: the baseline is
-  still 3.614 digits, now 45.2 / 100 (first baseline: 36.5 on 82 problems). `--tolerance` is now in points (default 0.25,
+  now 45.1 / 100 (first baseline: 36.5 on 82 problems).
+  The `high-dimensional` problems use 5 seeds instead of 3 and the other categories 10, chosen with a 40-seed study
+  (3 760 runs): with 10 seeds the suite interval has the nominal 95 % coverage and a width of about $\pm 1$ point, with 3
+  it covered only 81 % in the high-dimensional category (`docs/benchmark.md`, "How many seeds are enough"). `--tolerance` is now in points (default 0.25,
   the former 0.02 digits). `baseline.json` and `results.json` store the per-seed digits (`seeds`); old baselines
   can still be compared by their means. See `docs/benchmark.md`.
 - The new default `crossover_type='sbx'` and the per-run random generator change the results for the same seed
@@ -78,7 +81,7 @@ All notable changes to genopt are documented here. The format follows [Keep a Ch
   Integer params are drawn with a different formula, so seeded runs with `suggest_int` differ from previous versions.
 - Benchmark category `log-scale` (3 problems).
 - Benchmark category `high-dimensional`: sphere, ellipsoid, rosenbrock, rastrigin, ackley and onemax with 100, 300 and
-  1 000 dimensions (3 seeds, full suite only; `Problem.seeds`), and the speed case `float-1000d`.
+  1 000 dimensions (5 seeds, full suite only; `Problem.seeds`), and the speed case `float-1000d`.
 - `genopt.benchmark`: a reproducible benchmark with 82 problems (unimodal, multimodal, classic, integer, mixed,
   combinatorial and multi-objective) run with `python -m genopt.benchmark`. CI fails when the score drops below
   `docs/benchmark/baseline.json`. See `docs/benchmark.md`.

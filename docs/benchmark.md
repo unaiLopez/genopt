@@ -16,7 +16,7 @@ $$
 
 The `high-dimensional` category shows how the default optimizer scales: each run costs seconds (about $0.8$ ms of optimizer
 overhead per evaluation at $1\,000$ dimensions), so a problem can set its own number of seeds (`Problem.seeds`, default 10)
-and these ones use 3. They add about 2 minutes to the full suite on a 4-core runner and are not part of the quick suite.
+and these ones use 5. They add about 5 minutes to the full suite on a 4-core runner (about 11 minutes in total) and are not part of the quick suite.
 
 | Category | Problems |
 |---|---|
@@ -26,7 +26,7 @@ and these ones use 3. They add about 2 minutes to the full suite on a 4-core run
 | `integer` | integer sphere (10D, [-100, 100]), integer rastrigin (10D), integer rosenbrock (5D) |
 | `mixed` | floats + integers + categoricals with a shift per category; a hyperparameter-like surrogate |
 | `combinatorial` (fixed value lists) | onemax (50, 100 bits), leading ones (30), deceptive trap (40 bits, blocks of 4), NK landscape ($N=20$, $K=3$), knapsack (30 items), max-cut (20 nodes), string matching (20 letters) |
-| `high-dimensional` (100, 300 and 1 000 dimensions) | sphere, ellipsoid, rosenbrock, rastrigin, ackley and onemax (bits); budget 20 000 evaluations, **3 seeds**, full suite only |
+| `high-dimensional` (100, 300 and 1 000 dimensions) | sphere, ellipsoid, rosenbrock, rastrigin, ackley and onemax (bits); budget 20 000 evaluations, **5 seeds**, full suite only |
 | `log-scale` | hyperparameter surrogate (learning rate in $[10^{-6}, 1]$, regularization in $[10^{-8}, 0.1]$, trees in $[1, 1000]$, all log scale), a 10-dimensional float and a 5-dimensional integer distance in $\log_{10}$ space |
 | `multi-objective` | ZDT1, ZDT2, ZDT3, ZDT4, ZDT6, DTLZ1 and DTLZ2 (3 objectives), Schaffer N.1, Fonseca-Fleming, bi-objective knapsack (15 items) |
 
@@ -96,7 +96,7 @@ computed when the report is built.
   The objectives are normalized with the ideal and nadir points of the true front and the hypervolume reference point
   is $1.1$ in every objective.
 
-For every problem and seed (0 to 9 in the full suite, 0 to 2 in the quick suite; 0 to 2 for the high-dimensional problems) the benchmark reports:
+For every problem and seed (0 to 9 in the full suite, 0 to 2 in the quick suite; 0 to 4 for the high-dimensional problems) the benchmark reports:
 
 * **final**: score of the result returned by `optimize()`;
 * **anytime**: mean score after $10\,\%$, $25\,\%$, $50\,\%$ and $100\,\%$ of the budget, which rewards finding good solutions early;
@@ -122,8 +122,30 @@ Read them honestly:
 
 * The interval reflects the **seed-to-seed variation only**. It says nothing about the choice of problems: a different
   set of problems would move the score by more than the interval.
-* The `high-dimensional` category has only **3 seeds per problem**, and the bootstrap with $n = 3$ undercovers, so those
-  intervals (and the suite's, a little) are optimistic.
+* The `combinatorial`, `integer` and `mixed` categories have few problems (8, 3 and 2), so their intervals are wide
+  (several points): read their ranking with caution.
+
+### How many seeds are enough
+
+The number of seeds was chosen with a one-off study: every problem was run with **40 seeds** (20 for `high-dimensional`,
+3 760 runs). For each number of seeds $n$, 150 random subsets of $n$ seeds per problem were drawn, the interval of this
+document was computed from each subset, and its width and its **coverage** (how often it contains the mean of all the
+seeds) were recorded:
+
+| seeds $n$ | width of the suite interval (points) | coverage of the suite interval |
+|---:|---:|---:|
+| 3 | 3.4 | 0.89 |
+| 5 | 2.8 | 0.93 |
+| 10 | 2.1 | 0.95 |
+| 15 | 1.8 | 0.97 |
+| 20 | 1.6 | 0.99 |
+
+With $n = 10$ the interval has the nominal $95\,\%$ coverage and a width of about $\pm 1$ point, narrower than the
+differences between most categories; beyond that the width shrinks only like $1/\sqrt{n}$ (the coverage above $10$ is
+inflated because the subsets are drawn from only 40 seeds). That is why the full suite uses 10 seeds. For the
+`high-dimensional` category, whose runs cost seconds, $n = 3$ covered only $0.81$ of the time while $n = 5$ reaches
+$0.96$, so it uses 5 seeds. The mean over all 40 seeds was $45.0$ points, inside the interval of the 10-seed baseline,
+which confirms that the published score is not a lucky draw.
 
 ## Speed
 

@@ -122,7 +122,7 @@ better than a random point, every $+12.5$ points is an error $10\times$ smaller 
 
 ![genopt benchmark score per category](https://raw.githubusercontent.com/unaiLopez/genopt/master/docs/images/benchmark.png)
 
-**Suite score: 45.2 / 100** (95 % interval over the seeds [44.0, 46.3]; random search with the same budget: 17.3).
+**Suite score: 45.1 / 100** (95 % interval over the seeds [44.0, 46.3]; random search with the same budget: 17.3).
 
 | Category | genopt score [95 % CI] | Random search |
 |---|---:|---:|
@@ -134,7 +134,7 @@ better than a random point, every $+12.5$ points is an error $10\times$ smaller 
 | integer | 48.0 [42.9, 52.1] | 19.4 |
 | multimodal | 28.7 [28.0, 29.5] | 12.2 |
 | multi-objective | 22.5 [22.2, 22.9] | 4.6 |
-| high-dimensional | 10.5 [7.6, 12.1] | 1.9 |
+| high-dimensional | 10.3 [8.5, 12.0] | 1.9 |
 
 Before the operator and evaluation improvements of this release, the first baseline scored 36.5 on 82 problems
 (per category: unimodal 53.9, multimodal 21.9, low-dimensional 41.0, integer 37.0, mixed 35.8, combinatorial 50.4,
