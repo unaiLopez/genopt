@@ -54,7 +54,7 @@ class Crossover:
         # Numeric genes: simulated binary crossover in the unit space. Other genes are swapped uniformly.
         child_1, child_2 = list(), list()
         for gene_1, gene_2, space in zip(parent_1.genome, parent_2.genome, parent_1.params.values()):
-            if is_numeric(space):
+            if is_numeric(space) and gene_1 != gene_2:  # Equal genes stay unchanged (no encode/decode drift).
                 unit_1, unit_2 = _sbx_units(encode(gene_1, space), encode(gene_2, space), rng)
                 gene_1, gene_2 = decode(unit_1, space), decode(unit_2, space)
             if rng.random() < 0.5:

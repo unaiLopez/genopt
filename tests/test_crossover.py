@@ -62,6 +62,14 @@ class TestCrossover(unittest.TestCase):
         self.assertEqual((parent_1.genome, parent_2.genome), ([0.2], [0.8]))
         self.assertTrue(all(child.fitness is None and len(child) == 1 for child in children))
 
+    def test_sbx_copies_equal_numeric_genes_unchanged(self):
+        params = {'x': Parameters.suggest_float(1e-3, 1e3, log=True), 'n': Parameters.suggest_int(0, 10)}
+        gene = 0.1234567891234
+        parent_1, parent_2 = Individual(params, [gene, 3]), Individual(params, [gene, 3])
+        for _ in range(50):
+            for child in Crossover('sbx').crossover(parent_1, parent_2, self.rng):
+                self.assertEqual(child.genome, [gene, 3])
+
     def test_one_point_crossover(self):
         self._assert_n_point_childs('one-point', 1)
 

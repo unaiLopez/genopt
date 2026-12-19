@@ -80,7 +80,8 @@ def polynomial_mutation(unit: float, rng: np.random.Generator, eta: int = MUTATI
 def mutate_gene(gene, space, rng: np.random.Generator):
     """
     Numeric genes get a polynomial mutation in the unit space (an int that would not change moves to a random
-    neighbour). Other genes change to a different value. A gene is kept when it is the only possible value.
+    neighbour). Other genes change to a different value. A gene is kept when it is the only possible value; a
+    float at a bound may also stay unchanged (the polynomial mutation can leave it at the bound).
     """
     if is_numeric(space):
         new_gene = decode(polynomial_mutation(encode(gene, space), rng), space)
