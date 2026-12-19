@@ -25,8 +25,8 @@ def passes(results: dict, baseline: dict, tolerance: float = DEFAULT_TOLERANCE) 
     return results['score'] >= baseline['score'] - tolerance
 
 
-def _delta(value: float, reference: Optional[float]) -> str:
-    return '' if reference is None else f' | {value - reference:+.2f}'
+def _delta(value: float, reference: Optional[float]) -> Optional[float]:
+    return None if reference is None else value - reference
 
 
 def render_markdown(results: dict, baseline: Optional[dict] = None, tolerance: float = DEFAULT_TOLERANCE) -> str:
@@ -41,12 +41,15 @@ def render_markdown(results: dict, baseline: Optional[dict] = None, tolerance: f
     for category in sorted(results['categories']):
         means = results['categories'][category]
         baseline_means = (baseline or {}).get('categories', {}).get(category, {})
-        lines += ['', f"## {category} (score {means['final']:.2f}{_delta(means['final'], baseline_means.get('final')).replace(' | ', ', change ')})", '',
+        change = _delta(means['final'], baseline_means.get('final'))
+        header_change = '' if change is None else f', change {change:+.2f}'
+        lines += ['', f"## {category} (score {means['final']:.2f}{header_change})", '',
                   '| Problem | genopt final | anytime | random search |' + (' vs baseline |' if baseline else ''),
                   '|---|---:|---:|---:|' + ('---:|' if baseline else '')]
         for name in sorted(n for n, r in results['problems'].items() if r['category'] == category):
             row = results['problems'][name]
             old = ((baseline or {}).get('problems', {}).get(name) or {}).get('final')
-            delta = ' | ' + ('new' if old is None else f"{row['final'] - old:+.2f}") if baseline else ''
+            change = _delta(row['final'], old)
+            delta = ' | ' + ('new' if change is None else f'{change:+.2f}') if baseline else ''
             lines.append(f"| {name} | {row['final']:.2f} | {row['anytime']:.2f} | {row['random_search']:.2f}{delta} |")
     return '\n'.join(lines) + '\n'
