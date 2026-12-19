@@ -125,7 +125,11 @@ results.history_dataframe                     # per generation: best score and p
 results.top_solutions_dataframe               # single objective: the best distinct solutions ever evaluated
 results.num_evaluations                       # calls made to the objective
 results.direction, results.score_names        # what was optimized
+results.genealogy.ancestors(results.best_id)  # the lineage of the best solution, oldest ancestor first
 ```
+
+Each node of the lineage has `id`, `parents`, `generation`, `origin`, `genes` and `fitness`; `origin` is `'random'`,
+`'crossover'` or `'mutation'`.
 
 `history_dataframe` has the columns `generation`, `num_evaluations`, one column per score (the best so far) and
 `<score>_min`, `_q25`, `_median`, `_q75`, `_max` for the population of each generation. Every table is bounded, so

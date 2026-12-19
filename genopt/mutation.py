@@ -1,5 +1,6 @@
 import numpy as np
 
+from genopt.evaluation import genome_key
 from genopt.individual import Individual
 from genopt.search_space import mutate_gene
 
@@ -17,9 +18,13 @@ class Mutation:
         self.spaces = list(params.values())
 
     def mutate(self, child: Individual, rng: np.random.Generator) -> Individual:
+        """Mutates the child in place. Its origin becomes 'mutation' only if a gene actually changed."""
         if rng.random() < self.prob_mutation:
             for gene_index in self._genes_to_mutate(len(child), rng):
-                child.genome[gene_index] = mutate_gene(child.genome[gene_index], self.spaces[gene_index], rng)
+                gene = child.genome[gene_index]
+                child.genome[gene_index] = mutate_gene(gene, self.spaces[gene_index], rng)
+                if genome_key([gene]) != genome_key([child.genome[gene_index]]):
+                    child.origin = 'mutation'
         return child
 
     def _genes_to_mutate(self, number_of_genes: int, rng: np.random.Generator) -> list:

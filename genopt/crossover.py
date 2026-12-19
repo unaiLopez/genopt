@@ -30,7 +30,8 @@ class Crossover:
             genomes = self._uniform(parent_1.genome, parent_2.genome, rng)
         else:
             genomes = self._n_point(parent_1.genome, parent_2.genome, rng)
-        return tuple(Individual(parent_1.params, genome) for genome in genomes)
+        parents = (parent_1.id, parent_2.id)
+        return tuple(Individual(parent_1.params, genome, parents=parents, origin='crossover') for genome in genomes)
 
     def _n_point(self, genome_1: list, genome_2: list, rng: np.random.Generator) -> Tuple[List, List]:
         # Distinct cut points in 1..n-1, so every segment has at least one gene. Segments alternate parents.
@@ -54,9 +55,11 @@ class Crossover:
         # Numeric genes: simulated binary crossover in the unit space. Other genes are swapped uniformly.
         child_1, child_2 = list(), list()
         for gene_1, gene_2, space in zip(parent_1.genome, parent_2.genome, parent_1.params.values()):
-            if is_numeric(space) and gene_1 != gene_2:  # Equal genes stay unchanged (no encode/decode drift).
-                unit_1, unit_2 = _sbx_units(encode(gene_1, space), encode(gene_2, space), rng)
-                gene_1, gene_2 = decode(unit_1, space), decode(unit_2, space)
+            if is_numeric(space):
+                r = rng.random()  # Always drawn, so the random stream does not depend on the genes.
+                if gene_1 != gene_2:  # Equal genes stay unchanged (no encode/decode drift).
+                    unit_1, unit_2 = _sbx_units(encode(gene_1, space), encode(gene_2, space), r)
+                    gene_1, gene_2 = decode(unit_1, space), decode(unit_2, space)
             if rng.random() < 0.5:
                 gene_1, gene_2 = gene_2, gene_1
             child_1.append(gene_1)
@@ -64,9 +67,9 @@ class Crossover:
         return child_1, child_2
 
 
-def _sbx_units(unit_1: float, unit_2: float, rng: np.random.Generator) -> Tuple[float, float]:
-    """Simulated binary crossover of two points of [0, 1]: the children are spread around the parents' mean."""
-    r, exponent = rng.random(), 1 / (SBX_DISTRIBUTION_INDEX + 1)
+def _sbx_units(unit_1: float, unit_2: float, r: float) -> Tuple[float, float]:
+    """Simulated binary crossover of two points of [0, 1] with a random number r in [0, 1)."""
+    exponent = 1 / (SBX_DISTRIBUTION_INDEX + 1)
     beta = (2 * r) ** exponent if r <= 0.5 else (1 / (2 * (1 - r))) ** exponent
     children = 0.5 * ((1 + beta) * unit_1 + (1 - beta) * unit_2), 0.5 * ((1 - beta) * unit_1 + (1 + beta) * unit_2)
     return tuple(min(max(child, 0.0), 1.0) for child in children)
