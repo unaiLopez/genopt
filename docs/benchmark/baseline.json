@@ -1,5 +1,5 @@
 {
-  "anytime_score": 2.405602,
+  "anytime_score": 2.406196,
   "categories": {
     "combinatorial": {
       "anytime": 3.229733,
@@ -7,8 +7,8 @@
       "random_search": 0.536095
     },
     "high-dimensional": {
-      "anytime": 0.498248,
-      "final": 0.839973,
+      "anytime": 0.49862,
+      "final": 0.840265,
       "random_search": 0.153145
     },
     "integer": {
@@ -17,12 +17,12 @@
       "random_search": 1.554923
     },
     "log-scale": {
-      "anytime": 2.657717,
+      "anytime": 2.658817,
       "final": 4.126493,
       "random_search": 1.610676
     },
     "low-dimensional": {
-      "anytime": 2.830321,
+      "anytime": 2.830563,
       "final": 4.180777,
       "random_search": 2.462413
     },
@@ -32,18 +32,18 @@
       "random_search": 1.557039
     },
     "multi-objective": {
-      "anytime": 1.104503,
-      "final": 1.791612,
+      "anytime": 1.104912,
+      "final": 1.803647,
       "random_search": 0.364923
     },
     "multimodal": {
-      "anytime": 1.502845,
-      "final": 2.297725,
+      "anytime": 1.504419,
+      "final": 2.298144,
       "random_search": 0.977704
     },
     "unimodal": {
-      "anytime": 4.172611,
-      "final": 5.374831,
+      "anytime": 4.174263,
+      "final": 5.378189,
       "random_search": 3.252929
     }
   },
@@ -55,9 +55,9 @@
       "random_search": 0.002737
     },
     "ackley-100d": {
-      "anytime": 0.051334,
+      "anytime": 0.051358,
       "category": "high-dimensional",
-      "final": 0.079532,
+      "final": 0.07963,
       "random_search": 0.011424
     },
     "ackley-10d": {
@@ -79,7 +79,7 @@
       "random_search": 0.005429
     },
     "ackley-30d": {
-      "anytime": 0.196529,
+      "anytime": 0.196703,
       "category": "multimodal",
       "final": 0.334793,
       "random_search": 0.031511
@@ -91,7 +91,7 @@
       "random_search": 4.469816
     },
     "bent-cigar-10d": {
-      "anytime": 2.273677,
+      "anytime": 2.279005,
       "category": "unimodal",
       "final": 3.55144,
       "random_search": 1.050798
@@ -103,9 +103,9 @@
       "random_search": 5.862547
     },
     "bent-cigar-30d": {
-      "anytime": 1.32663,
+      "anytime": 1.32752,
       "category": "unimodal",
-      "final": 1.931542,
+      "final": 1.935058,
       "random_search": 0.447509
     },
     "bi-objective-knapsack-15": {
@@ -133,7 +133,7 @@
       "random_search": 0.372403
     },
     "discus-10d": {
-      "anytime": 5.990485,
+      "anytime": 5.995726,
       "category": "unimodal",
       "final": 6.880289,
       "random_search": 5.147193
@@ -145,13 +145,13 @@
       "random_search": 5.578418
     },
     "discus-30d": {
-      "anytime": 5.217776,
+      "anytime": 5.219311,
       "category": "unimodal",
-      "final": 5.723524,
+      "final": 5.727311,
       "random_search": 4.516192
     },
     "dixon-price-10d": {
-      "anytime": 3.315835,
+      "anytime": 3.320423,
       "category": "unimodal",
       "final": 4.503072,
       "random_search": 1.88051
@@ -163,21 +163,21 @@
       "random_search": 5.079334
     },
     "dixon-price-30d": {
-      "anytime": 2.075559,
+      "anytime": 2.07754,
       "category": "unimodal",
-      "final": 2.94055,
+      "final": 2.946597,
       "random_search": 0.741141
     },
     "dtlz1": {
-      "anytime": 0.012663,
+      "anytime": 0.000385,
       "category": "multi-objective",
-      "final": 0.050651,
+      "final": 0.001113,
       "random_search": 0.0
     },
     "dtlz2": {
-      "anytime": 1.027134,
+      "anytime": 0.965684,
       "category": "multi-objective",
-      "final": 0.930725,
+      "final": 0.914383,
       "random_search": 0.18738
     },
     "easom": {
@@ -199,13 +199,13 @@
       "random_search": 0.174242
     },
     "ellipsoid-100d": {
-      "anytime": 1.3277,
+      "anytime": 1.327823,
       "category": "high-dimensional",
-      "final": 1.753845,
+      "final": 1.754336,
       "random_search": 0.582973
     },
     "ellipsoid-10d": {
-      "anytime": 3.698814,
+      "anytime": 3.704197,
       "category": "unimodal",
       "final": 4.892558,
       "random_search": 2.244337
@@ -223,15 +223,15 @@
       "random_search": 0.317723
     },
     "ellipsoid-30d": {
-      "anytime": 2.482768,
+      "anytime": 2.486284,
       "category": "unimodal",
-      "final": 3.422437,
+      "final": 3.428272,
       "random_search": 1.185476
     },
     "fonseca-fleming": {
-      "anytime": 0.864001,
+      "anytime": 0.900313,
       "category": "multi-objective",
-      "final": 1.374773,
+      "final": 1.454611,
       "random_search": 0.53059
     },
     "goldstein-price": {
@@ -253,9 +253,9 @@
       "random_search": 2.278841
     },
     "griewank-30d": {
-      "anytime": 1.24383,
+      "anytime": 1.244162,
       "category": "multimodal",
-      "final": 1.777393,
+      "final": 1.778722,
       "random_search": 0.445195
     },
     "hartmann-3d": {
@@ -265,7 +265,7 @@
       "random_search": 2.164008
     },
     "hartmann-6d": {
-      "anytime": 1.580287,
+      "anytime": 1.581815,
       "category": "low-dimensional",
       "final": 2.396867,
       "random_search": 0.922044
@@ -319,15 +319,15 @@
       "random_search": 1.027266
     },
     "levy-2d": {
-      "anytime": 3.509451,
+      "anytime": 3.528575,
       "category": "multimodal",
       "final": 5.318524,
       "random_search": 3.235573
     },
     "levy-30d": {
-      "anytime": 1.327073,
+      "anytime": 1.331613,
       "category": "multimodal",
-      "final": 1.833614,
+      "final": 1.837239,
       "random_search": 0.50429
     },
     "log-distance-10d": {
@@ -337,7 +337,7 @@
       "random_search": 1.041476
     },
     "log-hyperparameter-surrogate": {
-      "anytime": 2.728165,
+      "anytime": 2.731466,
       "category": "log-scale",
       "final": 4.254042,
       "random_search": 2.043648
@@ -409,9 +409,9 @@
       "random_search": 0.353489
     },
     "rastrigin-1000d": {
-      "anytime": 0.091842,
+      "anytime": 0.091858,
       "category": "high-dimensional",
-      "final": 0.128215,
+      "final": 0.128279,
       "random_search": 0.034516
     },
     "rastrigin-100d": {
@@ -433,31 +433,31 @@
       "random_search": 1.562785
     },
     "rastrigin-300d": {
-      "anytime": 0.168116,
+      "anytime": 0.168477,
       "category": "high-dimensional",
       "final": 0.242757,
       "random_search": 0.068625
     },
     "rastrigin-30d": {
-      "anytime": 0.651289,
+      "anytime": 0.652135,
       "category": "multimodal",
-      "final": 0.92225,
+      "final": 0.922605,
       "random_search": 0.23693
     },
     "rosenbrock-1000d": {
-      "anytime": 0.272367,
+      "anytime": 0.272571,
       "category": "high-dimensional",
       "final": 0.377643,
       "random_search": 0.097425
     },
     "rosenbrock-100d": {
-      "anytime": 1.047299,
+      "anytime": 1.048596,
       "category": "high-dimensional",
       "final": 1.396432,
       "random_search": 0.363045
     },
     "rosenbrock-10d": {
-      "anytime": 3.105489,
+      "anytime": 3.111774,
       "category": "unimodal",
       "final": 4.046728,
       "random_search": 2.019544
@@ -469,25 +469,25 @@
       "random_search": 5.258059
     },
     "rosenbrock-300d": {
-      "anytime": 0.598698,
+      "anytime": 0.601854,
       "category": "high-dimensional",
-      "final": 0.800338,
+      "final": 0.800428,
       "random_search": 0.201262
     },
     "rosenbrock-30d": {
-      "anytime": 2.120178,
+      "anytime": 2.12475,
       "category": "unimodal",
-      "final": 2.906674,
+      "final": 2.915232,
       "random_search": 0.921337
     },
     "schaffer-n1": {
-      "anytime": 1.359924,
+      "anytime": 1.374825,
       "category": "multi-objective",
-      "final": 2.079102,
+      "final": 2.079523,
       "random_search": 1.2013
     },
     "schwefel-10d": {
-      "anytime": 1.027634,
+      "anytime": 1.027843,
       "category": "multimodal",
       "final": 1.732549,
       "random_search": 0.37437
@@ -499,9 +499,9 @@
       "random_search": 1.868592
     },
     "schwefel-30d": {
-      "anytime": 0.503577,
+      "anytime": 0.504295,
       "category": "multimodal",
-      "final": 0.735545,
+      "final": 0.737111,
       "random_search": 0.18524
     },
     "shubert": {
@@ -517,15 +517,15 @@
       "random_search": 3.186894
     },
     "sphere-1000d": {
-      "anytime": 0.166149,
+      "anytime": 0.166702,
       "category": "high-dimensional",
-      "final": 0.234787,
+      "final": 0.2355,
       "random_search": 0.053541
     },
     "sphere-100d": {
-      "anytime": 0.62238,
+      "anytime": 0.623085,
       "category": "high-dimensional",
-      "final": 0.866184,
+      "final": 0.869002,
       "random_search": 0.200597
     },
     "sphere-10d": {
@@ -541,15 +541,15 @@
       "random_search": 3.200091
     },
     "sphere-300d": {
-      "anytime": 0.321297,
+      "anytime": 0.321544,
       "category": "high-dimensional",
-      "final": 0.448348,
+      "final": 0.449333,
       "random_search": 0.11596
     },
     "sphere-30d": {
-      "anytime": 1.254336,
+      "anytime": 1.254686,
       "category": "unimodal",
-      "final": 1.803321,
+      "final": 1.804724,
       "random_search": 0.445952
     },
     "step-10d": {
@@ -577,7 +577,7 @@
       "random_search": 0.132848
     },
     "styblinski-tang-10d": {
-      "anytime": 1.585057,
+      "anytime": 1.586509,
       "category": "multimodal",
       "final": 2.608235,
       "random_search": 0.568736
@@ -589,9 +589,9 @@
       "random_search": 2.728254
     },
     "styblinski-tang-30d": {
-      "anytime": 0.868085,
+      "anytime": 0.869021,
       "category": "multimodal",
-      "final": 1.273505,
+      "final": 1.274169,
       "random_search": 0.305447
     },
     "sum-of-different-powers-10d": {
@@ -607,19 +607,19 @@
       "random_search": 3.839525
     },
     "sum-of-different-powers-30d": {
-      "anytime": 4.726987,
+      "anytime": 4.729407,
       "category": "unimodal",
-      "final": 6.597472,
+      "final": 6.658987,
       "random_search": 2.399899
     },
     "three-hump-camel": {
-      "anytime": 3.669175,
+      "anytime": 3.671035,
       "category": "low-dimensional",
       "final": 5.385718,
       "random_search": 3.21486
     },
     "zakharov-10d": {
-      "anytime": 5.637223,
+      "anytime": 5.639752,
       "category": "unimodal",
       "final": 6.085264,
       "random_search": 5.48417
@@ -637,72 +637,72 @@
       "random_search": 8.0
     },
     "zdt1": {
-      "anytime": 1.093194,
+      "anytime": 1.089318,
       "category": "multi-objective",
-      "final": 1.972668,
+      "final": 1.926936,
       "random_search": 0.005696
     },
     "zdt2": {
-      "anytime": 0.666421,
+      "anytime": 0.648967,
       "category": "multi-objective",
-      "final": 1.565419,
+      "final": 1.584238,
       "random_search": 0.0
     },
     "zdt3": {
-      "anytime": 1.034923,
+      "anytime": 1.06269,
       "category": "multi-objective",
-      "final": 1.89273,
+      "final": 1.945164,
       "random_search": 0.031029
     },
     "zdt4": {
-      "anytime": 0.010421,
+      "anytime": 0.030149,
       "category": "multi-objective",
-      "final": 0.041655,
+      "final": 0.120359,
       "random_search": 0.0
     },
     "zdt6": {
-      "anytime": 0.002099,
+      "anytime": 0.002537,
       "category": "multi-objective",
-      "final": 0.008397,
+      "final": 0.010147,
       "random_search": 0.0
     }
   },
   "random_search_score": 1.385539,
-  "score": 3.612216,
+  "score": 3.614006,
   "speed": {
-    "calibration_seconds": 0.043751,
+    "calibration_seconds": 0.043709,
     "cases": {
       "fixed-lists-50": {
-        "overhead_us": 44.577039,
-        "relative": 1018.888463
+        "overhead_us": 50.286686,
+        "relative": 1150.477394
       },
       "float-1000d": {
-        "overhead_us": 1088.734331,
-        "relative": 24884.982995
+        "overhead_us": 1129.598715,
+        "relative": 25843.377127
       },
       "float-10d": {
-        "overhead_us": 16.74488,
-        "relative": 382.734376
+        "overhead_us": 20.485497,
+        "relative": 468.674774
       },
       "float-30d": {
-        "overhead_us": 38.484343,
-        "relative": 879.628944
+        "overhead_us": 43.179466,
+        "relative": 987.875782
       },
       "mixed": {
-        "overhead_us": 21.061592,
-        "relative": 481.40061
+        "overhead_us": 24.530037,
+        "relative": 561.207268
       },
       "multi-objective-2": {
-        "overhead_us": 31.246688,
-        "relative": 714.199304
+        "overhead_us": 34.297226,
+        "relative": 784.664608
       },
       "multi-objective-3": {
-        "overhead_us": 30.588849,
-        "relative": 699.163204
+        "overhead_us": 33.477059,
+        "relative": 765.900531
       }
     },
-    "overhead_us": 48.481903,
-    "relative": 1108.141158
+    "overhead_us": 54.428874,
+    "relative": 1245.243914
   },
   "suite": "full",
   "version": "0.11.0"

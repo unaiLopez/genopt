@@ -5,6 +5,8 @@ All notable changes to genopt are documented here. The format follows [Keep a Ch
 ## [0.11.0] - Unreleased
 
 ### Added
+- Documentation site (mkdocs-material, strict build in CI, published to GitHub Pages from `master`) and `docs/index.md`.
+  Install its dependencies with `pip install -e ".[docs]"`.
 - `genopt.visualization.Visualizer` (`pip install genopt[plot]`): interactive plotly figures with one consistent theme.
   `convergence()` (best so far and the population band, by generation or evaluation), `pareto_front()` (2D, 3D or
   parallel coordinates), `parameter_evolution()` (small multiples), `evolution_tree()` (ancestry of the chosen solution,
@@ -12,9 +14,11 @@ All notable changes to genopt are documented here. The format follows [Keep a Ch
   `import genopt` never imports plotly. `Results.log_params` lists the log-scale params.
 
 ### Changed
+- The final benchmark baseline (`docs/benchmark/baseline.json`) was regenerated deliberately: 3.614 on the full
+  suite of 103 problems (the previous commit said 3.612; the code of the last commits moved it by +0.002).
 - Numeric genes (`int`, `float`, also with `log=True`) mutate with a bounded polynomial mutation (small steps most of
   the time) instead of a uniform re-draw, and the new default `crossover_type='sbx'` (simulated binary crossover)
-  recombines them in a normalized `[0, 1]` space. Benchmark score 2.779 -> 3.612. The previous crossovers are still
+  recombines them in a normalized `[0, 1]` space. Benchmark score 2.779 -> 3.614. The previous crossovers are still
   available. Results for a given seed differ from previous versions.
 - `Environment` is renamed to `GeneticOptimizer` (`genopt/optimizer.py`). `Environment` keeps working with a
   `DeprecationWarning` and will be removed in 1.0.0; importing `genopt` alone never warns.

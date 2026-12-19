@@ -95,7 +95,7 @@ meaningful name with `score_names`, e.g. `score_names='mae'`.
 ![Best score per generation](images/convergence.png)
 
 *A typical run: the best score improves quickly in the first generations and then refines. Generated with
-[`docs/scripts/make_figures.py`](scripts/make_figures.py).*
+[`docs/scripts/make_figures.py`](https://github.com/unaiLopez/genopt/blob/master/docs/scripts/make_figures.py).*
 
 ## 6. Optimize several objectives
 
@@ -150,4 +150,4 @@ logging.getLogger('genopt').setLevel(logging.WARNING)
 - [How it works](how-it-works.md): the genetic algorithm and its operators.
 - [Multi-objective optimization](multi-objective.md): Pareto fronts and how the best compromise is chosen.
 - [API reference](api-reference.md): every argument and result.
-- [Examples](../examples): equation solving, hyperparameter tuning and feature selection.
+- [Examples](https://github.com/unaiLopez/genopt/tree/master/examples): equation solving, hyperparameter tuning and feature selection.

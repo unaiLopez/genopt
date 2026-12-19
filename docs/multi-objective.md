@@ -50,7 +50,7 @@ which approaches based on a weighted sum of the objectives cannot cover: they on
 
 ![Pareto fronts found for ZDT1 and ZDT2](images/pareto_fronts.png)
 
-*100 individuals, 150 generations. Generated with [`docs/scripts/make_figures.py`](scripts/make_figures.py).*
+*100 individuals, 150 generations. Generated with [`docs/scripts/make_figures.py`](https://github.com/unaiLopez/genopt/blob/master/docs/scripts/make_figures.py).*
 
 ## The best compromise
 

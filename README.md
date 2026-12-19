@@ -14,7 +14,14 @@ equation variables, designs... You describe what can change and what to optimize
 - **Any search space**: integers, floats and categories, or explicit lists of values of any type.
 - **Multi-objective**: optimize competing goals at once and get the whole [Pareto front](docs/multi-objective.md) of
   best trade-offs, plus the best compromise for your priorities.
-- **Practical**: parallel evaluation, reproducible runs, and stop criteria by generations, time or score.
+- **Strong float and integer search**: simulated binary crossover and polynomial mutation in a normalized space, with
+  log-scale params (`Parameters.suggest_float(1e-5, 1, log=True)`) for learning rates and similar.
+- **No wasted evaluations**: a bounded cache never evaluates the same solution twice, elites are not re-evaluated and
+  `optimize(..., max_evaluations=...)` stops at an exact budget (`cache_size=0` for noisy objectives).
+- **Practical**: parallel evaluation, reproducible runs (own random generator, the global one is never touched) and stop
+  criteria by generations, evaluations, time or score.
+- **Safe for long runs**: every structure that grows with the run (cache, history, genealogy, archive) is bounded.
+- **Benchmark-driven**: 103 reproducible problems measure accuracy and speed; CI rejects any change that makes genopt worse.
 - **Results as dataframes**: the best solution, its evolution and the last population, ready to analyze.
 
 ## Installation
@@ -107,14 +114,39 @@ Visualizer(results).report('report.html')
 
 ![Evolution tree of the best solution](https://raw.githubusercontent.com/unaiLopez/genopt/master/docs/images/evolution_tree.png)
 
+## Benchmark
+
+`python -m genopt.benchmark` runs the default optimizer on 103 problems (unimodal, multimodal, low-dimensional, integer,
+mixed, combinatorial, log-scale, multi-objective and up to 1 000 dimensions) and scores each run in digits of precision
+(0 to 8; random search gets 1.39). The committed baseline of this version, with the scores of the first baseline (before
+the operator and evaluation improvements; some categories gained problems since, so the comparison is approximate):
+
+| Category | Before | Now | Random search |
+|---|---:|---:|---:|
+| unimodal | 4.31 | 5.38 | 3.25 |
+| multimodal | 1.75 | 2.30 | 0.98 |
+| low-dimensional | 3.28 | 4.18 | 2.46 |
+| integer | 2.96 | 3.84 | 1.55 |
+| mixed | 2.86 | 5.00 | 1.56 |
+| combinatorial | 4.03 | 5.06 | 0.54 |
+| multi-objective | 1.28 | 1.80 | 0.36 |
+| log-scale | new | 4.13 | 1.61 |
+| high-dimensional | new | 0.84 | 0.15 |
+| **Overall** | **2.92** (82 problems) | **3.61** (103 problems) | 1.39 |
+
+Details, speed measurements and the full per-problem table: [benchmark](docs/benchmark.md) and
+[latest results](docs/benchmark-results.md).
+
 ## Documentation
+
+Online: <https://unailopez.github.io/genopt/>.
 
 - [Getting started](docs/getting-started.md): search spaces, objectives, stop criteria, parallelism and results.
 - [How it works](docs/how-it-works.md): the genetic algorithm, selection, crossover and mutation.
 - [Multi-objective optimization](docs/multi-objective.md): Pareto fronts and the best compromise.
 - [Visualization](docs/visualization.md): interactive figures and the HTML report.
 - [API reference](docs/api-reference.md): every argument and result.
-- [Benchmark](docs/benchmark.md): 82 reproducible problems that measure every change (`python -m genopt.benchmark`).
+- [Benchmark](docs/benchmark.md): 103 reproducible problems that measure every change (`python -m genopt.benchmark`).
 
 ## Examples
 
@@ -130,6 +162,7 @@ Visualizer(results).report('report.html')
 ```bash
 pip install -e ".[dev]"
 python -m pytest tests          # or: sh tests/run_tests.sh
+mkdocs serve                    # preview the documentation (pip install -e ".[docs]")
 python docs/scripts/make_figures.py   # regenerates the documentation figures (needs plotly and Node.js with Playwright)
 ```
 
