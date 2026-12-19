@@ -99,6 +99,7 @@ whole front is explored, concave parts included:
 - [How it works](docs/how-it-works.md): the genetic algorithm, selection, crossover and mutation.
 - [Multi-objective optimization](docs/multi-objective.md): Pareto fronts and the best compromise.
 - [API reference](docs/api-reference.md): every argument and result.
+- [Benchmark](docs/benchmark.md): 82 reproducible problems that measure every change (`python -m genopt.benchmark`).
 
 ## Examples
 
