@@ -8,10 +8,14 @@ is what most users run. It makes no use of the clock, so a given version of geno
 
 ## Problems
 
-Each problem gets a budget of `clip(1000 * dimensions, 2000, 20000)` objective evaluations.
+Each problem gets a budget of objective evaluations that depends on its number of dimensions $d$:
 
-The `high-dimensional` category shows how the default optimizer scales: each run costs seconds (about 0.8 ms of optimizer
-overhead per evaluation at 1 000 dimensions), so a problem can set its own number of seeds (`Problem.seeds`, default 10)
+$$
+\text{budget} = \operatorname{clip}(1000\, d,\ 2000,\ 20000)
+$$
+
+The `high-dimensional` category shows how the default optimizer scales: each run costs seconds (about $0.8$ ms of optimizer
+overhead per evaluation at $1\,000$ dimensions), so a problem can set its own number of seeds (`Problem.seeds`, default 10)
 and these ones use 3. They add about 2 minutes to the full suite on a 4-core runner and are not part of the quick suite.
 
 | Category | Problems |
@@ -21,15 +25,15 @@ and these ones use 3. They add about 2 minutes to the full suite on a 4-core run
 | `low-dimensional` | branin, six-hump camel, goldstein-price, beale, easom, three-hump camel, himmelblau, cross-in-tray, holder table, eggholder, shubert, michalewicz (2D), hartmann (3D and 6D) |
 | `integer` | integer sphere (10D, [-100, 100]), integer rastrigin (10D), integer rosenbrock (5D) |
 | `mixed` | floats + integers + categoricals with a shift per category; a hyperparameter-like surrogate |
-| `combinatorial` (fixed value lists) | onemax (50, 100 bits), leading ones (30), deceptive trap (40 bits, blocks of 4), NK landscape (N=20, K=3), knapsack (30 items), max-cut (20 nodes), string matching (20 letters) |
+| `combinatorial` (fixed value lists) | onemax (50, 100 bits), leading ones (30), deceptive trap (40 bits, blocks of 4), NK landscape ($N=20$, $K=3$), knapsack (30 items), max-cut (20 nodes), string matching (20 letters) |
 | `high-dimensional` (100, 300 and 1 000 dimensions) | sphere, ellipsoid, rosenbrock, rastrigin, ackley and onemax (bits); budget 20 000 evaluations, **3 seeds**, full suite only |
-| `log-scale` | hyperparameter surrogate (learning rate in [1e-6, 1], regularization in [1e-8, 0.1], trees in [1, 1000], all log scale), a 10-dimensional float and a 5-dimensional integer distance in log10 space |
+| `log-scale` | hyperparameter surrogate (learning rate in $[10^{-6}, 1]$, regularization in $[10^{-8}, 0.1]$, trees in $[1, 1000]$, all log scale), a 10-dimensional float and a 5-dimensional integer distance in $\log_{10}$ space |
 | `multi-objective` | ZDT1, ZDT2, ZDT3, ZDT4, ZDT6, DTLZ1 and DTLZ2 (3 objectives), Schaffer N.1, Fonseca-Fleming, bi-objective knapsack (15 items) |
 
 Functions whose optimum is the origin are shifted by a fixed vector so the optimum is not at the centre of the search
 space. Each function documents its formula and optimum in `genopt/benchmark/functions_*.py`. The optimum of the
 NK landscape and max-cut is found by exhaustive enumeration, the one of the knapsack by dynamic programming and the front of
-the bi-objective knapsack by enumerating its 2^15 subsets (all computed once per process, in about two seconds).
+the bi-objective knapsack by enumerating its $2^{15}$ subsets (all computed once per process, in about two seconds).
 
 ## Metric
 
@@ -37,36 +41,53 @@ Every run is turned into a **score from 0 to 100**, like the benchmarks of langu
 
 | Score | Meaning |
 |---:|---|
-| 0 | no better than a random point (error as large as a typical random point's) |
-| 12.5 | error 10× smaller than a random point's |
-| 25 | error 100× smaller |
-| 50 | error 10⁻⁴ of a random point's |
-| 75 | error 10⁻⁶ |
-| 100 | solved (error 10⁻⁸ or exact) |
+| $0$ | no better than a random point (error as large as a typical random point's) |
+| $12.5$ | error $10\times$ smaller than a random point's |
+| $25$ | error $100\times$ smaller |
+| $50$ | error $10^{-4}$ of a random point's |
+| $75$ | error $10^{-6}$ |
+| $100$ | solved (error $10^{-8}$ or exact) |
 
-Every +12.5 points is an error 10× smaller. Random search is **not** 0: it is a random point *chosen as the best of the
-whole budget*, which is much better than a typical random point (about 17 overall). That is why the figure shows a
+Every $+12.5$ points is an error $10\times$ smaller. Random search is **not** 0: it is a random point *chosen as the best of the
+whole budget*, which is much better than a typical random point (about $17$ overall). That is why the figure shows a
 "random search" marker on every bar: it is the floor genopt has to beat, not the bottom of the scale.
 
 ![Benchmark score of genopt per category](images/benchmark.png)
 
 ### How it is computed
 
-The score is the **quality** (digits of precision) rescaled: `score = 100 * min(quality, 8) / 8`
-(`genopt.benchmark.metrics.to_score`), where `quality = clip(-log10(max(regret, 1e-8)), 0, 8)`.
-A regret of 1 (as bad as a typical random point) is 0 digits, a regret of 1e-3 is 3 digits (37.5 points) and an exact
-solution is 8 digits (100 points). The raw digits stay the stored unit in the JSON; the 0–100 scale and the intervals are
+The score is the **quality** (digits of precision) rescaled (`genopt.benchmark.metrics.to_score`):
+
+$$
+\text{score} = 100 \cdot \frac{\min(\text{quality},\, 8)}{8},
+\qquad
+\text{quality} = \operatorname{clip}\!\left(-\log_{10} \max(\text{regret},\, 10^{-8}),\ 0,\ 8\right).
+$$
+
+A regret of $1$ (as bad as a typical random point) is $0$ digits, a regret of $10^{-3}$ is $3$ digits ($37.5$ points) and an exact
+solution is $8$ digits ($100$ points). The raw digits stay the stored unit in the JSON; the 0–100 scale and the intervals are
 computed when the report is built.
 
-* Single objective: `regret = (best - optimum) / (reference - optimum)` in minimization space. `reference` is the
-  median of 1 000 random points (seed 0).
-* Multiple objectives: `regret = 1 - HV(found) / HV(true front)`. The objectives are normalized with the ideal and
-  nadir points of the true front and the hypervolume reference point is 1.1 in every objective.
+* Single objective, in minimization space:
+
+  $$
+  \text{regret} = \frac{f_{\text{best}} - f^{*}}{f_{\text{ref}} - f^{*}}
+  $$
+
+  where $f^{*}$ is the optimum and $f_{\text{ref}}$ the median of $1\,000$ random points (seed $0$).
+* Multiple objectives, with $\mathrm{HV}$ the hypervolume (the volume dominated by a set of solutions):
+
+  $$
+  \text{regret} = 1 - \frac{\mathrm{HV}(\text{found})}{\mathrm{HV}(\text{true front})}
+  $$
+
+  The objectives are normalized with the ideal and nadir points of the true front and the hypervolume reference point
+  is $1.1$ in every objective.
 
 For every problem and seed (0 to 9 in the full suite, 0 to 2 in the quick suite; 0 to 2 for the high-dimensional problems) the benchmark reports:
 
 * **final**: score of the result returned by `optimize()`;
-* **anytime**: mean score after 10 %, 25 %, 50 % and 100 % of the budget, which rewards finding good solutions early;
+* **anytime**: mean score after $10\,\%$, $25\,\%$, $50\,\%$ and $100\,\%$ of the budget, which rewards finding good solutions early;
 * **random search**: the final score of uniform random search with the same budget and seed, the floor to beat.
 
 The **score of a problem** is the mean over its seeds, the **score of a category** is the mean over its problems, and the
@@ -78,9 +99,9 @@ only the suite score is gated. The run may exceed the budget by less than one ge
 
 ### Confidence intervals
 
-Every score comes with a **95 % confidence interval** (`[low, high]`) from a bootstrap over the seeds
+Every score comes with a **$95\,\%$ confidence interval** (`[low, high]`) from a bootstrap over the seeds
 (`genopt/benchmark/confidence.py`): for every problem its seeds are resampled with replacement (independently per
-problem), the problem, category and suite scores are recomputed, 2 000 times, and the interval is the 2.5 % to 97.5 %
+problem), the problem, category and suite scores are recomputed, 2 000 times, and the interval is the $2.5\,\%$ to $97.5\,\%$
 percentile range. The generator is `np.random.default_rng(0)`, so the intervals are deterministic and part of the
 reproducible output (the JSON stores the final score and the random search score of every seed). A problem with a single
 seed has no interval (`—`), one with identical seeds has a zero-width interval.
@@ -89,7 +110,7 @@ Read them honestly:
 
 * The interval reflects the **seed-to-seed variation only**. It says nothing about the choice of problems: a different
   set of problems would move the score by more than the interval.
-* The `high-dimensional` category has only **3 seeds per problem**, and the bootstrap with n = 3 undercovers, so those
+* The `high-dimensional` category has only **3 seeds per problem**, and the bootstrap with $n = 3$ undercovers, so those
   intervals (and the suite's, a little) are optimistic.
 
 ## Speed
@@ -97,9 +118,14 @@ Read them honestly:
 Accuracy does not show whether a version got slower, so the benchmark also measures the **overhead per evaluation**: the
 time genopt itself spends per objective evaluation, excluding the objective (that is the user's cost):
 
-    overhead (µs) = (wall time of optimize() - time inside the objective) / num_evaluations
+$$
+\text{overhead} = \frac{t_{\text{wall}} - t_{\text{objective}}}{n_{\text{evals}}}
+$$
 
-`num_evaluations` is the real number of objective calls (cache hits are not counted). Seven cases run with the library
+where $t_{\text{wall}}$ is the wall time of `optimize()`, $t_{\text{objective}}$ the time spent inside the objective and
+$n_{\text{evals}}$ the number of objective calls (in microseconds per evaluation).
+
+$n_{\text{evals}}$ is the real number of objective calls (cache hits are not counted). Seven cases run with the library
 defaults, `max_evaluations=10_000`, `random_state=0` and a trivial objective: `float-10d`, `float-30d`,
 `float-1000d` (2 000 evaluations),
 `fixed-lists-50`, `mixed`, `multi-objective-2` and `multi-objective-3`. Timing follows `timeit` practice: the runs are
@@ -114,13 +140,18 @@ replace the `speed` section of `docs/benchmark/baseline.json` with the `speed` s
 **Speed numbers depend on the machine** (CPU, Python version, load), so the values in `baseline.json` and
 [benchmark-results.md](benchmark-results.md) are only comparable with runs on similar hardware. To compare a laptop
 with a CI runner, every number is also given **relative** to a calibration workload (a fixed pure Python + numpy
-computation of about 50 ms, best of 5) timed in the same process: `relative = overhead in µs / calibration time in
-seconds`. A machine that is twice as slow makes both the overhead and the calibration twice as long, so `relative`
+computation of about 50 ms, best of 5) timed in the same process:
+
+$$
+\text{relative} = \frac{\text{overhead (}\mu\text{s)}}{\text{calibration time (s)}}.
+$$
+
+A machine that is twice as slow makes both the overhead and the calibration twice as long, so `relative`
 stays about the same.
 
 `--compare` also gates the speed: the run fails when the geometric mean of `relative` is more than `--speed-tolerance`
-(0.5, i.e. 50 %) above the baseline. That is loose enough for the noise of shared CI runners and tight enough to catch
-an accidental O(n²). `--no-speed` skips the measurement.
+($0.5$, i.e. $50\,\%$) above the baseline. That is loose enough for the noise of shared CI runners and tight enough to catch
+an accidental $O(n^2)$. `--no-speed` skips the measurement.
 
 ## Running it
 

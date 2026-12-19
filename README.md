@@ -117,8 +117,8 @@ Visualizer(results).report('report.html')
 ## Benchmark
 
 `python -m genopt.benchmark` runs the default optimizer on 103 problems (unimodal, multimodal, low-dimensional, integer,
-mixed, combinatorial, log-scale, multi-objective and up to 1 000 dimensions) and gives a **score from 0 to 100**: 0 is no
-better than a random point, every +12.5 points is an error 10× smaller and 100 is solved. The committed baseline of this version:
+mixed, combinatorial, log-scale, multi-objective and up to 1 000 dimensions) and gives a **score from 0 to 100**: $0$ is no
+better than a random point, every $+12.5$ points is an error $10\times$ smaller and $100$ is solved. The committed baseline of this version:
 
 ![genopt benchmark score per category](https://raw.githubusercontent.com/unaiLopez/genopt/master/docs/images/benchmark.png)
 

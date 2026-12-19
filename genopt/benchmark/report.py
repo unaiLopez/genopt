@@ -121,8 +121,8 @@ def render_markdown(results: dict, baseline: Optional[dict] = None, tolerance: f
     lines = [f"# genopt benchmark (suite `{results['suite']}`, genopt {results['version']})", '',
              f"**Score: {suite['final']:.1f} / 100**" + ('' if interval is None else f" [{interval[0]:.1f}, {interval[1]:.1f}]")
              + f" — random search {suite['random_search']:.1f}", '',
-             f"Anytime score {suite['anytime']:.1f}. 0 = no better than a random point, every +12.5 points is an error 10× smaller, "
-             "100 = solved. Brackets: 95 % bootstrap interval over the seeds."]
+             f"Anytime score {suite['anytime']:.1f}. $0$ = no better than a random point, every $+12.5$ points is an error $10\\times$ smaller, "
+             "$100$ = solved. Brackets: 95 % bootstrap interval over the seeds."]
     if baseline is not None:
         verdict = 'PASS' if passes(results, baseline, tolerance) else 'FAIL'
         lines += ['', f"**{verdict}**: score {suite['final']:.1f} vs baseline {old['suite']['final']:.1f} "
@@ -154,7 +154,8 @@ def _speed_lines(results: dict, baseline: Optional[dict], tolerance: float) -> L
     """Table of the optimizer overhead per evaluation (excluding the objective); a positive change is slower."""
     speed, old = results['speed'], (baseline or {}).get('speed') or {}
     lines = ['', '## Speed', '', 'Time genopt spends per evaluation without the objective. `relative` is the overhead in '
-             'microseconds divided by the calibration time in seconds, comparable between machines.']
+             'microseconds divided by the calibration time in seconds, comparable between machines: '
+             r'$\text{relative} = \dfrac{\text{overhead}\ (\mu\text{s})}{\text{calibration time}\ (\text{s})}$.']
     if old:
         verdict = 'PASS' if speed_passes(results, baseline, tolerance) else 'FAIL'
         lines += ['', f"**{verdict}**: relative overhead {speed['relative']:.0f} vs baseline {old['relative']:.0f} "

@@ -20,13 +20,13 @@ flowchart TD
     I --> B
 ```
 
-With a population of `N` individuals, every new generation is made of:
+With a population of $N$ individuals, an elite rate $e$ (`elite_rate`) and a selection rate $s$ (`selection_rate`), every new generation is made of:
 
 | Part | Size | Purpose |
 |---|---|---|
-| Elite | `ceil(N * elite_rate)` | The best individuals survive unchanged, so the best solution is never lost (with `elite_rate > 0`). |
-| Children | `2 * floor(N * (1 - elite_rate) * selection_rate / 2)` | Combine and vary good solutions (exploitation). |
-| Random individuals | the rest, up to `N` | Explore new regions of the search space. |
+| Elite | $\lceil N \cdot e \rceil$ | The best individuals survive unchanged, so the best solution is never lost (with `elite_rate > 0`). |
+| Children | $2 \left\lfloor \dfrac{N (1 - e)\, s}{2} \right\rfloor$ | Combine and vary good solutions (exploitation). |
+| Random individuals | the rest, up to $N$ | Explore new regions of the search space. |
 
 New random individuals avoid genomes that were already created, so the evaluations are not wasted on duplicates.
 Small search spaces still work: after a few attempts a duplicate is accepted.
@@ -64,28 +64,53 @@ parent 2   [b1  b2 | b3  b4  b5 | b6]   ->   child 2   [b1  b2 | a3  a4  a5 | b6
 
 ### Numeric genes in the unit space
 
-`int` and `float` genes are handled in a normalized space: `encode` maps a value to a number in `[0, 1]` and
+`int` and `float` genes are handled in a normalized space: `encode` maps a value to a number in $[0, 1]$ and
 `decode` maps it back. The map is linear, or logarithmic for params with `log=True`, so a step of the same size means
 the same relative change at any scale. An `int` owns an interval of equal width for every value
 (`low .. high + 1`), so every integer is equally likely. Values are clamped to the bounds on decoding.
 
-**SBX** (simulated binary crossover, distribution index 15) creates two children around the mean of the parents'
-unit values: with `r` uniform in `[0, 1]`, `beta = (2r)^(1/16)` if `r <= 0.5` else `(1 / (2(1 - r)))^(1/16)`,
-`child_1 = ((1 + beta) u1 + (1 - beta) u2) / 2` and `child_2 = ((1 - beta) u1 + (1 + beta) u2) / 2`, clipped to
-`[0, 1]` and swapped with probability 0.5. Children are close to the parents when the parents are close, so the
+**SBX** (simulated binary crossover, distribution index $\eta = 15$) creates two children around the mean of the parents'
+unit values $u_1, u_2$: with $r$ uniform in $[0, 1]$,
+
+$$
+\beta =
+\begin{cases}
+(2r)^{1/16} & \text{if } r \le 0.5,\\
+\left(\dfrac{1}{2(1 - r)}\right)^{1/16} & \text{otherwise,}
+\end{cases}
+$$
+
+and the children are
+
+$$
+c_1 = \frac{(1 + \beta)\, u_1 + (1 - \beta)\, u_2}{2}, \qquad
+c_2 = \frac{(1 - \beta)\, u_1 + (1 + \beta)\, u_2}{2},
+$$
+
+clipped to $[0, 1]$ and swapped with probability $0.5$. Children are close to the parents when the parents are close, so the
 search narrows down on its own as the population converges. Categorical and fixed-list genes are swapped at random.
 
 ## Mutation
 
 Each child mutates with probability `prob_mutation`. A mutated categorical or fixed-list gene always takes a
 **different** value of its search space. `int` and `float` genes get a **polynomial mutation** (distribution index
-20) in the unit space: mostly small steps (the median step is a few percent of the range) and sometimes a large
-jump. An `int` that would not change moves to a random neighbour inside its bounds.
+$\eta = 20$) in the unit space: mostly small steps (the median step is a few percent of the range) and sometimes a large
+jump. With $u \in [0, 1]$ the unit value of the gene and $r$ uniform in $[0, 1]$, the bounded variant of Deb adds a step $\delta$ and clips the result to $[0, 1]$:
+
+$$
+\delta =
+\begin{cases}
+\left(2r + (1 - 2r)(1 - u)^{\eta + 1}\right)^{\frac{1}{\eta + 1}} - 1 & \text{if } r < 0.5,\\
+1 - \left(2(1 - r) + 2\left(r - 0.5\right) u^{\eta + 1}\right)^{\frac{1}{\eta + 1}} & \text{otherwise.}
+\end{cases}
+$$
+
+An `int` that would not change moves to a random neighbour inside its bounds.
 
 | `mutation_type` | Genes changed |
 |---|---|
 | `'single-gene'` (default) | One random gene. |
-| `'multiple-genes'` | Between 1 and `n - 1` distinct random genes, `n` being the number of params. |
+| `'multiple-genes'` | Between $1$ and $n - 1$ distinct random genes, $n$ being the number of params. |
 
 ## Evaluation
 
@@ -143,5 +168,5 @@ The defaults were chosen with the benchmark (score per category, higher is bette
 | SBX, `prob_mutation=0.3` | 3.688 | | | | | | |
 | SBX, `prob_mutation=0.05` | 3.915 | | | | | | |
 
-`prob_mutation` stays at 0.1. SBX costs more optimizer time per evaluation than one-point crossover in high
+`prob_mutation` stays at $0.1$. SBX costs more optimizer time per evaluation than one-point crossover in high
 dimensions (see the speed table in [benchmark-results](benchmark-results.md)).
