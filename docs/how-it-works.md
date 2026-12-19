@@ -106,6 +106,20 @@ The objective is usually the expensive part, so genopt never calls it twice for 
 With `n_jobs` greater than 1 (or `-1` for every core) the evaluations run in parallel with Python's `multiprocessing`.
 One pool of processes is created per `optimize()` call and reused by every generation.
 
+## Long runs and memory
+
+Nothing that grows with the number of generations is kept without a bound:
+
+| Structure | Bound |
+|---|---|
+| Evaluation cache | `cache_size` genomes (default 100 000) and 2 000 000 genes in total. |
+| History (`history_dataframe`, `best_per_generation_dataframe`) | 10 000 generations and 1 000 000 genes in total (a 1 000-param problem keeps 1 000 generations). When it is full it keeps one generation out of two, so it always covers the whole run and includes the first and the last generation. |
+| Top solutions (`top_solutions_dataframe`) | The 100 best distinct genomes (single objective), kept in a heap. |
+| Pareto archive | About the population size; solutions protected as "best compromise" can make it larger but never beyond twice the population size. |
+
+The work per generation stays proportional to the population, so a run of millions of generations uses a constant
+amount of memory.
+
 ## Multiple objectives
 
 With several objectives there is no single "best" score, so sorting and survival use Pareto dominance instead.

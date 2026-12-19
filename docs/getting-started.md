@@ -117,6 +117,20 @@ results = optimizer.optimize(
 results.pareto_front_dataframe                # every best trade-off found
 ```
 
+## Reading the results
+
+```python
+results.best_score, results.best_individual   # the best solution
+results.history_dataframe                     # per generation: best score and population min/q25/median/q75/max
+results.top_solutions_dataframe               # single objective: the best distinct solutions ever evaluated
+results.num_evaluations                       # calls made to the objective
+results.direction, results.score_names        # what was optimized
+```
+
+`history_dataframe` has the columns `generation`, `num_evaluations`, one column per score (the best so far) and
+`<score>_min`, `_q25`, `_median`, `_q75`, `_max` for the population of each generation. Every table is bounded, so
+very long runs never exhaust the memory (see [Long runs and memory](how-it-works.md#long-runs-and-memory)).
+
 ## Logging
 
 With `verbose=1` (default) genopt logs the best solution of every generation, `verbose=2` also logs every step and

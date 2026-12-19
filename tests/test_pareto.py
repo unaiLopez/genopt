@@ -148,5 +148,16 @@ class TestParetoArchive(unittest.TestCase):
         scores = np.array([[0.0, 0.0], [10.0, -10.0], [5.0, -5.0], [20.0, 0.0]])
         np.testing.assert_allclose(self.archive.weighted_scores(scores, [0.5, 0.5]), [0.5, 0.5, 0.5, -0.5])
 
+    def test_hard_cap_drops_protection_except_for_the_current_best(self):
+        archive = ParetoArchive(['minimize', 'minimize'], max_size=2)
+        self.assertEqual(archive.hard_cap, 4)
+        for i in range(1, 40):
+            archive.protected[:] = True  # Worst case: every solution was a best solution at some point.
+            archive.update([make_individual(i, (i / 40, 1 / (i / 40 + 0.1)))], i)
+            self.assertLessEqual(len(archive), 4)
+            best = archive.best([0.5, 0.5])
+            self.assertIn(best[1], fitnesses(archive))
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -65,8 +65,15 @@ At least one of `num_generations`, `timeout`, `stop_score` or `max_evaluations` 
 | `best_per_generation_dataframe` | Best solution of every generation, from best to worst. The index is the generation. |
 | `last_generation_individuals_dataframe` | Every individual of the last generation, from best to worst. |
 | `pareto_front_dataframe` | Several objectives only: the Pareto front found, from the best to the worst compromise. |
+| `history_dataframe` | One row per recorded generation: `generation`, `num_evaluations`, the best score of each objective and the population statistics of each objective (`<score>_min`, `<score>_q25`, `<score>_median`, `<score>_q75`, `<score>_max`). |
+| `top_solutions_dataframe` | Single objective only: the (up to 100) best distinct solutions ever evaluated, from the best to the worst. Empty for several objectives (use `pareto_front_dataframe`). |
+| `direction` | What was optimized: `'minimize'`, `'maximize'` or one direction per objective. |
+| `score_names` | Names of the score columns (always a list, `['best_score']` when no names were given). |
 
-Dataframes have a `generation` column, one column per score and one column per param.
+The solution tables have a `generation` column, one column per score and one column per param. They are bounded for
+long runs: with more than 10 000 generations (fewer with many params, see [How it works](how-it-works.md#long-runs-and-memory))
+`history_dataframe` and `best_per_generation_dataframe` keep an evenly spread subset of the generations, always
+including the first and the last one.
 
 ## `Parameters`
 

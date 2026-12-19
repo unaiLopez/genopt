@@ -5,7 +5,10 @@ import numpy as np
 from typing import Callable, List, Optional, Tuple, Union
 from genopt.crossover import Crossover
 from genopt.evaluation import EvaluationCache, Evaluator, genome_key
+from genopt import memory
+from genopt.history import history_dataframe, record_generation
 from genopt.individual import Individual
+from genopt.memory import ThinnedHistory, TopSolutions
 from genopt.mutation import Mutation
 from genopt.pareto import ParetoArchive, pareto_order, to_minimization_space
 from genopt.results import Results, build_results
@@ -74,7 +77,8 @@ class GeneticOptimizer:
         self.num_evaluations = 0
         rng = np.random.default_rng(self.random_state)
         start_time = time.time()
-        best_per_generation = list()
+        history = ThinnedHistory(memory.history_size(len(self.params)))
+        top_solutions = None if multiple_objectives else TopSolutions(memory.TOP_SOLUTIONS_SIZE, direction)
 
         with Evaluator(objective, n_jobs, EvaluationCache(self.cache_size)) as evaluator:
             try:
@@ -88,7 +92,9 @@ class GeneticOptimizer:
                     else:
                         archive.update(population, generation)
                         best_individual, best_score = archive.best(weights)
-                    best_per_generation.append((generation, best_individual, best_score))
+                    history.append(record_generation(generation, evaluator.num_evaluations, best_individual, best_score, population))
+                    if top_solutions is not None:
+                        top_solutions.update(population, generation)
                     if self.verbose >= 1:
                         logger.info(f'THE BEST SOLUTION IN GENERATION {generation} IS {best_individual} WITH A SCORE OF {best_score}')
 
@@ -113,8 +119,12 @@ class GeneticOptimizer:
                 self.num_evaluations = evaluator.num_evaluations
 
         last_generation = [(generation, individual.get_name_genome_genes(), individual.fitness) for individual in population]
+        records = history.items()
+        best_per_generation = [(record.generation, record.genes, record.fitness) for record in records]
         self.results = build_results(best_per_generation, last_generation, direction, score_names,
-                                     format_duration(time.time() - start_time), archive, weights, self.num_evaluations)
+                                     format_duration(time.time() - start_time), archive, weights, self.num_evaluations,
+                                     None if top_solutions is None else top_solutions.solutions())
+        self.results.history_dataframe = history_dataframe(records, direction, score_names)
         return self.results
 
     def _next_generation(self, population: List[Individual], direction: Direction, evaluator: Evaluator,
