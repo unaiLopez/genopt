@@ -18,8 +18,9 @@ All notable changes to genopt are documented here. The format follows [Keep a Ch
 - The objective is no longer called again for elite individuals, survivors or genomes that were already evaluated:
   a bounded cache (`cache_size`, default 100 000 genomes; `0` disables it, e.g. for noisy objectives) remembers the
   scores, duplicates inside a generation are evaluated once and `n_jobs > 1` creates one process pool per
-  `optimize()` call instead of one per generation. With `max_evaluations`, the run stops when the search space is
-  exhausted.
+  `optimize()` call instead of one per generation. With `max_evaluations`, the run stops when a generation has no new genome
+  to evaluate (`NO NEW SOLUTIONS TO EVALUATE`, a heuristic stop). The cache keys genes by type, so `0`, `False` and
+  `0.0` in a fixed list keep their own scores, and `num_evaluations` is right even when the objective raises.
 - `Individual` no longer stores the objective (`Individual(params, genome)`, `Individual.random(params, rng)`).
 
 ### Added

@@ -81,8 +81,9 @@ The objective is usually the expensive part, so genopt never calls it twice for 
   random individuals avoid them. The memory used is bounded by `cache_size`.
 - With `cache_size=0` nothing is remembered between generations. Use it for **noisy objectives** (the same genome can
   return different scores); the elite is still not re-evaluated.
-- If every genome of a small search space has been evaluated and `max_evaluations` is the stop criterion, the run
-  stops instead of waiting for evaluations that can no longer happen.
+- With `max_evaluations`, a generation that produces no new genome to evaluate stops the run
+  (`NO NEW SOLUTIONS TO EVALUATE`). This is a heuristic: it usually means a small search space is exhausted, but a
+  very small `cache_size` or an unlucky generation can trigger it too.
 
 With `n_jobs` greater than 1 (or `-1` for every core) the evaluations run in parallel with Python's `multiprocessing`.
 One pool of processes is created per `optimize()` call and reused by every generation.

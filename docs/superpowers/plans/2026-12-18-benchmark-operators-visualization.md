@@ -279,6 +279,39 @@ several repeats.
 - [ ] **Step 5:** Regenerate `docs/benchmark/baseline.json` and `docs/benchmark-results.md` (accuracy unchanged,
   speed added), document the metric in `docs/benchmark.md`. Commit `Measure the optimizer speed in the benchmark`.
 
+### Task 6c: High-dimensional problems (100, 300 and 1 000 dimensions) and a memory-aware cache
+
+How genopt scales to very high dimensions is a property worth tracking. Measured cost today: 20 000 evaluations of
+a sphere take ~1.9 s at d = 100, ~5 s at d = 300 and ~16.5 s at d = 1 000 (≈ 0.8 ms of optimizer overhead per
+evaluation, linear in d). With 3 seeds this adds ≈ 2 minutes of wall time on a 4-core CI runner (full suite
+≈ 4–5 min in total), which is acceptable; 10 seeds would not be. It also shows that a cache bounded only by the
+*number* of genomes is not memory-safe: 20 000 cached genomes of 1 000 genes are hundreds of MB per process.
+
+**Files:**
+- Modify: `genopt/evaluation.py`, `genopt/optimizer.py`, the benchmark catalog, `genopt/benchmark/speed.py`,
+  `docs/benchmark.md`, `docs/how-it-works.md`, `CHANGELOG.md`, `docs/benchmark/baseline.json`,
+  `docs/benchmark-results.md`
+- Test: `tests/test_evaluation.py`, `tests/test_benchmark.py`
+
+**Interfaces:**
+- Produces: `EvaluationCache(max_size, max_genes=MAX_CACHED_GENES)` with `MAX_CACHED_GENES = 2_000_000` in
+  `genopt/evaluation.py`: it evicts least recently used genomes while either the number of genomes exceeds
+  `max_size` or the total number of cached genes exceeds `max_genes` (≈ 80 MB worst case whatever the dimension).
+  `cache_size` keeps its meaning (maximum genomes); the gene cap is internal and documented.
+- Benchmark category `high-dimensional`: sphere, ellipsoid, rosenbrock, rastrigin, ackley at d = 100, 300 and
+  1 000 (same bounds as the low-dimensional versions) and onemax with 100, 300 and 1 000 bits; budget 20 000
+  evaluations; **3 seeds** (0–2) in the full suite (a per-problem `seeds` field, default 10); not in the quick suite.
+  The 10/30-dimensional problems stay in their categories.
+- Speed benchmark: add the case `float-1000d` with `max_evaluations=2_000` (per-case evaluation count).
+
+- [ ] **Step 1:** Tests: the cache never holds more than `max_genes` genes (1 000-gene genomes, `max_genes=10_000`
+  → ≤ 10 genomes) and still honours `max_size`; the high-dimensional problems exist with 3 seeds and are excluded
+  from the quick suite; their objectives at `optimum_genes` give `optimum`.
+- [ ] **Step 2–4:** FAIL → implement → PASS.
+- [ ] **Step 5:** Run the full benchmark, report the wall time and the high-dimensional scores, regenerate the
+  baseline (scores of the other categories must not change). Commit `Benchmark high-dimensional problems and bound
+  the cache by genes`.
+
 ### Task 7: Normalized numeric genes and log-scale params
 
 **Files:**
