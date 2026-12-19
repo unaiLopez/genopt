@@ -1,5 +1,5 @@
 # Checks every pull request to master. When master changes (a merge), the same checks run and, if they all pass
-# and the version in genopt/__init__.py is not on PyPI yet, the package is published to PyPI. See docs/releasing.md.
+# and the version in genopt/__init__.py is not on PyPI yet, the package is published to PyPI. See docs/development/releasing.md.
 name: CI/CD
 
 on:
@@ -25,7 +25,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install pyflakes
-      - run: python -m pyflakes genopt tests examples docs/scripts
+      - run: python -m pyflakes genopt tests scripts
 
   test:
     runs-on: ubuntu-latest
@@ -48,7 +48,7 @@ jobs:
 
   benchmark:
     # The speed baseline was not measured on this runner, so the speed tolerance is 1.0 until it is replaced
-    # (see docs/benchmark.md, "Speed"). Fails when the score of the full benchmark drops below the committed baseline. See docs/benchmark.md.
+    # (see docs/benchmark/index.md, "Speed"). Fails when the score of the full benchmark drops below the committed baseline. See docs/benchmark/index.md.
     runs-on: ubuntu-latest
     needs: test
     steps:

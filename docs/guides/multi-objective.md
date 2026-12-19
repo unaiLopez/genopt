@@ -44,12 +44,7 @@ for multiple objectives:
    dominated only by the first front, and so on. Within a front, the most isolated individuals (largest **crowding
    distance**) come first, which keeps the population spread along the whole front. For a solution $i$ of a front
    with $m$ objectives, the crowding distance adds the normalized gap between its two neighbours in every objective
-   (solutions at the ends get an infinite distance):
-
-   $$
-   d_i = \sum_{k=1}^{m} \frac{f_k(i + 1) - f_k(i - 1)}{f_k^{\max} - f_k^{\min}}
-   $$
-
+   (solutions at the ends get an infinite distance), $d_i = \displaystyle\sum_{k=1}^{m} \frac{f_k(i + 1) - f_k(i - 1)}{f_k^{\max} - f_k^{\min}}$,
    where $i \pm 1$ are the neighbours of $i$ when the front is sorted by objective $k$.
 2. **Survival of the best.** The previous and the new population are merged and the best `num_population`
    individuals survive, so good trade-offs are never lost during the search.
@@ -62,20 +57,20 @@ from best to worst.
 The figure shows the fronts found for two classic benchmark problems with five variables. ZDT2 has a concave front,
 which approaches based on a weighted sum of the objectives cannot cover: they only find its two ends.
 
-![Pareto fronts found for ZDT1 and ZDT2](images/pareto_fronts.png)
+![Pareto fronts found for ZDT1 and ZDT2](../images/pareto_fronts.png)
 
-*100 individuals, 150 generations. Generated with [`docs/scripts/make_figures.py`](https://github.com/unaiLopez/genopt/blob/master/docs/scripts/make_figures.py).*
+*100 individuals, 150 generations. Generated with [`scripts/make_figures.py`](https://github.com/unaiLopez/genopt/blob/master/scripts/make_figures.py).*
 
 ## The best compromise
 
 `results.best_individual` and `results.best_score` are a single solution of the Pareto front: the best compromise
 according to `weights`.
 
-1. Each objective is normalized between its best ($1$) and worst ($0$) value in the final Pareto front.
-2. The weighted sum $S = \sum_{k=1}^{m} w_k\, \hat{f}_k$ of the normalized objectives $\hat{f}_k \in [0, 1]$ is computed for every solution of the front.
+1. Each objective is normalized between its best (1) and worst (0) value in the final Pareto front.
+2. The weighted sum $S = \sum_{k=1}^{m} w_k\  \hat{f}_k$ of the normalized objectives $\hat{f}_k \in [0, 1]$ is computed for every solution of the front.
 3. The solution with the highest weighted sum is the best compromise.
 
-Weights $w_k$ must be positive or zero and sum up to $1$ ($\sum_k w_k = 1$). Without weights, every objective weighs the same. Weights do not
+Weights $w_k$ must be positive or zero and sum up to 1 ($\sum_k w_k = 1$). Without weights, every objective weighs the same. Weights do not
 change the search: only which solution of the front is reported as the best.
 
 The same reference is used for every table, so the first row of `best_per_generation_dataframe` and of

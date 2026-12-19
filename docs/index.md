@@ -4,9 +4,9 @@ Optimization with genetic algorithms. Describe what can change and what to optim
 model hyperparameters, feature subsets, equation variables, designs...
 
 - Any objective (a plain Python function), any search space (floats, integers, categories, log scales).
-- Single and [multi-objective](multi-objective.md) optimization with Pareto fronts.
+- Single and [multi-objective](guides/multi-objective.md) optimization with Pareto fronts.
 - Reproducible runs, parallel evaluation, an evaluation budget and bounded memory for very long runs.
-- Interactive [visualization](visualization.md) and a [benchmark](benchmark.md) that scores every change from 0 to 100.
+- Interactive [visualization](guides/visualization.md) and a [benchmark](benchmark/index.md) that scores every change from 0 to 100.
 
 ## Install
 
@@ -40,5 +40,5 @@ if __name__ == '__main__':
 ## Next steps
 
 - [Getting started](getting-started.md): search spaces, objectives, stop criteria and results.
-- [How it works](how-it-works.md): selection, crossover, mutation, the evaluation cache and memory bounds.
-- [API reference](api-reference.md): every argument and result.
+- [How it works](guides/how-it-works.md): selection, crossover, mutation, the evaluation cache and memory bounds.
+- [API reference](reference/api.md): every argument and result.

@@ -25,7 +25,7 @@ With a population of $N$ individuals, an elite rate $e$ (`elite_rate`) and a sel
 | Part | Size | Purpose |
 |---|---|---|
 | Elite | $\lceil N \cdot e \rceil$ | The best individuals survive unchanged, so the best solution is never lost (with `elite_rate > 0`). |
-| Children | $2 \left\lfloor \dfrac{N (1 - e)\, s}{2} \right\rfloor$ | Combine and vary good solutions (exploitation). |
+| Children | $2 \left\lfloor \dfrac{N (1 - e)\  s}{2} \right\rfloor$ | Combine and vary good solutions (exploitation). |
 | Random individuals | the rest, up to $N$ | Explore new regions of the search space. |
 
 New random individuals avoid genomes that were already created, so the evaluations are not wasted on duplicates.
@@ -83,8 +83,8 @@ $$
 and the children are
 
 $$
-c_1 = \frac{(1 + \beta)\, u_1 + (1 - \beta)\, u_2}{2}, \qquad
-c_2 = \frac{(1 - \beta)\, u_1 + (1 + \beta)\, u_2}{2},
+c_1 = \frac{(1 + \beta)\  u_1 + (1 - \beta)\  u_2}{2}, \qquad
+c_2 = \frac{(1 - \beta)\  u_1 + (1 + \beta)\  u_2}{2},
 $$
 
 clipped to $[0, 1]$ and swapped with probability $0.5$. Children are close to the parents when the parents are close, so the
@@ -110,7 +110,7 @@ An `int` that would not change moves to a random neighbour inside its bounds.
 | `mutation_type` | Genes changed |
 |---|---|
 | `'single-gene'` (default) | One random gene. |
-| `'multiple-genes'` | Between $1$ and $n - 1$ distinct random genes, $n$ being the number of params. |
+| `'multiple-genes'` | Between 1 and $n - 1$ distinct random genes, $n$ being the number of params. |
 
 ## Evaluation
 
@@ -169,4 +169,4 @@ The defaults were chosen with the benchmark (score per category, higher is bette
 | SBX, `prob_mutation=0.05` | 3.915 | | | | | | |
 
 `prob_mutation` stays at $0.1$. SBX costs more optimizer time per evaluation than one-point crossover in high
-dimensions (see the speed table in [benchmark-results](benchmark-results.md)).
+dimensions (see the speed table in [latest benchmark results](../benchmark/results.md)).

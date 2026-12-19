@@ -12,7 +12,7 @@ equation variables, designs... You describe what can change and what to optimize
 
 - **Any objective**: no gradients or special structure needed, just a Python function that returns a score.
 - **Any search space**: integers, floats and categories, or explicit lists of values of any type.
-- **Multi-objective**: optimize competing goals at once and get the whole [Pareto front](docs/multi-objective.md) of
+- **Multi-objective**: optimize competing goals at once and get the whole [Pareto front](docs/guides/multi-objective.md) of
   best trade-offs, plus the best compromise for your priorities.
 - **Strong float and integer search**: simulated binary crossover and polynomial mutation in a normalized space, with
   log-scale params (`Parameters.suggest_float(1e-5, 1, log=True)`) for learning rates and similar.
@@ -104,7 +104,7 @@ whole front is explored, concave parts included. Each figure below is an interac
 ## Visualization
 
 `Visualizer(results)` draws the convergence, the Pareto front, the params of the best solution and an animated
-evolution tree, and writes everything into one self-contained HTML report ([guide](docs/visualization.md)):
+evolution tree, and writes everything into one self-contained HTML report ([guide](docs/guides/visualization.md)):
 
 ```python
 from genopt.visualization import Visualizer
@@ -117,8 +117,8 @@ Visualizer(results).report('report.html')
 ## Benchmark
 
 `python -m genopt.benchmark` runs the default optimizer on 103 problems (unimodal, multimodal, low-dimensional, integer,
-mixed, combinatorial, log-scale, multi-objective and up to 1 000 dimensions) and gives a **score from 0 to 100**: $0$ is no
-better than a random point, every $+12.5$ points is an error $10\times$ smaller and $100$ is solved. The committed baseline of this version:
+mixed, combinatorial, log-scale, multi-objective and up to 1 000 dimensions) and gives a **score from 0 to 100**: 0 is no
+better than a random point, every $+12.5$ points is an error $10\times$ smaller and 100 is solved. The committed baseline of this version:
 
 ![genopt benchmark score per category](https://raw.githubusercontent.com/unaiLopez/genopt/master/docs/images/benchmark.png)
 
@@ -143,23 +143,23 @@ comparison is approximate.
 
 ### Speed
 
-genopt also tracks how much time it spends itself per evaluation (excluding your objective): about $76\ \mu\text{s}$, i.e. $8\,\%$ on top of an objective that takes $1\ \text{ms}$.
+genopt also tracks how much time it spends itself per evaluation (excluding your objective): about $76\ \mu\text{s}$, i.e. 8 % on top of an objective that takes $1\ \text{ms}$.
 
 ![genopt overhead per evaluation](https://raw.githubusercontent.com/unaiLopez/genopt/master/docs/images/benchmark_speed.png)
 
-Details, speed measurements and the full per-problem table: [benchmark](docs/benchmark.md) and
-[latest results](docs/benchmark-results.md).
+Details, speed measurements and the full per-problem table: [benchmark](docs/benchmark/index.md) and
+[latest results](docs/benchmark/results.md).
 
 ## Documentation
 
 Online: <https://unailopez.github.io/genopt/>.
 
 - [Getting started](docs/getting-started.md): search spaces, objectives, stop criteria, parallelism and results.
-- [How it works](docs/how-it-works.md): the genetic algorithm, selection, crossover and mutation.
-- [Multi-objective optimization](docs/multi-objective.md): Pareto fronts and the best compromise.
-- [Visualization](docs/visualization.md): interactive figures and the HTML report.
-- [API reference](docs/api-reference.md): every argument and result.
-- [Benchmark](docs/benchmark.md): 103 reproducible problems that measure every change (`python -m genopt.benchmark`).
+- [How it works](docs/guides/how-it-works.md): the genetic algorithm, selection, crossover and mutation.
+- [Multi-objective optimization](docs/guides/multi-objective.md): Pareto fronts and the best compromise.
+- [Visualization](docs/guides/visualization.md): interactive figures and the HTML report.
+- [API reference](docs/reference/api.md): every argument and result.
+- [Benchmark](docs/benchmark/index.md): 103 reproducible problems that measure every change (`python -m genopt.benchmark`).
 
 ## Examples
 
@@ -176,11 +176,11 @@ Online: <https://unailopez.github.io/genopt/>.
 pip install -e ".[dev]"
 python -m pytest tests          # or: sh tests/run_tests.sh
 mkdocs serve                    # preview the documentation (pip install -e ".[docs]")
-python docs/scripts/make_figures.py   # regenerates the documentation figures (needs plotly and Node.js with Playwright)
+python scripts/make_figures.py   # regenerates the documentation figures (needs plotly and Node.js with Playwright)
 ```
 
 Every pull request is tested on Python 3.10 to 3.14. Merging to `master` publishes the new version to PyPI: see
-[Releasing](docs/releasing.md).
+[Releasing](docs/development/releasing.md).
 
 ## License
 

@@ -18,17 +18,17 @@ GeneticOptimizer(params, num_population=100, selection_rate=0.5, selection_type=
 
 | Argument | Default | Description |
 |---|---|---|
-| `params` | required | Search space: `{name: list of values}` or `{name: Parameters value}`. See [Getting started](getting-started.md#2-define-the-search-space). |
+| `params` | required | Search space: `{name: list of values}` or `{name: Parameters value}`. See [Getting started](../getting-started.md#2-define-the-search-space). |
 | `num_population` | `100` | Number of individuals per generation. |
 | `selection_rate` | `0.5` | Share of the non elite population replaced by children, between 0 and 1. |
-| `selection_type` | `'roulette'` | `'roulette'`, `'tournament'` or `'ranking'`. See [Selection](how-it-works.md#selection). |
+| `selection_type` | `'roulette'` | `'roulette'`, `'tournament'` or `'ranking'`. See [Selection](../guides/how-it-works.md#selection). |
 | `tournament_size` | `5` | Contestants per tournament (at least 2). Only for `'tournament'`. |
-| `crossover_type` | `'sbx'` | `'sbx'`, `'one-point'`, `'two-point'`, `'three-point'` or `'uniform'`. See [Crossover](how-it-works.md#crossover). |
-| `mutation_type` | `'single-gene'` | `'single-gene'` or `'multiple-genes'`. See [Mutation](how-it-works.md#mutation). |
+| `crossover_type` | `'sbx'` | `'sbx'`, `'one-point'`, `'two-point'`, `'three-point'` or `'uniform'`. See [Crossover](../guides/how-it-works.md#crossover). |
+| `mutation_type` | `'single-gene'` | `'single-gene'` or `'multiple-genes'`. See [Mutation](../guides/how-it-works.md#mutation). |
 | `prob_mutation` | `0.1` | Probability that a child mutates, between 0 and 1. |
 | `elite_rate` | `0.1` | Share of the best individuals that survive unchanged, between 0 and 1. |
 | `verbose` | `1` | `0` silent, `1` logs the best solution of every generation, `2` also logs every step. |
-| `cache_size` | `100_000` | Keyword only. Number of evaluated genomes remembered so the objective is never called twice for the same genome. `0` disables the cache (use it for noisy objectives). See [Evaluation](how-it-works.md#evaluation). |
+| `cache_size` | `100_000` | Keyword only. Number of evaluated genomes remembered so the objective is never called twice for the same genome. `0` disables the cache (use it for noisy objectives). See [Evaluation](../guides/how-it-works.md#evaluation). |
 | `random_state` | `None` | Integer seed (every `optimize()` call is reproducible) or a `numpy.random.Generator` (used as is, so successive calls differ). Never touches the global random state of Python or NumPy. |
 
 Invalid arguments raise a `ValueError`.
@@ -44,7 +44,7 @@ optimizer.optimize(objective, direction, weights=None, score_names=None, num_gen
 |---|---|---|
 | `objective` | required | Function that receives `{param name: value}` and returns a score, or a tuple of scores for several objectives. |
 | `direction` | required | `'minimize'` or `'maximize'`. For several objectives, a list with one direction per objective. |
-| `weights` | `None` | Several objectives only: positive weights that sum up to 1, used to choose the [best compromise](multi-objective.md#the-best-compromise). Equal weights by default. |
+| `weights` | `None` | Several objectives only: positive weights that sum up to 1, used to choose the [best compromise](../guides/multi-objective.md#the-best-compromise). Equal weights by default. |
 | `score_names` | `None` | Name of the score column (a string), or one name per objective (a list). |
 | `num_generations` | `None` | Stop after this number of generations, generation 0 included. |
 | `timeout` | `None` | Stop after this number of seconds. Checked at the end of every generation. |
@@ -74,7 +74,7 @@ At least one of `num_generations`, `timeout`, `stop_score` or `max_evaluations` 
 | `best_id` | Id of the best solution in the `genealogy` (`None` for an empty `Results`). |
 
 The solution tables have a `generation` column, one column per score and one column per param. They are bounded for
-long runs: with more than 10 000 generations (fewer with many params, see [How it works](how-it-works.md#long-runs-and-memory))
+long runs: with more than 10 000 generations (fewer with many params, see [How it works](../guides/how-it-works.md#long-runs-and-memory))
 `history_dataframe` and `best_per_generation_dataframe` keep an evenly spread subset of the generations, always
 including the first and the last one.
 
@@ -86,7 +86,7 @@ from genopt.visualization import Visualizer   # pip install genopt[plot]
 
 `Visualizer(results)` draws a `Results`. It raises `ValueError` for an empty `Results` and
 `ImportError` (`pip install genopt[plot]`) when plotly is missing. Every method returns a `plotly.graph_objects.Figure`
-and accepts `title: str | None = None`. See [Visualization](visualization.md).
+and accepts `title: str | None = None`. See [Visualization](../guides/visualization.md).
 
 | Method | Description |
 |---|---|

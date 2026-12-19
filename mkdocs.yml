@@ -5,9 +5,7 @@ repo_name: unaiLopez/genopt
 edit_uri: edit/master/docs/
 
 exclude_docs: |
-  superpowers/
-  benchmark/
-  scripts/
+  benchmark/baseline.json
 
 theme:
   name: material
@@ -41,11 +39,14 @@ extra_javascript:
 nav:
   - Home: index.md
   - Getting started: getting-started.md
-  - How it works: how-it-works.md
-  - Multi-objective: multi-objective.md
-  - Visualization: visualization.md
+  - Guides:
+      - How it works: guides/how-it-works.md
+      - Multi-objective optimization: guides/multi-objective.md
+      - Visualization: guides/visualization.md
+  - Reference:
+      - API: reference/api.md
   - Benchmark:
-      - Benchmark: benchmark.md
-      - Latest results: benchmark-results.md
-  - API reference: api-reference.md
-  - Releasing: releasing.md
+      - Method and scores: benchmark/index.md
+      - Latest results: benchmark/results.md
+  - Development:
+      - Releasing: development/releasing.md
