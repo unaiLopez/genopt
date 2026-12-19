@@ -2,7 +2,7 @@
 
 **Score: 45.1 / 100** [44.0, 46.3] — random search 17.3
 
-Anytime score 30.1. $0$ = no better than a random point, every $+12.5$ points is an error $10\times$ smaller, $100$ = solved. Brackets: 95 % bootstrap interval over the seeds.
+Anytime score 30.1. 0 = no better than a random point, every $+12.5$ points is an error $10\times$ smaller, 100 = solved. Brackets: 95 % bootstrap interval over the seeds.
 
 ```text
 unimodal          ███████████████████████████░░░░░░░░░░░░░  67.2 [66.6, 67.8]   (random search 40.7)

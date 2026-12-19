@@ -2,9 +2,9 @@
 Generates the figures of the documentation: interactive HTML pages and PNG screenshots in docs/images.
 
     pip install genopt[plot]                       # plotly
-    python docs/scripts/make_figures.py            # needs Node.js with Playwright + Chromium (set NODE_PATH if needed)
-    python docs/scripts/make_figures.py --benchmark  # only docs/images/benchmark.png and benchmark_speed.png, from docs/benchmark/baseline.json
-    python docs/scripts/make_figures.py --review   # also screenshots every variant (4 objectives, 1 generation...) in a temp folder
+    python scripts/make_figures.py            # needs Node.js with Playwright + Chromium (set NODE_PATH if needed)
+    python scripts/make_figures.py --benchmark  # only docs/images/benchmark.png and benchmark_speed.png, from docs/benchmark/baseline.json
+    python scripts/make_figures.py --review   # also screenshots every variant (4 objectives, 1 generation...) in a temp folder
 """
 import json
 import os
@@ -15,7 +15,7 @@ import tempfile
 import numpy as np
 import plotly.offline
 
-ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 sys.path.insert(0, ROOT)
 from genopt import GeneticOptimizer, Parameters  # noqa: E402
 from genopt.benchmark.figure import figure as benchmark_chart, speed_figure  # noqa: E402

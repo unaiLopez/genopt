@@ -29,7 +29,7 @@ middle half of the population (band), with the final value labelled. Use `x='eva
 The score axis turns logarithmic when the scores are positive and span more than three orders of magnitude. With several
 objectives there is one panel per objective and the line is the best compromise so far.
 
-![Convergence](images/convergence.png)
+![Convergence](../images/convergence.png)
 
 ## Pareto front
 
@@ -42,7 +42,7 @@ was found, with the best compromise in amber:
 
 Hover a solution to read its scores, its generation and its genes.
 
-![Pareto fronts](images/pareto_fronts.png)
+![Pareto fronts](../images/pareto_fronts.png)
 
 ## Parameter evolution
 
@@ -50,7 +50,7 @@ Hover a solution to read its scores, its generation and its genes.
 generation by generation. It shows which params settle early and which keep moving. Categorical params get a categorical
 axis, log-scale params (`Results.log_params`) a log axis.
 
-![Parameter evolution](images/parameter_evolution.png)
+![Parameter evolution](../images/parameter_evolution.png)
 
 ## Evolution tree
 
@@ -66,7 +66,7 @@ The tree shows at most 1 500 solutions: the main lineage and then the solutions 
 it is itself bounded (see [How it works](how-it-works.md#long-runs-and-memory)), so very old ancestors of a long run may
 be missing.
 
-![Evolution tree](images/evolution_tree.png)
+![Evolution tree](../images/evolution_tree.png)
 
 ## HTML report
 
@@ -78,6 +78,6 @@ page title (default "genopt optimization report").
 ## Regenerating the figures of this page
 
 ```bash
-python docs/scripts/make_figures.py             # needs plotly and Node.js with Playwright + Chromium
-python docs/scripts/make_figures.py --review    # also screenshots variants (4 objectives, one generation...)
+python scripts/make_figures.py             # needs plotly and Node.js with Playwright + Chromium
+python scripts/make_figures.py --review    # also screenshots variants (4 objectives, one generation...)
 ```

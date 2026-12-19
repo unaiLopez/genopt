@@ -1,4 +1,4 @@
-"""Reproducible benchmark of genopt: `python -m genopt.benchmark --help`. See docs/benchmark.md."""
+"""Reproducible benchmark of genopt: `python -m genopt.benchmark --help`. See docs/benchmark/index.md."""
 from genopt.benchmark.problem import Problem
 from genopt.benchmark.runner import run
 

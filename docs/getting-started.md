@@ -78,7 +78,7 @@ if __name__ == '__main__':
   work too; on macOS and Windows the objective is pickled, so it must be a module-level function.
 - The objective is called once per distinct genome (elite individuals are never re-evaluated). If your objective is
   noisy, create the optimizer with `cache_size=0` so repeated genomes are measured again. See
-  [Evaluation](how-it-works.md#evaluation).
+  [Evaluation](guides/how-it-works.md#evaluation).
 - `random_state` makes the optimization reproducible.
 
 ## 5. Read the results
@@ -97,12 +97,12 @@ meaningful name with `score_names`, e.g. `score_names='mae'`.
 ![Best score per generation](images/convergence.png)
 
 *A typical run: the best score improves quickly in the first generations and then refines. Generated with
-[`docs/scripts/make_figures.py`](https://github.com/unaiLopez/genopt/blob/master/docs/scripts/make_figures.py).*
+[`scripts/make_figures.py`](https://github.com/unaiLopez/genopt/blob/master/scripts/make_figures.py).*
 
 ## 6. Optimize several objectives
 
 Pass one direction per objective. The result is the set of best trade-offs, the
-[Pareto front](multi-objective.md), plus the best compromise according to `weights`.
+[Pareto front](guides/multi-objective.md), plus the best compromise according to `weights`.
 
 ```python
 def objective(individual):
@@ -135,7 +135,7 @@ Each node of the lineage has `id`, `parents`, `generation`, `origin`, `genes` an
 
 `history_dataframe` has the columns `generation`, `num_evaluations`, one column per score (the best so far) and
 `<score>_min`, `_q25`, `_median`, `_q75`, `_max` for the population of each generation. Every table is bounded, so
-very long runs never exhaust the memory (see [Long runs and memory](how-it-works.md#long-runs-and-memory)).
+very long runs never exhaust the memory (see [Long runs and memory](guides/how-it-works.md#long-runs-and-memory)).
 
 ## Logging
 
@@ -149,7 +149,7 @@ logging.getLogger('genopt').setLevel(logging.WARNING)
 
 ## Next steps
 
-- [How it works](how-it-works.md): the genetic algorithm and its operators.
-- [Multi-objective optimization](multi-objective.md): Pareto fronts and how the best compromise is chosen.
-- [API reference](api-reference.md): every argument and result.
+- [How it works](guides/how-it-works.md): the genetic algorithm and its operators.
+- [Multi-objective optimization](guides/multi-objective.md): Pareto fronts and how the best compromise is chosen.
+- [API reference](reference/api.md): every argument and result.
 - [Examples](https://github.com/unaiLopez/genopt/tree/master/examples): equation solving, hyperparameter tuning and feature selection.
