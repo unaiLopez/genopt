@@ -1,5 +1,5 @@
 {
-  "anytime_score": 2.061576,
+  "anytime_score": 2.082925,
   "categories": {
     "combinatorial": {
       "anytime": 2.884109,
@@ -12,9 +12,14 @@
       "random_search": 0.153145
     },
     "integer": {
-      "anytime": 2.289705,
-      "final": 3.190439,
-      "random_search": 1.495724
+      "anytime": 2.355615,
+      "final": 3.101388,
+      "random_search": 1.554923
+    },
+    "log-scale": {
+      "anytime": 2.283214,
+      "final": 3.110987,
+      "random_search": 1.610676
     },
     "low-dimensional": {
       "anytime": 2.653169,
@@ -22,9 +27,9 @@
       "random_search": 2.462413
     },
     "mixed": {
-      "anytime": 2.30375,
-      "final": 3.17746,
-      "random_search": 1.49025
+      "anytime": 2.208349,
+      "final": 2.854492,
+      "random_search": 1.557039
     },
     "multi-objective": {
       "anytime": 0.962088,
@@ -278,22 +283,22 @@
       "random_search": 2.371063
     },
     "integer-rastrigin-10d": {
-      "anytime": 0.927395,
+      "anytime": 0.927653,
       "category": "integer",
-      "final": 1.271047,
-      "random_search": 0.430278
+      "final": 1.245416,
+      "random_search": 0.430867
     },
     "integer-rosenbrock-5d": {
-      "anytime": 4.180086,
+      "anytime": 4.444595,
       "category": "integer",
-      "final": 5.865483,
-      "random_search": 3.14613
+      "final": 5.706861,
+      "random_search": 3.335828
     },
     "integer-sphere-10d": {
-      "anytime": 1.761634,
+      "anytime": 1.694598,
       "category": "integer",
-      "final": 2.434788,
-      "random_search": 0.910764
+      "final": 2.351886,
+      "random_search": 0.898072
     },
     "knapsack-30": {
       "anytime": 1.573291,
@@ -325,6 +330,24 @@
       "final": 1.593864,
       "random_search": 0.50429
     },
+    "log-distance-10d": {
+      "anytime": 1.820625,
+      "category": "log-scale",
+      "final": 2.437658,
+      "random_search": 1.041476
+    },
+    "log-hyperparameter-surrogate": {
+      "anytime": 2.589164,
+      "category": "log-scale",
+      "final": 3.732255,
+      "random_search": 2.043648
+    },
+    "log-integer-distance-5d": {
+      "anytime": 2.439853,
+      "category": "log-scale",
+      "final": 3.163049,
+      "random_search": 1.746904
+    },
     "max-cut-20": {
       "anytime": 6.595647,
       "category": "combinatorial",
@@ -338,16 +361,16 @@
       "random_search": 1.958538
     },
     "mixed-hyperparameter-surrogate": {
-      "anytime": 2.797627,
+      "anytime": 2.770362,
       "category": "mixed",
-      "final": 4.072273,
-      "random_search": 1.611101
+      "final": 3.712886,
+      "random_search": 1.73315
     },
     "mixed-shifted-by-category": {
-      "anytime": 1.809872,
+      "anytime": 1.646337,
       "category": "mixed",
-      "final": 2.282648,
-      "random_search": 1.369399
+      "final": 1.996098,
+      "random_search": 1.380928
     },
     "nk-landscape-20": {
       "anytime": 2.415907,
@@ -644,42 +667,42 @@
       "random_search": 0.0
     }
   },
-  "random_search_score": 1.341648,
-  "score": 2.78856,
+  "random_search_score": 1.385539,
+  "score": 2.778605,
   "speed": {
-    "calibration_seconds": 0.044048,
+    "calibration_seconds": 0.045104,
     "cases": {
       "fixed-lists-50": {
-        "overhead_us": 46.678588,
-        "relative": 1059.728816
+        "overhead_us": 46.964219,
+        "relative": 1041.244275
       },
       "float-1000d": {
-        "overhead_us": 881.43065,
-        "relative": 20010.833495
+        "overhead_us": 561.755606,
+        "relative": 12454.690344
       },
       "float-10d": {
-        "overhead_us": 18.045929,
-        "relative": 409.690858
+        "overhead_us": 14.138406,
+        "relative": 313.46276
       },
       "float-30d": {
-        "overhead_us": 35.676735,
-        "relative": 809.95731
+        "overhead_us": 25.593136,
+        "relative": 567.425731
       },
       "mixed": {
-        "overhead_us": 24.010374,
-        "relative": 545.099718
+        "overhead_us": 20.452363,
+        "relative": 453.449596
       },
       "multi-objective-2": {
-        "overhead_us": 33.032317,
-        "relative": 749.921949
+        "overhead_us": 31.188819,
+        "relative": 691.487687
       },
       "multi-objective-3": {
-        "overhead_us": 30.299878,
-        "relative": 687.888269
+        "overhead_us": 27.905098,
+        "relative": 618.684262
       }
     },
-    "overhead_us": 48.558375,
-    "relative": 1102.405011
+    "overhead_us": 40.20902,
+    "relative": 891.474677
   },
   "suite": "full",
   "version": "0.11.0"

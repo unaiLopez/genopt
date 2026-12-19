@@ -37,6 +37,17 @@ params = {
 }
 ```
 
+Use `log=True` for values whose good range spans several orders of magnitude (learning rates, regularization,
+number of trees): genopt then samples and mutates uniformly in log space instead of wasting most tries on the largest
+decade. `low` must be greater than 0.
+
+```python
+params = {
+    'learning_rate': Parameters.suggest_float(1e-6, 1.0, log=True),
+    'n_estimators': Parameters.suggest_int(1, 1000, log=True),
+}
+```
+
 ## 3. Define the objective
 
 The objective receives a dictionary with one value per param and returns a score. For several objectives, it

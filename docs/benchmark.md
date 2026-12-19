@@ -1,6 +1,6 @@
 # Benchmark
 
-genopt ships a reproducible benchmark (`genopt.benchmark`) with 100 problems. Every change to the library is judged by
+genopt ships a reproducible benchmark (`genopt.benchmark`) with 103 problems. Every change to the library is judged by
 it: CI runs the full suite on every pull request and fails when the score drops below the committed baseline.
 
 The benchmark runs the **default** configuration of `GeneticOptimizer` (`verbose=0`, `random_state=seed`), because that
@@ -23,6 +23,7 @@ and these ones use 3. They add about 2 minutes to the full suite on a 4-core run
 | `mixed` | floats + integers + categoricals with a shift per category; a hyperparameter-like surrogate |
 | `combinatorial` (fixed value lists) | onemax (50, 100 bits), leading ones (30), deceptive trap (40 bits, blocks of 4), NK landscape (N=20, K=3), knapsack (30 items), max-cut (20 nodes), string matching (20 letters) |
 | `high-dimensional` (100, 300 and 1 000 dimensions) | sphere, ellipsoid, rosenbrock, rastrigin, ackley and onemax (bits); budget 20 000 evaluations, **3 seeds**, full suite only |
+| `log-scale` | hyperparameter surrogate (learning rate in [1e-6, 1], regularization in [1e-8, 0.1], trees in [1, 1000], all log scale), a 10-dimensional float and a 5-dimensional integer distance in log10 space |
 | `multi-objective` | ZDT1, ZDT2, ZDT3, ZDT4, ZDT6, DTLZ1 and DTLZ2 (3 objectives), Schaffer N.1, Fonseca-Fleming, bi-objective knapsack (15 items) |
 
 Functions whose optimum is the origin are shifted by a fixed vector so the optimum is not at the centre of the search
