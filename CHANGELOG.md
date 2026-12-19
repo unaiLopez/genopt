@@ -12,6 +12,8 @@ All notable changes to genopt are documented here. The format follows [Keep a Ch
   parallel coordinates), `parameter_evolution()` (small multiples), `evolution_tree()` (ancestry of the chosen solution,
   with a play button and a generation slider) and `report(path)` (one self-contained HTML page).
   `import genopt` never imports plotly. `Results.log_params` lists the log-scale params.
+  `report(path, title=...)` sets the header of the page. The evolution tree animation has at most 20 frames and
+  no tweening (no stray point in the corner), so a long run's report is about 7 MB instead of 20 MB.
 
 ### Changed
 - The new default `crossover_type='sbx'` and the per-run random generator change the results for the same seed

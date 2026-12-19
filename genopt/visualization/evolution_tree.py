@@ -12,13 +12,14 @@ from genopt.visualization.theme import AMBER, GRAY, INDIGO, INK, MUTED, SEQUENTI
 from genopt.visualization.tree import layered_layout
 
 MAX_NODES = 1_500
-MAX_FRAMES = 60
+MAX_FRAMES = 20
+DECIMALS = 2  # Coordinates are rounded to what is visible: the animation frames repeat them many times.
 SYMBOLS = {'random': 'circle', 'crossover': 'diamond', 'mutation': 'square'}
-TRANSITION_MS = 300
+FRAME_MS = 400  # No tweening: plotly makes entering points fly in from the corner of the plot.
 
 
 class Layer(NamedTuple):
-    """A trace whose points appear when their `born` generation is reached (NaN coordinates are not drawn)."""
+    """A trace whose points appear when their `born` generation is reached."""
     trace: go.Scatter
     x: np.ndarray
     y: np.ndarray
@@ -155,16 +156,13 @@ def _add_legend_entries(figure: go.Figure) -> None:
 
 def _add_animation(figure: go.Figure, layers: Sequence[Layer], generations: List[int]) -> None:
     levels = sorted({generations[i] for i in np.unique(np.linspace(0, len(generations) - 1, min(MAX_FRAMES, len(generations))).round().astype(int))})
-    frames = [go.Frame(name=str(level), traces=list(range(len(layers))), data=[
-        go.Scatter(x=np.where(layer.born <= level, layer.x, np.nan), y=np.where(layer.born <= level, layer.y, np.nan)) for layer in layers
-    ]) for level in levels]
-    figure.frames = frames
-    play = dict(frame=dict(duration=TRANSITION_MS + 100, redraw=False), transition=dict(duration=TRANSITION_MS, easing='cubic-in-out'),
+    figure.frames = [_frame(layers, level) for level in levels]
+    play = dict(frame=dict(duration=FRAME_MS, redraw=False), transition=dict(duration=0),
                 mode='immediate', fromcurrent=False)
     pause = dict(frame=dict(duration=0, redraw=False), transition=dict(duration=0), mode='immediate')
     every = -(-len(levels) // 10)
     steps = [dict(method='animate', label=str(level) if i % every == 0 or i == len(levels) - 1 else '',
-                  args=[[str(level)], dict(frame=dict(duration=0, redraw=False), transition=dict(duration=TRANSITION_MS), mode='immediate')])
+                  args=[[str(level)], dict(frame=dict(duration=0, redraw=False), transition=dict(duration=0), mode='immediate')])
              for i, level in enumerate(levels)]
     figure.update_layout(
         updatemenus=[dict(type='buttons', direction='left', x=0, xanchor='left', y=-0.2, yanchor='top', pad=dict(t=0, r=10),
@@ -176,3 +174,19 @@ def _add_animation(figure: go.Figure, layers: Sequence[Layer], generations: List
                       font=dict(size=11, color=MUTED), tickcolor='#D1D5DB', bordercolor='#D1D5DB', bgcolor='#E5E7EB', activebgcolor=INDIGO,
                       transition=dict(duration=0), minorticklen=0)])
     figure.update_layout(margin=dict(b=130))
+
+
+def _frame(layers: Sequence[Layer], level: int) -> go.Frame:
+    """
+    The points born up to `level`, rounded. Every frame is complete, so the slider can jump forwards or backwards.
+    """
+    data = []
+    for layer in layers:
+        shown = layer.born <= level
+        data.append(go.Scatter(x=_compact(layer.x[shown]), y=_compact(layer.y[shown])))
+    return go.Frame(name=str(level), traces=list(range(len(layers))), data=data)
+
+
+def _compact(values: np.ndarray) -> List[Optional[float]]:
+    """Rounded values as short JSON numbers: whole numbers without a decimal point, NaN as None (a gap)."""
+    return [None if np.isnan(v) else int(v) if v == round(v) else round(float(v), DECIMALS) for v in values]

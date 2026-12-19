@@ -58,7 +58,9 @@ axis, log-scale params (`Results.log_params`) a log axis.
 (darker is fitter; circle, diamond and square are random, crossover and mutation) and lines join each solution to its
 parents. The amber path is the main lineage, following the fitter parent from the chosen solution back to its oldest
 known ancestor. Press **Play** (or drag the slider) to watch the tree grow generation by generation; hover a node for its
-origin, scores and genes (at most 8 genes are listed). `animate=False` returns the static tree.
+origin, scores and genes (at most 8 genes are listed). The animation has at most 20 frames (generations are bucketed
+evenly; the slider shows the generation reached) and no tweening, which keeps the report small (a 1 500 generation,
+3 objective run is about 7 MB, 5 MB of it plotly.js). `animate=False` returns the static tree.
 
 The tree shows at most 1 500 solutions: the main lineage and then the solutions closest to it. The genealogy that feeds
 it is itself bounded (see [How it works](how-it-works.md#long-runs-and-memory)), so very old ancestors of a long run may
@@ -70,7 +72,8 @@ be missing.
 
 `viz.report('report.html')` writes one self-contained page, with a summary (best score, evaluations, generations,
 execution time and number of params) and every figure in a card. It works offline because plotly.js is embedded once
-(about 4 MB); pass `plotlyjs='cdn'` for a much smaller file that needs internet access.
+(about 4 MB); pass `plotlyjs='cdn'` for a much smaller file that needs internet access. `title='My run'` replaces the header and
+page title (default "genopt optimization report").
 
 ## Regenerating the figures of this page
 

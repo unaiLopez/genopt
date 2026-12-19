@@ -18,7 +18,7 @@ from genopt.visualization.convergence import convergence
 from genopt.visualization.evolution_tree import evolution_tree
 from genopt.visualization.parameter_evolution import parameter_evolution
 from genopt.visualization.pareto_front import pareto_front
-from genopt.visualization.report import build_report
+from genopt.visualization.report import REPORT_TITLE, build_report
 
 __all__ = ['Visualizer']
 
@@ -53,10 +53,10 @@ class Visualizer:
         """Ancestry of the chosen solution. With `animate`, a play button and a slider reveal it generation by generation."""
         return evolution_tree(self.results, animate, title)
 
-    def report(self, path: str, plotlyjs: str = 'inline') -> str:
+    def report(self, path: str, plotlyjs: str = 'inline', title: Optional[str] = None) -> str:
         """Writes one self-contained HTML page with every figure and returns its path. plotlyjs: 'inline' or 'cdn'."""
         figures: List[go.Figure] = [self.convergence()]
         if self.is_multiple_objective:
             figures.append(self.pareto_front())
         figures += [self.parameter_evolution(), self.evolution_tree()]
-        return build_report(self.results, figures, path, plotlyjs)
+        return build_report(self.results, figures, path, plotlyjs, title or REPORT_TITLE)

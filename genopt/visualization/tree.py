@@ -1,5 +1,5 @@
 """Layered layout of the evolution tree: x is the generation, y is chosen to keep the edges from crossing."""
-from typing import Dict, List, Mapping, Sequence, Tuple
+from typing import Dict, List, Mapping, Sequence
 
 SWEEPS = 3
 
@@ -37,14 +37,3 @@ def _positions(layers: Mapping[int, List[int]]) -> Dict[int, float]:
 def _barycenter(neighbours: Sequence[int], position: Mapping[int, float], default: float) -> float:
     return sum(position[n] for n in neighbours) / len(neighbours) if neighbours else default
 
-
-def crossings(layout: Mapping[int, float], generations: Mapping[int, int], parents: Mapping[int, Sequence[int]]) -> int:
-    """Number of pairs of edges that cross each other (a measure of the quality of a layout; quadratic, for tests)."""
-    edges: List[Tuple[Tuple[int, float], Tuple[int, float]]] = [
-        ((generations[p], layout[p]), (generations[n], layout[n])) for n in generations for p in parents.get(n, ()) if p in generations]
-    count = 0
-    for i, ((xa0, ya0), (xa1, ya1)) in enumerate(edges):
-        for (xb0, yb0), (xb1, yb1) in edges[i + 1:]:
-            if xa0 == xb0 and xa1 == xb1 and (ya0 - yb0) * (ya1 - yb1) < 0:
-                count += 1
-    return count
