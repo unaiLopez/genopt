@@ -1,103 +1,109 @@
 """
-Generates the figures of the documentation in docs/images.
+Generates the figures of the documentation: interactive HTML pages and PNG screenshots in docs/images.
 
-    pip install matplotlib
-    python docs/scripts/make_figures.py
+    pip install genopt[plot]                       # plotly
+    python docs/scripts/make_figures.py            # needs Node.js with Playwright + Chromium (set NODE_PATH if needed)
+    python docs/scripts/make_figures.py --review   # also screenshots every variant (4 objectives, 1 generation...) in a temp folder
 """
 import os
+import subprocess
 import sys
+import tempfile
 
-import matplotlib
-matplotlib.use('Agg')
-import matplotlib.pyplot as plt
 import numpy as np
+import plotly.offline
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
 sys.path.insert(0, ROOT)
-from genopt import GeneticOptimizer  # noqa: E402
-from genopt.parameters import Parameters  # noqa: E402
+from genopt import GeneticOptimizer, Parameters  # noqa: E402
+from genopt.visualization import Visualizer  # noqa: E402
 
 IMAGES = os.path.join(ROOT, 'docs', 'images')
-BLUE, ORANGE, GRAY = '#257de0', '#f47230', '#9c9c9c'
-TEXT, TEXT_SECONDARY, GRID = '#191919', '#666666', '#e6e6e6'
-
-plt.rcParams.update({
-    'font.size': 10, 'text.color': TEXT, 'axes.labelcolor': TEXT_SECONDARY, 'axes.edgecolor': GRID,
-    'xtick.color': TEXT_SECONDARY, 'ytick.color': TEXT_SECONDARY, 'axes.grid': True, 'grid.color': GRID,
-    'grid.linewidth': 0.8, 'axes.spines.top': False, 'axes.spines.right': False, 'axes.titlesize': 11,
-    'axes.titleweight': 'bold', 'axes.titlelocation': 'left', 'legend.frameon': False, 'figure.dpi': 200,
-})
+SCREENSHOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'screenshot.js')
+WIDTH = 1100
 
 
-def zdt(individual, concave):
-    xs = [individual[f'x{i}'] for i in range(5)]
-    g = 1 + 9 * sum(xs[1:]) / 4
-    return xs[0], g * (1 - ((xs[0] / g) ** 2 if concave else np.sqrt(xs[0] / g)))
+def shifted_sphere(genes):
+    """A shifted, ill-conditioned sphere on six floats plus a category and an integer: its score spans several orders of magnitude."""
+    xs = np.array([genes[f'x{i}'] for i in range(6)])
+    return float(np.sum((1 + np.arange(6)) ** 2 * (xs - 1.5) ** 2)) + (0.0 if genes['mode'] == 'fast' else 3.0) + abs(genes['depth'] - 6) * 0.5 + 1e-4
 
 
-def zdt1(individual):
-    return zdt(individual, concave=False)
+def zdt1(genes):
+    xs = [genes[f'x{i}'] for i in range(6)]
+    g = 1 + 9 * sum(xs[1:]) / 5
+    return xs[0], g * (1 - np.sqrt(xs[0] / g))
 
 
-def zdt2(individual):
-    return zdt(individual, concave=True)
+def dtlz2(count):
+    def objective(genes):
+        xs = np.array([genes[f'x{i}'] for i in range(6)])
+        g = np.sum((xs[count - 1:] - 0.5) ** 2)
+        scores = list()
+        for k in range(count):
+            value = (1 + g) * np.prod(np.cos(xs[:count - 1 - k] * np.pi / 2))
+            scores.append(float(value * (np.sin(xs[count - 1 - k] * np.pi / 2) if k > 0 else 1)))
+        return tuple(scores)
+    return objective
 
 
-def rastrigin(individual):
-    xs = np.array(list(individual.values()))
-    return 10 * len(xs) + float(np.sum(xs ** 2 - 10 * np.cos(2 * np.pi * xs)))
+def space(numeric: int = 6, extra: bool = False) -> dict:
+    params = {f'x{i}': Parameters.suggest_float(-5.12 if extra else 0, 5.12 if extra else 1) for i in range(numeric)}
+    if extra:
+        params.update(mode=Parameters.suggest_categorical(['fast', 'balanced', 'precise']), depth=Parameters.suggest_int(1, 12))
+    return params
 
 
-def convergence_figure():
-    params = {f'x{i}': Parameters.suggest_float(-5.12, 5.12) for i in range(5)}
-    curves = list()
-    for seed in range(10):
-        optimizer = GeneticOptimizer(params, num_population=100, prob_mutation=0.3, verbose=0, random_state=seed)
-        results = optimizer.optimize(rastrigin, 'minimize', num_generations=100)
-        curves.append(results.best_per_generation_dataframe.sort_values('generation')['best_score'].to_numpy())
-    curves = np.array(curves)
-    generations = np.arange(curves.shape[1])
-    low, median, high = np.percentile(curves, [10, 50, 90], axis=0)
-
-    fig, ax = plt.subplots(figsize=(7, 3.6))
-    ax.fill_between(generations, low, high, color=BLUE, alpha=0.15, linewidth=0)
-    ax.plot(generations, median, color=BLUE, linewidth=2)
-    ax.annotate('median of 10 runs', (generations[60], median[60]), xytext=(0, 10), textcoords='offset points',
-                ha='center', color=TEXT)
-    ax.annotate('10th-90th percentile', (generations[25], high[25]), xytext=(6, 6), textcoords='offset points', color=TEXT_SECONDARY)
-    ax.set_yscale('log')
-    ax.set_xlabel('Generation')
-    ax.set_ylabel('Best score (log scale)')
-    ax.set_title('Best Rastrigin score per generation (5 variables, lower is better)')
-    fig.tight_layout()
-    fig.savefig(os.path.join(IMAGES, 'convergence.png'))
+def optimize(objective, direction, generations, params, **kwargs):  # kwargs: weights, score_names
+    optimizer = GeneticOptimizer(params, num_population=40, prob_mutation=0.3, verbose=0, random_state=0)
+    return optimizer.optimize(objective, direction, num_generations=generations, **kwargs)
 
 
-def pareto_fronts_figure():
-    params = {f'x{i}': Parameters.suggest_float(0, 1) for i in range(5)}
-    fig, axes = plt.subplots(1, 2, figsize=(8, 3.6), sharey=True)
-    f1 = np.linspace(0, 1, 200)
-    for ax, objective, true_front, name in [
-        (axes[0], zdt1, 1 - np.sqrt(f1), 'ZDT1: convex front'),
-        (axes[1], zdt2, 1 - f1 ** 2, 'ZDT2: concave front'),
-    ]:
-        optimizer = GeneticOptimizer(params, num_population=100, prob_mutation=0.3, verbose=0, random_state=0)
-        front = optimizer.optimize(objective, ['minimize', 'minimize'], weights=[0.5, 0.5], num_generations=150).pareto_front_dataframe
-        ax.plot(f1, true_front, color=GRAY, linewidth=2, label='True Pareto front')
-        ax.scatter(front['best_score_0'], front['best_score_1'], s=22, color=BLUE, edgecolors='white', linewidths=1,
-                   zorder=3, label='Front found by genopt')
-        ax.set_title(name)
-        ax.set_xlabel('Objective 1 (minimize)')
-        ax.set_xlim(-0.03, 1.03)
-        ax.set_ylim(-0.05, 1.4)
-    axes[0].set_ylabel('Objective 2 (minimize)')
-    axes[0].legend(loc='upper right')
-    fig.tight_layout()
-    fig.savefig(os.path.join(IMAGES, 'pareto_fronts.png'))
+def write_page(directory: str, name: str, figures: list) -> str:
+    """One page with the figures side by side, without the modebar and without playing the animations."""
+    cell = WIDTH // len(figures)
+    with open(os.path.join(directory, 'plotly.min.js'), 'w', encoding='utf-8') as file:
+        file.write(plotly.offline.get_plotlyjs())
+    cells = ''.join(figure.to_html(full_html=False, include_plotlyjs=False, default_width=cell, default_height=figure.layout.height,
+                                   auto_play=False, config=dict(displayModeBar=False)) for figure in figures)
+    path = os.path.join(directory, f'{name}.html')
+    with open(path, 'w', encoding='utf-8') as file:
+        file.write(f'<!DOCTYPE html><html><head><meta charset="utf-8"><script src="plotly.min.js"></script></head>'
+                   f'<body style="margin:0;background:white"><div style="display:flex">{cells}</div></body></html>')
+    return path
+
+
+def screenshot(page: str, name: str, height: int, folder: str) -> None:
+    env = dict(os.environ, NODE_PATH=os.environ.get('NODE_PATH', '/opt/node-tools/node_modules'))
+    subprocess.run(['node', SCREENSHOT, os.path.abspath(page), os.path.join(folder, f'{name}.png'), str(WIDTH), str(height)], check=True, env=env)
+
+
+def main(review: bool) -> None:
+    single = Visualizer(optimize(shifted_sphere, 'minimize', 80, space(extra=True)), space(extra=True))
+    params_zdt = space()
+    zdt = Visualizer(optimize(zdt1, ['minimize', 'minimize'], 80, params_zdt, weights=[0.5, 0.5], score_names=['f1', 'f2']))
+    sphere = Visualizer(optimize(dtlz2(3), ['minimize'] * 3, 80, params_zdt, weights=[1 / 3] * 3, score_names=['f1', 'f2', 'f3']))
+    figures = {
+        'convergence': [single.convergence()],
+        'pareto_fronts': [zdt.pareto_front(), sphere.pareto_front()],
+        'parameter_evolution': [single.parameter_evolution()],
+        'evolution_tree': [single.evolution_tree()],
+    }
+    if review:
+        many = Visualizer(optimize(dtlz2(4), ['minimize'] * 4, 60, params_zdt, weights=[0.25] * 4))
+        one = Visualizer(optimize(shifted_sphere, 'minimize', 1, space(extra=True)))
+        figures.update({'review_convergence_multi': [zdt.convergence()], 'review_pareto_4d': [many.pareto_front()],
+                        'review_one_generation': [one.convergence(), one.parameter_evolution()], 'review_tree_static': [single.evolution_tree(animate=False)],
+                        'review_tree_zdt': [zdt.evolution_tree()], 'review_convergence_evaluations': [single.convergence(x='evaluations')]})
+    work = tempfile.mkdtemp(prefix='genopt_figures_')
+    review_folder = os.path.join(work, 'review')
+    os.makedirs(review_folder)
+    os.makedirs(IMAGES, exist_ok=True)
+    for name, group in figures.items():
+        height = max(f.layout.height for f in group)
+        screenshot(write_page(work, name, group), name, height, review_folder if name.startswith('review') else IMAGES)
+    print(f'Figures saved in {os.path.abspath(IMAGES)}' + (f'; review images in {review_folder}' if review else ''))
 
 
 if __name__ == '__main__':
-    os.makedirs(IMAGES, exist_ok=True)
-    convergence_figure()
-    pareto_fronts_figure()
-    print(f'Figures saved in {os.path.abspath(IMAGES)}')
+    main('--review' in sys.argv[1:])
