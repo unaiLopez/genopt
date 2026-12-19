@@ -1,8 +1,8 @@
 # genopt benchmark (suite `full`, genopt 0.11.0)
 
-**Score: 2.789** (anytime 2.062, random search 1.342). Quality is the number of digits of precision, 0 to 8.
+**Score: 2.779** (anytime 2.083, random search 1.386). Quality is the number of digits of precision, 0 to 8.
 
-**PASS**: score 2.789 vs baseline 2.789 (+0.000, tolerance 0.02).
+**PASS**: score 2.779 vs baseline 2.779 (+0.000, tolerance 0.02).
 
 ## combinatorial (score 4.16, change +0.00)
 
@@ -40,13 +40,21 @@
 | sphere-100d | 0.70 | 0.51 | 0.20 | +0.00 |
 | sphere-300d | 0.35 | 0.25 | 0.12 | +0.00 |
 
-## integer (score 3.19, change +0.00)
+## integer (score 3.10, change +0.00)
 
 | Problem | genopt final | anytime | random search | vs baseline |
 |---|---:|---:|---:|---:|
-| integer-rastrigin-10d | 1.27 | 0.93 | 0.43 | +0.00 |
-| integer-rosenbrock-5d | 5.87 | 4.18 | 3.15 | +0.00 |
-| integer-sphere-10d | 2.43 | 1.76 | 0.91 | +0.00 |
+| integer-rastrigin-10d | 1.25 | 0.93 | 0.43 | +0.00 |
+| integer-rosenbrock-5d | 5.71 | 4.44 | 3.34 | +0.00 |
+| integer-sphere-10d | 2.35 | 1.69 | 0.90 | +0.00 |
+
+## log-scale (score 3.11, change +0.00)
+
+| Problem | genopt final | anytime | random search | vs baseline |
+|---|---:|---:|---:|---:|
+| log-distance-10d | 2.44 | 1.82 | 1.04 | +0.00 |
+| log-hyperparameter-surrogate | 3.73 | 2.59 | 2.04 | +0.00 |
+| log-integer-distance-5d | 3.16 | 2.44 | 1.75 | +0.00 |
 
 ## low-dimensional (score 3.45, change +0.00)
 
@@ -67,12 +75,12 @@
 | six-hump-camel | 4.32 | 3.46 | 3.19 | +0.00 |
 | three-hump-camel | 4.71 | 3.64 | 3.21 | +0.00 |
 
-## mixed (score 3.18, change +0.00)
+## mixed (score 2.85, change +0.00)
 
 | Problem | genopt final | anytime | random search | vs baseline |
 |---|---:|---:|---:|---:|
-| mixed-hyperparameter-surrogate | 4.07 | 2.80 | 1.61 | +0.00 |
-| mixed-shifted-by-category | 2.28 | 1.81 | 1.37 | +0.00 |
+| mixed-hyperparameter-surrogate | 3.71 | 2.77 | 1.73 | +0.00 |
+| mixed-shifted-by-category | 2.00 | 1.65 | 1.38 | +0.00 |
 
 ## multi-objective (score 1.45, change +0.00)
 
@@ -148,15 +156,15 @@
 
 Time genopt spends per evaluation without the objective. `relative` is the overhead in microseconds divided by the calibration time in seconds, comparable between machines.
 
-**PASS**: relative overhead 1102 vs baseline 1102 (+0.0 %, tolerance 50%).
+**PASS**: relative overhead 891 vs baseline 891 (+0.0 %, tolerance 50%).
 
 | Case | overhead µs / evaluation | relative | change vs baseline |
 |---|---:|---:|---:|
-| fixed-lists-50 | 46.7 | 1060 | +0.0 % |
-| float-1000d | 881.4 | 20011 | +0.0 % |
-| float-10d | 18.0 | 410 | +0.0 % |
-| float-30d | 35.7 | 810 | +0.0 % |
-| mixed | 24.0 | 545 | +0.0 % |
-| multi-objective-2 | 33.0 | 750 | +0.0 % |
-| multi-objective-3 | 30.3 | 688 | +0.0 % |
-| geometric mean | 48.6 | 1102 | +0.0 % |
+| fixed-lists-50 | 47.0 | 1041 | +0.0 % |
+| float-1000d | 561.8 | 12455 | +0.0 % |
+| float-10d | 14.1 | 313 | +0.0 % |
+| float-30d | 25.6 | 567 | +0.0 % |
+| mixed | 20.5 | 453 | +0.0 % |
+| multi-objective-2 | 31.2 | 691 | +0.0 % |
+| multi-objective-3 | 27.9 | 619 | +0.0 % |
+| geometric mean | 40.2 | 891 | +0.0 % |

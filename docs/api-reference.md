@@ -76,6 +76,6 @@ from genopt.parameters import Parameters
 
 | Method | Returns | Description |
 |---|---|---|
-| `Parameters.suggest_int(low, high)` | `{'type': 'int', 'low': low, 'high': high}` | Any integer between `low` and `high`, both included. |
-| `Parameters.suggest_float(low, high)` | `{'type': 'float', 'low': low, 'high': high}` | Any float between `low` and `high`. |
+| `Parameters.suggest_int(low, high, log=False)` | `{'type': 'int', 'low': low, 'high': high, 'log': log}` | Any integer between `low` and `high`, both included. With `log=True` it is drawn uniformly in log scale (`low` must be greater than 0, else `ValueError`). |
+| `Parameters.suggest_float(low, high, log=False)` | `{'type': 'float', 'low': low, 'high': high, 'log': log}` | Any float between `low` and `high`. With `log=True` it is drawn uniformly in log scale (`low` must be greater than 0, else `ValueError`). |
 | `Parameters.suggest_categorical(choices)` | `{'type': 'categorical', 'choices': choices}` | One of the choices (non empty list of strings). |

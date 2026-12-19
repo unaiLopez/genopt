@@ -25,6 +25,10 @@ All notable changes to genopt are documented here. The format follows [Keep a Ch
 - `Individual` no longer stores the objective (`Individual(params, genome)`, `Individual.random(params, rng)`).
 
 ### Added
+- `Parameters.suggest_float(low, high, log=False)` and `Parameters.suggest_int(low, high, log=False)`: log-scale params
+  (`low` must be greater than 0), sampled and mutated uniformly in log space. The param dictionaries now have a `log` key.
+  Integer params are drawn with a different formula, so seeded runs with `suggest_int` differ from previous versions.
+- Benchmark category `log-scale` (3 problems).
 - Benchmark category `high-dimensional`: sphere, ellipsoid, rosenbrock, rastrigin, ackley and onemax with 100, 300 and
   1 000 dimensions (3 seeds, full suite only; `Problem.seeds`), and the speed case `float-1000d`.
 - `genopt.benchmark`: a reproducible benchmark with 82 problems (unimodal, multimodal, classic, integer, mixed,

@@ -6,6 +6,7 @@ from genopt.benchmark.functions_classic import classic_problems
 from genopt.benchmark.functions_continuous import continuous_problems
 from genopt.benchmark.functions_discrete import combinatorial_problems, integer_problems, mixed_problems
 from genopt.benchmark.functions_high_dimensional import high_dimensional_problems
+from genopt.benchmark.functions_log_scale import log_scale_problems
 from genopt.benchmark.functions_multi_objective import multi_objective_problems
 from genopt.benchmark.problem import Problem
 
@@ -16,7 +17,8 @@ SUITES = ('quick', 'full')
 @lru_cache(maxsize=None)
 def all_problems() -> Tuple[Problem, ...]:
     problems = (continuous_problems() + classic_problems() + integer_problems() + mixed_problems()
-                + combinatorial_problems() + multi_objective_problems() + high_dimensional_problems())
+                + combinatorial_problems() + multi_objective_problems() + high_dimensional_problems()
+                + log_scale_problems())
     names = [problem.name for problem in problems]
     assert len(set(names)) == len(names), 'Problem names must be unique.'
     return tuple(problems)

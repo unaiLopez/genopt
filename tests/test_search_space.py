@@ -3,7 +3,7 @@ import numpy as np
 
 from genopt.individual import Individual
 from genopt.parameters import Parameters
-from genopt.search_space import mutate_gene, random_gene, validate_params
+from genopt.search_space import decode, encode, mutate_gene, random_gene, validate_params
 from genopt.utils import format_duration, random_choice, resolve_weights
 
 
@@ -38,6 +38,56 @@ class TestRandomGene(unittest.TestCase):
         self.assertTrue(all(0.5 <= random_gene(Parameters.suggest_float(0.5, 1.5), self.rng) <= 1.5 for _ in range(100)))
         choices = {random_gene(Parameters.suggest_categorical(['a', 'b']), self.rng) for _ in range(100)}
         self.assertEqual(choices, {'a', 'b'})
+
+
+class TestEncodeDecode(unittest.TestCase):
+    def setUp(self):
+        self.rng = np.random.default_rng(0)
+
+    def test_every_int_survives_a_round_trip(self):
+        for log in (False, True):
+            for low, high in [(0, 9), (-3, 4), (1, 1000), (5, 5), (1, 2)]:
+                if log and low <= 0:
+                    continue
+                space = Parameters.suggest_int(low, high, log=log)
+                for value in range(low, high + 1):
+                    with self.subTest(space=space, value=value):
+                        self.assertEqual(decode(encode(value, space), space), value)
+
+    def test_encoding_is_in_the_unit_interval(self):
+        for space in [Parameters.suggest_int(1, 1000, log=True), Parameters.suggest_float(1e-6, 1, log=True), Parameters.suggest_float(-2, 3)]:
+            for unit in (0.0, 0.3, 0.999999, 1.0):
+                self.assertTrue(space['low'] <= decode(unit, space) <= space['high'])
+
+    def test_floats_survive_a_round_trip(self):
+        for log, low, high in [(False, -5.0, 10.0), (True, 1e-6, 1.0), (True, 1e-8, 0.1)]:
+            space = Parameters.suggest_float(low, high, log=log)
+            for value in self.rng.uniform(low, high, 100):
+                self.assertAlmostEqual(decode(encode(value, space), space) / value, 1.0, places=9)
+
+    def test_int_intervals_have_equal_width(self):
+        space = Parameters.suggest_int(0, 3)
+        self.assertEqual([decode(u, space) for u in (0.0, 0.24, 0.26, 0.5, 0.74, 0.76, 1.0)], [0, 0, 1, 2, 2, 3, 3])
+
+    def test_log_floats_are_uniform_in_log_space(self):
+        space = Parameters.suggest_float(1e-6, 1, log=True)
+        samples = [random_gene(space, self.rng) for _ in range(10_000)]
+        self.assertTrue(all(1e-6 <= s <= 1 for s in samples))
+        self.assertAlmostEqual(np.log10(np.median(samples)), -3, delta=0.15)
+
+    def test_log_ints_favour_small_values(self):
+        space = Parameters.suggest_int(1, 1000, log=True)
+        samples = np.array([random_gene(space, self.rng) for _ in range(10_000)])
+        self.assertTrue(1 <= samples.min() and samples.max() <= 1000)
+        self.assertAlmostEqual(np.mean(samples <= 31), 0.5, delta=0.05)
+
+    def test_log_mutation_stays_in_range_and_changes_ints(self):
+        space = Parameters.suggest_int(1, 20, log=True)
+        for _ in range(200):
+            self.assertNotEqual(mutate_gene(3, space, self.rng), 3)
+        self.assertEqual(mutate_gene(7, Parameters.suggest_int(7, 7, log=True), self.rng), 7)
+        floats = [mutate_gene(0.5, Parameters.suggest_float(1e-6, 1, log=True), self.rng) for _ in range(200)]
+        self.assertTrue(all(1e-6 <= f <= 1 for f in floats))
 
 
 class TestMutateGene(unittest.TestCase):

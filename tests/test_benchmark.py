@@ -39,9 +39,11 @@ def test_objective_at_a_point_of_the_true_front(name):
 
 def test_catalog_is_broad_and_the_quick_suite_is_low_dimensional():
     assert len(PROBLEMS) >= 100
+    assert {p.name for p in PROBLEMS.values() if p.category == 'log-scale'} == {
+        'log-hyperparameter-surrogate', 'log-distance-10d', 'log-integer-distance-5d'}
     assert {problem.category for problem in PROBLEMS.values()} == {
         'unimodal', 'multimodal', 'low-dimensional', 'integer', 'mixed', 'combinatorial', 'multi-objective',
-        'high-dimensional'}
+        'high-dimensional', 'log-scale'}
     assert all(problem.dims <= 10 for problem in suite_problems('quick'))
     assert {problem.budget for problem in PROBLEMS.values()} <= set(range(2000, 20001, 1000))
 
