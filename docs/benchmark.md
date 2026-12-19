@@ -1,0 +1,85 @@
+# Benchmark
+
+genopt ships a reproducible benchmark (`genopt.benchmark`) with 82 problems. Every change to the library is judged by
+it: CI runs the full suite on every pull request and fails when the score drops below the committed baseline.
+
+The benchmark runs the **default** configuration of `GeneticOptimizer` (`verbose=0`, `random_state=seed`), because that
+is what most users run. It makes no use of the clock, so a given version of genopt always produces the same numbers.
+
+## Problems
+
+Each problem gets a budget of `clip(1000 * dimensions, 2000, 20000)` objective evaluations.
+
+| Category | Problems |
+|---|---|
+| `unimodal` (2, 10 and 30 dimensions) | sphere, ellipsoid, rosenbrock, zakharov, bent cigar, discus, dixon-price, sum of different powers, step (plateaus) |
+| `multimodal` (2, 10 and 30 dimensions) | rastrigin, ackley, griewank, schwefel, levy, styblinski-tang |
+| `low-dimensional` | branin, six-hump camel, goldstein-price, beale, easom, three-hump camel, himmelblau, cross-in-tray, holder table, eggholder, shubert, michalewicz (2D), hartmann (3D and 6D) |
+| `integer` | integer sphere (10D, [-100, 100]), integer rastrigin (10D), integer rosenbrock (5D) |
+| `mixed` | floats + integers + categoricals with a shift per category; a hyperparameter-like surrogate |
+| `combinatorial` (fixed value lists) | onemax (50, 100 bits), leading ones (30), deceptive trap (40 bits, blocks of 4), NK landscape (N=20, K=3), knapsack (30 items), max-cut (20 nodes), string matching (20 letters) |
+| `multi-objective` | ZDT1, ZDT2, ZDT3, ZDT4, ZDT6, DTLZ1 and DTLZ2 (3 objectives), Schaffer N.1, Fonseca-Fleming, bi-objective knapsack (15 items) |
+
+Functions whose optimum is the origin are shifted by a fixed vector so the optimum is not at the centre of the search
+space. Each function documents its formula and optimum in `genopt/benchmark/functions_*.py`. The optimum of the
+NK landscape and max-cut is found by exhaustive enumeration, the one of the knapsack by dynamic programming and the front of
+the bi-objective knapsack by enumerating its 2^15 subsets (all computed once per process, in about two seconds).
+
+## Metric
+
+Every run is turned into one scale-free number, the **quality**: the digits of precision, `clip(-log10(max(regret, 1e-8)), 0, 8)`.
+A regret of 1 (as bad as a typical random point) scores 0, a regret of 1e-3 scores 3 and an exact solution scores 8.
+
+* Single objective: `regret = (best - optimum) / (reference - optimum)` in minimization space. `reference` is the
+  median of 1 000 random points (seed 0).
+* Multiple objectives: `regret = 1 - HV(found) / HV(true front)`. The objectives are normalized with the ideal and
+  nadir points of the true front and the hypervolume reference point is 1.1 in every objective.
+
+For every problem and seed (0 to 9 in the full suite, 0 to 2 in the quick suite) the benchmark reports:
+
+* **final**: quality of the result returned by `optimize()`;
+* **anytime**: mean quality after 10 %, 25 %, 50 % and 100 % of the budget, which rewards finding good solutions early;
+* **random search**: the final quality of uniform random search with the same budget and seed, the floor to beat.
+
+The values are averaged over the seeds. The **score of a category** is the mean over its problems, and the **score of the
+suite** is the mean of the category means of the *final* quality. The anytime and random search scores are reported too,
+but only the suite score is gated. The run may exceed the budget by less than one generation, because genopt checks
+`max_evaluations` after each generation.
+
+## Running it
+
+```bash
+pip install -e .
+python -m genopt.benchmark --suite quick                      # about 10 seconds with --jobs 4: problems with up to 10 dimensions, 3 seeds
+python -m genopt.benchmark --suite full --jobs 4              # every problem, 10 seeds, in 4 processes
+python -m genopt.benchmark --suite full --jobs 4 --compare docs/benchmark/baseline.json \
+    --output results.json --markdown report.md                # compare with the baseline
+```
+
+`--compare` exits with code 1 when `score < baseline score - tolerance` (`--tolerance`, 0.02 by default, which is about
+the noise of 10 seeds). The markdown report has the table of every category with a column of changes against the
+baseline and a PASS / FAIL line. The JSON has sorted keys, rounded numbers and no timestamps, so `git diff` of two
+baselines shows only real changes.
+
+## CI
+
+The `benchmark` job of `.github/workflows/ci-cd.yml` runs after the tests on every pull request and push to master.
+It compares the full suite with `docs/benchmark/baseline.json`, writes the report to the job summary and uploads
+`results.json` as an artifact. A release is only published when the benchmark passes.
+
+## Updating the baseline
+
+When a change improves the benchmark (or worsens it on purpose), regenerate the baseline and commit it in the same pull
+request, with the new scores in the commit message:
+
+```bash
+python -m genopt.benchmark --suite full --jobs 4 --output docs/benchmark/baseline.json --markdown docs/benchmark-results.md
+```
+
+The latest results are in [benchmark-results.md](benchmark-results.md).
+
+## Adding a problem
+
+Write a module level function (or a callable class) so the objective can be pickled, build a `Problem` in the
+corresponding `functions_*.py` and add it to `genopt/benchmark/catalog.py`. `tests/test_benchmark.py` checks that its
+known optimum is reached by the objective. Then regenerate the baseline.
