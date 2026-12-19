@@ -19,6 +19,8 @@ All notable changes to genopt are documented here. The format follows [Keep a Ch
   Results for a given seed differ from previous versions.
 
 ### Fixed
+- `best_per_generation_dataframe` is thinned (evenly spread over the run) past `memory.HISTORY_SIZE` generations (fewer in
+  high dimensions), so very long runs keep a bounded number of rows.
 - SBX copies a numeric gene unchanged when both parents have it (no encode/decode drift that caused cache misses).
 - The objective is no longer called again for elite individuals, survivors or genomes that were already evaluated:
   a bounded cache (`cache_size`, default 100 000 genomes; `0` disables it, e.g. for noisy objectives) remembers the
