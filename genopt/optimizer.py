@@ -23,7 +23,7 @@ Direction = Union[str, List[str]]
 
 class GeneticOptimizer:
     def __init__(self, params: dict, num_population: int = 100, selection_rate: float = 0.5, selection_type: str = 'roulette',
-                 tournament_size: int = 5, crossover_type: str = 'one-point', mutation_type: str = 'single-gene',
+                 tournament_size: int = 5, crossover_type: str = 'sbx', mutation_type: str = 'single-gene',
                  prob_mutation: float = 0.1, elite_rate: float = 0.1, verbose: int = 1,
                  random_state: Union[int, np.random.Generator, None] = None, *, cache_size: int = 100_000):
         if not _is_positive_integer(num_population):

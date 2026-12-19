@@ -2,8 +2,10 @@ import numpy as np
 
 from typing import List, Tuple
 from genopt.individual import Individual
+from genopt.search_space import decode, encode, is_numeric
 
-CROSSOVER_POINTS = {'one-point': 1, 'two-point': 2, 'three-point': 3, 'uniform': 0}
+CROSSOVER_POINTS = {'one-point': 1, 'two-point': 2, 'three-point': 3, 'uniform': 0, 'sbx': 0}
+SBX_DISTRIBUTION_INDEX = 15  # Simulated binary crossover: the higher, the closer the children are to the parents.
 
 
 class Crossover:
@@ -22,7 +24,9 @@ class Crossover:
     def crossover(self, parent_1: Individual, parent_2: Individual, rng: np.random.Generator) -> Tuple[Individual, Individual]:
         if len(parent_1) < self.min_genes:
             raise ValueError(f'Crossover {self.crossover_type} needs at least {self.min_genes} genes. Got {len(parent_1)}.')
-        if self.crossover_type == 'uniform':
+        if self.crossover_type == 'sbx':
+            genomes = self._sbx(parent_1, parent_2, rng)
+        elif self.crossover_type == 'uniform':
             genomes = self._uniform(parent_1.genome, parent_2.genome, rng)
         else:
             genomes = self._n_point(parent_1.genome, parent_2.genome, rng)
@@ -44,3 +48,25 @@ class Crossover:
         def child():
             return [genes[rng.integers(2)] for genes in zip(genome_1, genome_2)]
         return child(), child()
+
+    @staticmethod
+    def _sbx(parent_1: Individual, parent_2: Individual, rng: np.random.Generator) -> Tuple[List, List]:
+        # Numeric genes: simulated binary crossover in the unit space. Other genes are swapped uniformly.
+        child_1, child_2 = list(), list()
+        for gene_1, gene_2, space in zip(parent_1.genome, parent_2.genome, parent_1.params.values()):
+            if is_numeric(space):
+                unit_1, unit_2 = _sbx_units(encode(gene_1, space), encode(gene_2, space), rng)
+                gene_1, gene_2 = decode(unit_1, space), decode(unit_2, space)
+            if rng.random() < 0.5:
+                gene_1, gene_2 = gene_2, gene_1
+            child_1.append(gene_1)
+            child_2.append(gene_2)
+        return child_1, child_2
+
+
+def _sbx_units(unit_1: float, unit_2: float, rng: np.random.Generator) -> Tuple[float, float]:
+    """Simulated binary crossover of two points of [0, 1]: the children are spread around the parents' mean."""
+    r, exponent = rng.random(), 1 / (SBX_DISTRIBUTION_INDEX + 1)
+    beta = (2 * r) ** exponent if r <= 0.5 else (1 / (2 * (1 - r))) ** exponent
+    children = 0.5 * ((1 + beta) * unit_1 + (1 - beta) * unit_2), 0.5 * ((1 - beta) * unit_1 + (1 + beta) * unit_2)
+    return tuple(min(max(child, 0.0), 1.0) for child in children)

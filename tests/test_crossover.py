@@ -3,6 +3,7 @@ import numpy as np
 
 from genopt.crossover import Crossover
 from genopt.individual import Individual
+from genopt.parameters import Parameters
 
 
 def make_individual(genome, fitness=None):
@@ -26,6 +27,40 @@ class TestCrossover(unittest.TestCase):
             sources = [gene[0] for gene in child_1.genome]
             self.assertEqual(sum(previous != current for previous, current in zip(sources, sources[1:])), switches)
             self.assertEqual(sources[0], 'a')
+
+    def test_sbx_children_are_in_bounds_and_keep_categorical_and_fixed_genes_from_a_parent(self):
+        params = {'x': Parameters.suggest_float(-5, 5), 'n': Parameters.suggest_int(1, 100, log=True),
+                  'c': Parameters.suggest_categorical(['a', 'b', 'c']), 'f': [10, 20, 30]}
+        parent_1, parent_2 = Individual(params, [-4.0, 3, 'a', 10]), Individual(params, [4.5, 80, 'b', 30])
+        seen = set()
+        for _ in range(200):
+            for child in Crossover('sbx').crossover(parent_1, parent_2, self.rng):
+                x, n, c, f = child.genome
+                self.assertTrue(-5 <= x <= 5 and 1 <= n <= 100 and type(n) is int)
+                self.assertIn(c, ['a', 'b'])
+                self.assertIn(f, [10, 30])
+                seen.add(c)
+        self.assertEqual(seen, {'a', 'b'})
+
+    def test_sbx_children_keep_the_mean_of_the_parents_in_unit_space(self):
+        space = Parameters.suggest_float(0, 1)
+        parent_1, parent_2 = Individual({'x': space, 'y': space}, [0.4, 0.45]), Individual({'x': space, 'y': space}, [0.6, 0.55])
+        checked = 0
+        for _ in range(200):
+            child_1, child_2 = Crossover('sbx').crossover(parent_1, parent_2, self.rng)
+            for index in range(2):
+                genes = (child_1.genome[index], child_2.genome[index])
+                if 0 < min(genes) and max(genes) < 1:  # The mean is only kept when no child is clipped.
+                    self.assertAlmostEqual(sum(genes) / 2, 0.5, places=9)
+                    checked += 1
+        self.assertGreater(checked, 100)
+
+    def test_sbx_works_with_a_single_gene_and_does_not_modify_parents(self):
+        params = {'x': Parameters.suggest_float(0, 1)}
+        parent_1, parent_2 = Individual(params, [0.2]), Individual(params, [0.8])
+        children = Crossover('sbx').crossover(parent_1, parent_2, self.rng)
+        self.assertEqual((parent_1.genome, parent_2.genome), ([0.2], [0.8]))
+        self.assertTrue(all(child.fitness is None and len(child) == 1 for child in children))
 
     def test_one_point_crossover(self):
         self._assert_n_point_childs('one-point', 1)

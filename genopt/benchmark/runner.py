@@ -59,7 +59,8 @@ def run(suite: str = 'full', jobs: int = 1, problems: Optional[Sequence[Problem]
         seeds: Optional[Sequence[int]] = None) -> dict:
     """
     Runs every problem with every seed (in `jobs` processes) and returns the scores of the problems, of the categories
-    and of the suite. `problems` and `seeds` default to the ones of the suite (a problem may limit them with `seeds`). The result is deterministic.
+    and of the suite. `problems` and `seeds` default to the ones of the suite (a problem may limit them with
+    `seeds`). The result is deterministic.
     """
     problems = suite_problems(suite) if problems is None else list(problems)
     explicit = seeds is not None
