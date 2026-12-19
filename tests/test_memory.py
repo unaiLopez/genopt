@@ -14,7 +14,7 @@ PARAMS = {'x': Parameters.suggest_float(-5, 5), 'y': Parameters.suggest_float(-5
 
 def individual(x, y, fitness):
     ind = Individual(PARAMS, [x, y])
-    ind.fitness = fitness
+    ind.fitness, ind.id = fitness, int(x)
     return ind
 
 
@@ -57,6 +57,7 @@ class TestTopSolutions(unittest.TestCase):
                 top.update(population + population[:5], generation=4)
                 self.assertEqual([fitness for _, _, fitness in top.solutions()], expected)
                 self.assertEqual(top.solutions()[0][0], 4)
+                self.assertEqual(sorted(top.ids()), sorted(expected))
 
     def test_does_not_store_a_genome_twice_and_ignores_nan(self):
         top = TopSolutions(5, 'minimize')

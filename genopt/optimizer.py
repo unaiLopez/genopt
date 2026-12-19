@@ -6,8 +6,9 @@ from typing import Callable, List, Optional, Tuple, Union
 from genopt.crossover import Crossover
 from genopt.evaluation import EvaluationCache, Evaluator, genome_key
 from genopt import memory
+from genopt.genealogy import Genealogy
 from genopt.history import history_dataframe, record_generation
-from genopt.individual import Individual
+from genopt.individual import UNREGISTERED, Individual
 from genopt.memory import ThinnedHistory, TopSolutions
 from genopt.mutation import Mutation
 from genopt.pareto import ParetoArchive, pareto_order, to_minimization_space
@@ -78,6 +79,7 @@ class GeneticOptimizer:
         rng = np.random.default_rng(self.random_state)
         start_time = time.time()
         history = ThinnedHistory(memory.history_size(len(self.params)))
+        genealogy = Genealogy(memory.genealogy_size(len(self.params)))
         top_solutions = None if multiple_objectives else TopSolutions(memory.TOP_SOLUTIONS_SIZE, direction)
 
         with Evaluator(objective, n_jobs, EvaluationCache(self.cache_size)) as evaluator:
@@ -85,16 +87,21 @@ class GeneticOptimizer:
                 # Generation 0 is the initial random population.
                 generation = 0
                 evaluations_before = 0
-                population = self._sort(evaluator.evaluate(self._random_individuals(self.num_population, rng, evaluator.cache)), direction)
+                population = evaluator.evaluate(self._random_individuals(self.num_population, rng, evaluator.cache))
+                _register(population, generation, genealogy)
+                population = self._sort(population, direction)
                 while True:
                     if archive is None:
-                        best_individual, best_score = population[0].get_name_genome_genes(), population[0].fitness
+                        best_individual, best_score, best_id = population[0].get_name_genome_genes(), population[0].fitness, population[0].id
                     else:
                         archive.update(population, generation)
                         best_individual, best_score = archive.best(weights)
+                        best_id = archive.best_id
                     history.append(record_generation(generation, evaluator.num_evaluations, best_individual, best_score, population))
                     if top_solutions is not None:
                         top_solutions.update(population, generation)
+                    solution_ids = archive.ids if archive is not None else top_solutions.ids()
+                    genealogy.prune([individual.id for individual in population] + solution_ids + [best_id])
                     if self.verbose >= 1:
                         logger.info(f'THE BEST SOLUTION IN GENERATION {generation} IS {best_individual} WITH A SCORE OF {best_score}')
 
@@ -114,7 +121,7 @@ class GeneticOptimizer:
 
                     generation += 1
                     evaluations_before = evaluator.num_evaluations
-                    population = self._next_generation(population, direction, evaluator, rng, keep_previous=multiple_objectives)
+                    population = self._next_generation(population, direction, evaluator, rng, multiple_objectives, generation, genealogy)
             finally:
                 self.num_evaluations = evaluator.num_evaluations
 
@@ -125,10 +132,11 @@ class GeneticOptimizer:
                                      format_duration(time.time() - start_time), archive, weights, self.num_evaluations,
                                      None if top_solutions is None else top_solutions.solutions())
         self.results.history_dataframe = history_dataframe(records, direction, score_names)
+        self.results.genealogy, self.results.best_id = genealogy, best_id
         return self.results
 
     def _next_generation(self, population: List[Individual], direction: Direction, evaluator: Evaluator,
-                         rng: np.random.Generator, keep_previous: bool) -> List[Individual]:
+                         rng: np.random.Generator, keep_previous: bool, generation: int, genealogy: Genealogy) -> List[Individual]:
         """Elite + mutated children of the selected parents + new random individuals up to num_population."""
         elite = population[:math.ceil(len(population) * self.elite_rate)]
         number_of_pairs = int(len(population) * (1 - self.elite_rate) * self.selection_rate // 2)
@@ -145,6 +153,7 @@ class GeneticOptimizer:
         if self.verbose > 1:
             logger.info('Calculating population fitness...')
         new_population = evaluator.evaluate(new_population)
+        _register(new_population, generation, genealogy)
         if keep_previous:
             # NSGA-II survival: the best individuals of the previous and the new population survive.
             new_population = list({genome_key(individual.genome): individual for individual in population + new_population}.values())
@@ -173,6 +182,14 @@ class GeneticOptimizer:
                 raise ValueError('The objective must return one value per direction.')
         scores = to_minimization_space([individual.fitness for individual in population], direction)
         return [population[i] for i in pareto_order(scores)]
+
+
+def _register(individuals: List[Individual], generation: int, genealogy: Genealogy) -> None:
+    """Adds the evaluated individuals born in this generation (the survivors are already registered)."""
+    for individual in individuals:
+        if individual.id == UNREGISTERED:
+            individual.generation = generation
+            genealogy.add(individual)
 
 
 def _reaches(score, stop_score, direction: Direction) -> bool:

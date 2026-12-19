@@ -19,6 +19,7 @@ All notable changes to genopt are documented here. The format follows [Keep a Ch
   Results for a given seed differ from previous versions.
 
 ### Fixed
+- SBX copies a numeric gene unchanged when both parents have it (no encode/decode drift that caused cache misses).
 - The objective is no longer called again for elite individuals, survivors or genomes that were already evaluated:
   a bounded cache (`cache_size`, default 100 000 genomes; `0` disables it, e.g. for noisy objectives) remembers the
   scores, duplicates inside a generation are evaluated once and `n_jobs > 1` creates one process pool per
@@ -29,6 +30,10 @@ All notable changes to genopt are documented here. The format follows [Keep a Ch
 - `Individual` no longer stores the objective (`Individual(params, genome)`, `Individual.random(params, rng)`).
 
 ### Added
+- Genealogy of the solutions (`genopt/genealogy.py`): `Individual` has `id`, `parents`, `origin`
+  (`'random'`, `'crossover'` or `'mutation'`) and `generation`; `Results.genealogy.ancestors(Results.best_id)` returns the
+  lineage of the best solution. It only keeps the ancestors of living individuals and reported solutions
+  (at most 100 000 individuals), so it stays bounded in long runs.
 - Bounded memory for long runs (`genopt/memory.py`): the history keeps at most 10 000 generations evenly spread over
   the run (always the first and the last), the 100 best distinct solutions are kept in a heap, and the Pareto archive
   never exceeds twice its size. New `Results` fields: `history_dataframe` (best score and population

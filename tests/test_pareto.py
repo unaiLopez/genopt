@@ -148,6 +148,18 @@ class TestParetoArchive(unittest.TestCase):
         scores = np.array([[0.0, 0.0], [10.0, -10.0], [5.0, -5.0], [20.0, 0.0]])
         np.testing.assert_allclose(self.archive.weighted_scores(scores, [0.5, 0.5]), [0.5, 0.5, 0.5, -0.5])
 
+    def test_archive_keeps_the_ids_of_the_individuals(self):
+        archive = ParetoArchive(['minimize', 'minimize'], max_size=10)
+        individuals = [make_individual(i, fitness) for i, fitness in enumerate([(0, 10), (4, 4), (10, 0), (11, 11)])]
+        for i, individual in enumerate(individuals):
+            individual.id = 100 + i
+        archive.update(individuals, 0)
+        self.assertEqual(sorted(archive.ids), [100, 101, 102])
+        archive.best([0.5, 0.5])
+        self.assertEqual(archive.best_id, 101)
+        archive.update([make_individual(9, (4, 4))], 1)
+        self.assertEqual(len(archive.ids), len(archive))
+
     def test_hard_cap_drops_protection_except_for_the_current_best(self):
         archive = ParetoArchive(['minimize', 'minimize'], max_size=2)
         self.assertEqual(archive.hard_cap, 4)

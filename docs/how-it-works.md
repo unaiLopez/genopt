@@ -115,7 +115,12 @@ Nothing that grows with the number of generations is kept without a bound:
 | Evaluation cache | `cache_size` genomes (default 100 000) and 2 000 000 genes in total. |
 | History (`history_dataframe`, `best_per_generation_dataframe`) | 10 000 generations and 1 000 000 genes in total (a 1 000-param problem keeps 1 000 generations). When it is full it keeps one generation out of two, so it always covers the whole run and includes the first and the last generation. |
 | Top solutions (`top_solutions_dataframe`) | The 100 best distinct genomes (single objective), kept in a heap. |
+| Genealogy (`genealogy`) | Only the ancestors of the individuals still alive and of the reported solutions, at most 100 000 individuals and 1 000 000 genes in total. Above the limit the oldest generations are dropped, so very old lineages are cut short. |
 | Pareto archive | About the population size; solutions protected as "best compromise" can make it larger but never beyond twice the population size. |
+
+The genealogy gives every individual an `id`, the ids of its `parents`, its `origin` and its birth `generation`.
+Elite survivors keep their id. After each generation, individuals that no living individual or reported solution
+descends from are forgotten (every node counts its children, so this only visits what changed).
 
 The work per generation stays proportional to the population, so a run of millions of generations uses a constant
 amount of memory.

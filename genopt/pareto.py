@@ -102,6 +102,7 @@ class ParetoArchive:
         self.direction = direction
         self.max_size = max_size
         self.solutions: List[Tuple[int, Dict, Tuple]] = list()
+        self.ids: List[int] = list()  # The id of the individual of each solution.
         self.scores = np.empty((0, len(direction)))
         self.protected = np.empty(0, dtype=bool)
         self._is_best = np.empty(0, dtype=bool)  # The solution returned by the last call of best().
@@ -128,6 +129,7 @@ class ParetoArchive:
         dominated = dominance_matrix(scores[candidates], self.scores)
         inherits_protection = dominated[:, self.protected].any(axis=1)
         self._keep(~dominated.any(axis=0))
+        self.ids += [individuals[i].id for i in candidates]
         self.solutions += [(generation, individuals[i].get_name_genome_genes(), tuple(individuals[i].fitness)) for i in candidates]
         self.scores = np.vstack([self.scores, scores[candidates]])
         self.protected = np.concatenate([self.protected, inherits_protection])
@@ -141,6 +143,11 @@ class ParetoArchive:
         self._is_best = np.arange(len(self)) == best_index
         _, genes, fitness = self.solutions[best_index]
         return genes, fitness
+
+    @property
+    def best_id(self) -> int:
+        """Id of the solution returned by the last call of best()."""
+        return self.ids[int(np.argmax(self._is_best))]
 
     def weighted_scores(self, scores: np.ndarray, weights: List[float]) -> np.ndarray:
         """Weighted sum scores (higher is better) using the archive as reference, so any solutions are comparable."""
@@ -166,6 +173,7 @@ class ParetoArchive:
 
     def _keep(self, mask: np.ndarray) -> None:
         self.solutions = [solution for solution, keep in zip(self.solutions, mask) if keep]
+        self.ids = [individual_id for individual_id, keep in zip(self.ids, mask) if keep]
         self.scores = self.scores[mask]
         self.protected = self.protected[mask]
         self._is_best = self._is_best[mask]

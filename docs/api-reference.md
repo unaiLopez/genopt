@@ -69,6 +69,8 @@ At least one of `num_generations`, `timeout`, `stop_score` or `max_evaluations` 
 | `top_solutions_dataframe` | Single objective only: the (up to 100) best distinct solutions ever evaluated, from the best to the worst. Empty for several objectives (use `pareto_front_dataframe`). |
 | `direction` | What was optimized: `'minimize'`, `'maximize'` or one direction per objective. |
 | `score_names` | Names of the score columns (always a list, `['best_score']` when no names were given). |
+| `genealogy` | The family tree of the solutions (`None` for an empty `Results`). `genealogy.ancestors(best_id)` returns a list of `Node` tuples (`id`, `parents`, `generation`, `origin`, `fitness` and `genes`, a dict by param name), oldest first, ending with the solution itself. `origin` is `'random'`, `'crossover'` or `'mutation'`; `parents` are the ids of the two parents (empty for random individuals) and `generation` is the birth generation. |
+| `best_id` | Id of the best solution in the `genealogy` (`None` for an empty `Results`). |
 
 The solution tables have a `generation` column, one column per score and one column per param. They are bounded for
 long runs: with more than 10 000 generations (fewer with many params, see [How it works](how-it-works.md#long-runs-and-memory))

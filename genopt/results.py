@@ -3,6 +3,7 @@ import pandas as pd
 
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Tuple, Union
+from genopt.genealogy import Genealogy
 from genopt.pareto import ParetoArchive, to_minimization_space
 
 # A solution of the optimization: (generation, genes, fitness).
@@ -29,6 +30,10 @@ class Results:
     # What was optimized: 'minimize' / 'maximize' or one direction per objective, and the score column names.
     direction: Union[str, List[str], None] = None
     score_names: List[str] = field(default_factory=list)
+    # Family tree of the solutions (see genopt.genealogy.Genealogy): `genealogy.ancestors(best_id)` is the lineage of
+    # the best solution, from its oldest known ancestor to the solution itself. None when there is no run.
+    genealogy: Optional[Genealogy] = None
+    best_id: Optional[int] = None  # Id of the best solution in the genealogy.
 
 
 def build_results(best_per_generation: List[Solution], last_generation: List[Solution], direction: Union[str, List[str]],
