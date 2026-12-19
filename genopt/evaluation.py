@@ -1,5 +1,7 @@
 from collections import OrderedDict
-from multiprocessing import Pool, cpu_count
+import multiprocessing
+from multiprocessing import cpu_count
+import sys
 import numpy as np
 
 from typing import Any, Callable, Hashable, List, Optional, Tuple
@@ -75,6 +77,15 @@ def _call_worker_objective(genes: dict):
     return _worker_objective(genes)
 
 
+def _create_pool(processes: int, objective: Callable):
+    """
+    Linux always forks (Python 3.14 changed its default to forkserver, which would have to pickle the objective, so
+    lambdas and closures would fail). Elsewhere the default context is used and the objective must be picklable.
+    """
+    context = multiprocessing.get_context('fork') if sys.platform.startswith('linux') else multiprocessing
+    return context.Pool(processes, initializer=_set_worker_objective, initargs=(objective,))
+
+
 class Evaluator:
     """
     Calls the objective only for individuals without fitness and for genomes that are not in the cache, once per
@@ -91,7 +102,7 @@ class Evaluator:
     def __enter__(self) -> 'Evaluator':
         if self.n_jobs != 1:
             processes = cpu_count() if self.n_jobs == -1 else self.n_jobs
-            self._pool = Pool(processes, initializer=_set_worker_objective, initargs=(self.objective,))
+            self._pool = _create_pool(processes, self.objective)
         return self
 
     def __exit__(self, *exc_info) -> None:

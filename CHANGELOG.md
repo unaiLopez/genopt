@@ -14,6 +14,10 @@ All notable changes to genopt are documented here. The format follows [Keep a Ch
   `import genopt` never imports plotly. `Results.log_params` lists the log-scale params.
 
 ### Changed
+- The new default `crossover_type='sbx'` and the per-run random generator change the results for the same seed
+  compared with 0.10.
+- Parallel evaluation (`n_jobs`) forks the worker processes on Linux (Python 3.14 would otherwise pickle the objective);
+  on macOS and Windows the objective must be picklable.
 - The final benchmark baseline (`docs/benchmark/baseline.json`) was regenerated deliberately: 3.614 on the full
   suite of 103 problems (the previous commit said 3.612; the code of the last commits moved it by +0.002).
 - Numeric genes (`int`, `float`, also with `log=True`) mutate with a bounded polynomial mutation (small steps most of

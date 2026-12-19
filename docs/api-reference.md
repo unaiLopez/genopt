@@ -49,8 +49,8 @@ optimizer.optimize(objective, direction, weights=None, score_names=None, num_gen
 | `num_generations` | `None` | Stop after this number of generations, generation 0 included. |
 | `timeout` | `None` | Stop after this number of seconds. Checked at the end of every generation. |
 | `stop_score` | `None` | Stop when the best score reaches this value (one value per objective for several objectives). |
-| `n_jobs` | `1` | Parallel processes to evaluate the objective. `-1` uses every CPU core. |
-| `max_evaluations` | `None` | Keyword only. Stop after the first generation in which the objective has been called this many times; the run may exceed it by at most one generation. |
+| `n_jobs` | `1` | Parallel processes to evaluate the objective. `-1` uses every CPU core. On macOS and Windows the objective must be picklable (a module-level function, no lambdas); on Linux processes are forked and any callable works. |
+| `max_evaluations` | `None` | Keyword only. Stop after the first generation in which the objective has been called this many times; the run may exceed it by at most one generation. A generation with no new genome to evaluate stops the run (`NO NEW SOLUTIONS TO EVALUATE`); this is a heuristic that can end a run early in small discrete spaces without random immigrants. |
 
 At least one of `num_generations`, `timeout`, `stop_score` or `max_evaluations` is required. Returns a `Results`.
 
