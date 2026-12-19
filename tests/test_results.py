@@ -47,7 +47,7 @@ class TestResults(unittest.TestCase):
         archive = ParetoArchive(direction, max_size=10)
         individuals = list()
         for x, fitness in enumerate([(0, 0), (10, 10), (2, 8)]):
-            individual = Individual({'x': None}, None, [x])
+            individual = Individual({'x': None}, [x])
             individual.fitness = fitness
             individuals.append(individual)
         archive.update(individuals, 0)

@@ -26,7 +26,7 @@ class Crossover:
             genomes = self._uniform(parent_1.genome, parent_2.genome, rng)
         else:
             genomes = self._n_point(parent_1.genome, parent_2.genome, rng)
-        return tuple(Individual(parent_1.params, parent_1.objective, genome) for genome in genomes)
+        return tuple(Individual(parent_1.params, genome) for genome in genomes)
 
     def _n_point(self, genome_1: list, genome_2: list, rng: np.random.Generator) -> Tuple[List, List]:
         # Distinct cut points in 1..n-1, so every segment has at least one gene. Segments alternate parents.

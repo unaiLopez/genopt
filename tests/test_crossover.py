@@ -6,7 +6,7 @@ from genopt.individual import Individual
 
 
 def make_individual(genome, fitness=None):
-    individual = Individual({f'p{i}': None for i in range(len(genome))}, None, list(genome))
+    individual = Individual({f'p{i}': None for i in range(len(genome))}, list(genome))
     individual.fitness = fitness
     return individual
 

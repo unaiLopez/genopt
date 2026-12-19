@@ -63,6 +63,9 @@ if __name__ == '__main__':
   satisfied stops the optimization.
 - `n_jobs=-1` evaluates individuals on every CPU core. The objective must then be defined at module level and the
   optimization started inside `if __name__ == '__main__':`.
+- The objective is called once per distinct genome (elite individuals are never re-evaluated). If your objective is
+  noisy, create the optimizer with `cache_size=0` so repeated genomes are measured again. See
+  [Evaluation](how-it-works.md#evaluation).
 - `random_state` makes the optimization reproducible.
 
 ## 5. Read the results

@@ -14,6 +14,14 @@ All notable changes to genopt are documented here. The format follows [Keep a Ch
   call draws from its own `numpy.random.Generator`, so optimizations are reproducible and independent of each other.
   Results for a given seed differ from previous versions.
 
+### Fixed
+- The objective is no longer called again for elite individuals, survivors or genomes that were already evaluated:
+  a bounded cache (`cache_size`, default 100 000 genomes; `0` disables it, e.g. for noisy objectives) remembers the
+  scores, duplicates inside a generation are evaluated once and `n_jobs > 1` creates one process pool per
+  `optimize()` call instead of one per generation. With `max_evaluations`, the run stops when the search space is
+  exhausted.
+- `Individual` no longer stores the objective (`Individual(params, genome)`, `Individual.random(params, rng)`).
+
 ### Added
 - `genopt.benchmark`: a reproducible benchmark with 82 problems (unimodal, multimodal, classic, integer, mixed,
   combinatorial and multi-objective) run with `python -m genopt.benchmark`. CI fails when the score drops below

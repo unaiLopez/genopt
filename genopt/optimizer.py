@@ -2,9 +2,9 @@ import math
 import time
 import numpy as np
 
-from multiprocessing import Pool, cpu_count
 from typing import Callable, List, Optional, Tuple, Union
 from genopt.crossover import Crossover
+from genopt.evaluation import EvaluationCache, Evaluator, genome_key
 from genopt.individual import Individual
 from genopt.mutation import Mutation
 from genopt.pareto import ParetoArchive, pareto_order, to_minimization_space
@@ -25,12 +25,15 @@ class GeneticOptimizer:
     def __init__(self, params: dict, num_population: int = 100, selection_rate: float = 0.5, selection_type: str = 'roulette',
                  tournament_size: int = 5, crossover_type: str = 'one-point', mutation_type: str = 'single-gene',
                  prob_mutation: float = 0.1, elite_rate: float = 0.1, verbose: int = 1,
-                 random_state: Union[int, np.random.Generator, None] = None):
+                 random_state: Union[int, np.random.Generator, None] = None, *, cache_size: int = 100_000):
         if not _is_positive_integer(num_population):
             raise ValueError(f'num_population must be a positive integer. Got {num_population}.')
         for name, rate in [('selection_rate', selection_rate), ('prob_mutation', prob_mutation), ('elite_rate', elite_rate)]:
             if isinstance(rate, bool) or not isinstance(rate, (int, float)) or not 0 <= rate <= 1:
                 raise ValueError(f'{name} must be a number between 0 and 1. Got {rate}.')
+
+        if not isinstance(cache_size, (int, np.integer)) or isinstance(cache_size, bool) or cache_size < 0:
+            raise ValueError(f'cache_size must be a non negative integer. Got {cache_size}.')
 
         validate_params(params)
         self.params = params
@@ -47,7 +50,7 @@ class GeneticOptimizer:
         _validate_random_state(random_state)
         self.random_state = random_state
         self.results = Results()
-        self.history_genomes = set()
+        self.cache_size = cache_size
         self.num_evaluations = 0
 
     def optimize(self, objective: Callable[[dict], Union[Score, Tuple[Score, ...]]], direction: Direction,
@@ -60,52 +63,59 @@ class GeneticOptimizer:
 
         `max_evaluations` stops after the first generation in which the objective has been called that many times
         (or more), so the run may exceed it by at most one generation.
+
+        The objective is called once per distinct genome: elite individuals are never re-evaluated and the last
+        `cache_size` evaluated genomes are remembered. Use `cache_size=0` for noisy objectives.
         """
         _validate_optimize_arguments(direction, score_names, num_generations, timeout, stop_score, max_evaluations)
         multiple_objectives = isinstance(direction, list)
         weights = resolve_weights(weights, len(direction)) if multiple_objectives else None
         archive = ParetoArchive(direction, max_size=self.num_population) if multiple_objectives else None
-        self.history_genomes = set()
         self.num_evaluations = 0
         rng = np.random.default_rng(self.random_state)
         start_time = time.time()
         best_per_generation = list()
 
-        # Generation 0 is the initial random population.
-        generation = 0
-        population = self._evaluate(self._random_individuals(self.num_population, objective, rng), n_jobs)
-        population = self._sort(population, direction)
-        while True:
-            if archive is None:
-                best_individual, best_score = population[0].get_name_genome_genes(), population[0].fitness
-            else:
-                archive.update(population, generation)
-                best_individual, best_score = archive.best(weights)
-            best_per_generation.append((generation, best_individual, best_score))
-            if self.verbose >= 1:
-                logger.info(f'THE BEST SOLUTION IN GENERATION {generation} IS {best_individual} WITH A SCORE OF {best_score}')
-
-            stop_reasons = [reason for reason, is_satisfied in [
-                ('TIMEOUT STOP CRITERIA SATISFIED.', timeout is not None and time.time() - start_time >= timeout),
-                ('SCORE STOP CRITERIA SATISFIED.', stop_score is not None and _reaches(best_score, stop_score, direction)),
-                ('NUM GENERATIONS CRITERIA SATISFIED.', num_generations is not None and generation >= num_generations - 1),
-                ('MAX EVALUATIONS CRITERIA SATISFIED.', max_evaluations is not None and self.num_evaluations >= max_evaluations),
-            ] if is_satisfied]
-            if stop_reasons:
+        with Evaluator(objective, n_jobs, EvaluationCache(self.cache_size)) as evaluator:
+            # Generation 0 is the initial random population.
+            generation = 0
+            evaluations_before = 0
+            population = self._sort(evaluator.evaluate(self._random_individuals(self.num_population, rng, evaluator.cache)), direction)
+            while True:
+                if archive is None:
+                    best_individual, best_score = population[0].get_name_genome_genes(), population[0].fitness
+                else:
+                    archive.update(population, generation)
+                    best_individual, best_score = archive.best(weights)
+                best_per_generation.append((generation, best_individual, best_score))
                 if self.verbose >= 1:
-                    for message in stop_reasons + ['STOPPING OPTIMIZATION...']:
-                        logger.info(message)
-                break
+                    logger.info(f'THE BEST SOLUTION IN GENERATION {generation} IS {best_individual} WITH A SCORE OF {best_score}')
 
-            generation += 1
-            population = self._next_generation(population, objective, direction, n_jobs, rng, keep_previous=multiple_objectives)
+                stop_reasons = [reason for reason, is_satisfied in [
+                    ('TIMEOUT STOP CRITERIA SATISFIED.', timeout is not None and time.time() - start_time >= timeout),
+                    ('SCORE STOP CRITERIA SATISFIED.', stop_score is not None and _reaches(best_score, stop_score, direction)),
+                    ('NUM GENERATIONS CRITERIA SATISFIED.', num_generations is not None and generation >= num_generations - 1),
+                    ('MAX EVALUATIONS CRITERIA SATISFIED.', max_evaluations is not None and evaluator.num_evaluations >= max_evaluations),
+                    # Without new genomes the evaluation count can no longer grow: the search space is exhausted.
+                    ('SEARCH SPACE EXHAUSTED.', max_evaluations is not None and generation > 0 and evaluator.num_evaluations == evaluations_before),
+                ] if is_satisfied]
+                if stop_reasons:
+                    if self.verbose >= 1:
+                        for message in stop_reasons + ['STOPPING OPTIMIZATION...']:
+                            logger.info(message)
+                    break
+
+                generation += 1
+                evaluations_before = evaluator.num_evaluations
+                population = self._next_generation(population, direction, evaluator, rng, keep_previous=multiple_objectives)
+        self.num_evaluations = evaluator.num_evaluations
 
         last_generation = [(generation, individual.get_name_genome_genes(), individual.fitness) for individual in population]
         self.results = build_results(best_per_generation, last_generation, direction, score_names,
                                      format_duration(time.time() - start_time), archive, weights, self.num_evaluations)
         return self.results
 
-    def _next_generation(self, population: List[Individual], objective: Callable, direction: Direction, n_jobs: int,
+    def _next_generation(self, population: List[Individual], direction: Direction, evaluator: Evaluator,
                          rng: np.random.Generator, keep_previous: bool) -> List[Individual]:
         """Elite + mutated children of the selected parents + new random individuals up to num_population."""
         elite = population[:math.ceil(len(population) * self.elite_rate)]
@@ -116,37 +126,30 @@ class GeneticOptimizer:
         for parent_1, parent_2 in self.selection.select(population, number_of_pairs, rng):
             for child in self.crossover.crossover(parent_1, parent_2, rng):
                 child = self.mutation.mutate(child, rng)
-                self.history_genomes.add(tuple(child.genome))
                 children.append(child)
 
         new_population = children + elite
-        new_population += self._random_individuals(self.num_population - len(new_population), objective, rng)
-        new_population = self._evaluate(new_population, n_jobs)
-        if keep_previous:
-            # NSGA-II survival: the best individuals of the previous and the new population survive.
-            new_population = list({tuple(individual.genome): individual for individual in population + new_population}.values())
-        return self._sort(new_population, direction)[:self.num_population]
-
-    def _random_individuals(self, count: int, objective: Callable, rng: np.random.Generator) -> List[Individual]:
-        """Random individuals avoiding genomes seen before (a few attempts, so small search spaces still work)."""
-        individuals = list()
-        for _ in range(count):
-            for _ in range(MAX_ATTEMPTS_PER_INDIVIDUAL):
-                individual = Individual.random(self.params, objective, rng)
-                if tuple(individual.genome) not in self.history_genomes:
-                    break
-            self.history_genomes.add(tuple(individual.genome))
-            individuals.append(individual)
-        return individuals
-
-    def _evaluate(self, individuals: List[Individual], n_jobs: int) -> List[Individual]:
+        new_population += self._random_individuals(self.num_population - len(new_population), rng, evaluator.cache)
         if self.verbose > 1:
             logger.info('Calculating population fitness...')
-        self.num_evaluations += len(individuals)
-        if n_jobs == 1:
-            return [_calculate_fitness(individual) for individual in individuals]
-        with Pool(cpu_count() if n_jobs == -1 else n_jobs) as pool:
-            return pool.map(_calculate_fitness, individuals)
+        new_population = evaluator.evaluate(new_population)
+        if keep_previous:
+            # NSGA-II survival: the best individuals of the previous and the new population survive.
+            new_population = list({genome_key(individual.genome): individual for individual in population + new_population}.values())
+        return self._sort(new_population, direction)[:self.num_population]
+
+    def _random_individuals(self, count: int, rng: np.random.Generator, cache: EvaluationCache) -> List[Individual]:
+        """Random individuals avoiding evaluated genomes (a few attempts, so small search spaces still work)."""
+        individuals, keys = list(), set()
+        for _ in range(count):
+            for _ in range(MAX_ATTEMPTS_PER_INDIVIDUAL):
+                individual = Individual.random(self.params, rng)
+                key = genome_key(individual.genome)
+                if key not in cache and key not in keys:
+                    break
+            keys.add(key)
+            individuals.append(individual)
+        return individuals
 
     @staticmethod
     def _sort(population: List[Individual], direction: Direction) -> List[Individual]:
@@ -158,11 +161,6 @@ class GeneticOptimizer:
                 raise ValueError('The objective must return one value per direction.')
         scores = to_minimization_space([individual.fitness for individual in population], direction)
         return [population[i] for i in pareto_order(scores)]
-
-
-def _calculate_fitness(individual: Individual) -> Individual:
-    individual.calculate_fitness()
-    return individual
 
 
 def _reaches(score, stop_score, direction: Direction) -> bool:

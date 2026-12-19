@@ -28,6 +28,7 @@ GeneticOptimizer(params, num_population=100, selection_rate=0.5, selection_type=
 | `prob_mutation` | `0.1` | Probability that a child mutates, between 0 and 1. |
 | `elite_rate` | `0.1` | Share of the best individuals that survive unchanged, between 0 and 1. |
 | `verbose` | `1` | `0` silent, `1` logs the best solution of every generation, `2` also logs every step. |
+| `cache_size` | `100_000` | Keyword only. Number of evaluated genomes remembered so the objective is never called twice for the same genome. `0` disables the cache (use it for noisy objectives). See [Evaluation](how-it-works.md#evaluation). |
 | `random_state` | `None` | Integer seed (every `optimize()` call is reproducible) or a `numpy.random.Generator` (used as is, so successive calls differ). Never touches the global random state of Python or NumPy. |
 
 Invalid arguments raise a `ValueError`.
@@ -60,7 +61,7 @@ At least one of `num_generations`, `timeout`, `stop_score` or `max_evaluations` 
 | `best_score` | Best score found (a tuple for several objectives). |
 | `best_individual` | Params of the best solution. |
 | `execution_time` | Duration of the optimization, e.g. `'0 hours 01 minutes 12.304512 seconds'`. |
-| `num_evaluations` | Number of calls made to the objective. |
+| `num_evaluations` | Number of calls made to the objective (each distinct genome is evaluated once while it is cached). |
 | `best_per_generation_dataframe` | Best solution of every generation, from best to worst. The index is the generation. |
 | `last_generation_individuals_dataframe` | Every individual of the last generation, from best to worst. |
 | `pareto_front_dataframe` | Several objectives only: the Pareto front found, from the best to the worst compromise. |
