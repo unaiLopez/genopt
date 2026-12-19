@@ -133,6 +133,7 @@ class GeneticOptimizer:
                                      None if top_solutions is None else top_solutions.solutions())
         self.results.history_dataframe = history_dataframe(records, direction, score_names)
         self.results.genealogy, self.results.best_id = genealogy, best_id
+        self.results.log_params = [name for name, param in self.params.items() if isinstance(param, dict) and param.get('log')]
         return self.results
 
     def _next_generation(self, population: List[Individual], direction: Direction, evaluator: Evaluator,

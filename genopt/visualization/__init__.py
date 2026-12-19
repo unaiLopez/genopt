@@ -11,7 +11,7 @@ try:
 except ImportError as error:  # pragma: no cover - exercised with a blocked import in the tests
     raise ImportError('genopt.visualization needs plotly: pip install genopt[plot]') from error
 
-from typing import Dict, List, Optional
+from typing import List, Optional
 
 from genopt.results import Results
 from genopt.visualization.convergence import convergence
@@ -26,14 +26,12 @@ __all__ = ['Visualizer']
 class Visualizer:
     """
     Figures of the `Results` of an optimization. Every method returns a `plotly.graph_objects.Figure`.
-    `params` (the search space given to the optimizer) is optional: it only lets the figures know which params are on a log scale.
     """
 
-    def __init__(self, results: Results, params: Optional[Dict[str, dict]] = None):
+    def __init__(self, results: Results):
         if results.history_dataframe.empty:
             raise ValueError('The results are empty: run an optimization first.')
         self.results = results
-        self.params = params
 
     @property
     def is_multiple_objective(self) -> bool:
@@ -49,7 +47,7 @@ class Visualizer:
 
     def parameter_evolution(self, title: Optional[str] = None) -> go.Figure:
         """One small chart per param (up to 12) with its value in the best solution, generation by generation."""
-        return parameter_evolution(self.results, self.params, title)
+        return parameter_evolution(self.results, title)
 
     def evolution_tree(self, animate: bool = True, title: Optional[str] = None) -> go.Figure:
         """Ancestry of the chosen solution. With `animate`, a play button and a slider reveal it generation by generation."""

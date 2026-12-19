@@ -13,7 +13,7 @@ from genopt import GeneticOptimizer
 from genopt.visualization import Visualizer
 
 results = GeneticOptimizer(params, num_population=100).optimize(objective, 'minimize', num_generations=100)
-viz = Visualizer(results, params)      # `params` is optional: it marks the log-scale params
+viz = Visualizer(results)
 viz.convergence().show()
 viz.report('report.html')
 ```
@@ -48,7 +48,7 @@ Hover a solution to read its scores, its generation and its genes.
 
 `viz.parameter_evolution()` has one small chart per param (up to 12) with the value in the best solution found so far,
 generation by generation. It shows which params settle early and which keep moving. Categorical params get a categorical
-axis, log-scale params (pass `params` to the `Visualizer`) a log axis.
+axis, log-scale params (`Results.log_params`) a log axis.
 
 ![Parameter evolution](images/parameter_evolution.png)
 

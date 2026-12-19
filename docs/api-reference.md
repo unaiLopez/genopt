@@ -70,6 +70,7 @@ At least one of `num_generations`, `timeout`, `stop_score` or `max_evaluations` 
 | `direction` | What was optimized: `'minimize'`, `'maximize'` or one direction per objective. |
 | `score_names` | Names of the score columns (always a list, `['best_score']` when no names were given). |
 | `genealogy` | The family tree of the solutions (`None` for an empty `Results`). `genealogy.ancestors(best_id)` returns a list of `Node` tuples (`id`, `parents`, `generation`, `origin`, `fitness` and `genes`, a dict by param name), oldest first, ending with the solution itself. `origin` is `'random'`, `'crossover'` or `'mutation'`; `parents` are the ids of the two parents (empty for random individuals) and `generation` is the birth generation. |
+| `log_params` | Names of the params searched in log scale (empty list when there are none). |
 | `best_id` | Id of the best solution in the `genealogy` (`None` for an empty `Results`). |
 
 The solution tables have a `generation` column, one column per score and one column per param. They are bounded for
@@ -83,8 +84,7 @@ including the first and the last one.
 from genopt.visualization import Visualizer   # pip install genopt[plot]
 ```
 
-`Visualizer(results, params=None)` draws a `Results`. `params` is the search space given to the optimizer and is optional:
-it only tells `parameter_evolution()` which params are on a log scale. It raises `ValueError` for an empty `Results` and
+`Visualizer(results)` draws a `Results`. It raises `ValueError` for an empty `Results` and
 `ImportError` (`pip install genopt[plot]`) when plotly is missing. Every method returns a `plotly.graph_objects.Figure`
 and accepts `title: str | None = None`. See [Visualization](visualization.md).
 

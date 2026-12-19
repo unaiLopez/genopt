@@ -79,7 +79,7 @@ def screenshot(page: str, name: str, height: int, folder: str) -> None:
 
 
 def main(review: bool) -> None:
-    single = Visualizer(optimize(shifted_sphere, 'minimize', 80, space(extra=True)), space(extra=True))
+    single = Visualizer(optimize(shifted_sphere, 'minimize', 80, space(extra=True)))
     params_zdt = space()
     zdt = Visualizer(optimize(zdt1, ['minimize', 'minimize'], 80, params_zdt, weights=[0.5, 0.5], score_names=['f1', 'f2']))
     sphere = Visualizer(optimize(dtlz2(3), ['minimize'] * 3, 80, params_zdt, weights=[1 / 3] * 3, score_names=['f1', 'f2', 'f3']))
