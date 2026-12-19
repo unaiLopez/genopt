@@ -160,6 +160,12 @@ class TestParetoArchive(unittest.TestCase):
         archive.update([make_individual(9, (4, 4))], 1)
         self.assertEqual(len(archive.ids), len(archive))
 
+    def test_best_id_requires_a_call_to_best(self):
+        archive = ParetoArchive(['minimize', 'minimize'], max_size=10)
+        archive.update([make_individual(0, (1, 1))], 0)
+        with self.assertRaises(RuntimeError):
+            archive.best_id
+
     def test_hard_cap_drops_protection_except_for_the_current_best(self):
         archive = ParetoArchive(['minimize', 'minimize'], max_size=2)
         self.assertEqual(archive.hard_cap, 4)

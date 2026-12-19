@@ -146,7 +146,9 @@ class ParetoArchive:
 
     @property
     def best_id(self) -> int:
-        """Id of the solution returned by the last call of best()."""
+        """Id of the solution returned by the last call of best(). Raises if best() was not called since the last update."""
+        if not self._is_best.any():
+            raise RuntimeError('best() must be called before best_id: no best solution is selected.')
         return self.ids[int(np.argmax(self._is_best))]
 
     def weighted_scores(self, scores: np.ndarray, weights: List[float]) -> np.ndarray:
