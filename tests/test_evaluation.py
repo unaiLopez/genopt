@@ -3,7 +3,7 @@ from unittest import mock
 import numpy as np
 import pytest
 
-from genopt import GeneticOptimizer
+from genopt import GeneticOptimizer, evaluation
 from genopt.evaluation import EvaluationCache, Evaluator, genome_key
 from genopt.individual import Individual
 
@@ -181,7 +181,7 @@ def test_invalid_cache_size_fails(cache_size):
 
 
 def test_one_pool_per_run_and_lambda_objectives_work():
-    with mock.patch('genopt.evaluation.Pool', wraps=__import__('multiprocessing').Pool) as pool:
+    with mock.patch('genopt.evaluation._create_pool', wraps=evaluation._create_pool) as pool:
         optimizer = GeneticOptimizer({'x': list(range(100)), 'y': [0, 1]}, num_population=10, verbose=0, random_state=0)
         results = optimizer.optimize(lambda genes: (genes['x'] - 50) ** 2 + genes['y'], 'minimize', num_generations=4, n_jobs=2)
     assert pool.call_count == 1

@@ -47,7 +47,8 @@ jobs:
       - run: python -m pytest tests -v
 
   benchmark:
-    # Fails when the score of the full benchmark drops below the committed baseline. See docs/benchmark.md.
+    # The speed baseline was not measured on this runner, so the speed tolerance is 1.0 until it is replaced
+    # (see docs/benchmark.md, "Speed"). Fails when the score of the full benchmark drops below the committed baseline. See docs/benchmark.md.
     runs-on: ubuntu-latest
     needs: test
     steps:
@@ -58,7 +59,7 @@ jobs:
           cache: pip
       - run: pip install -e .
       - name: Run the benchmark and compare it with the baseline
-        run: python -m genopt.benchmark --suite full --jobs 4 --compare docs/benchmark/baseline.json --output results.json --markdown benchmark-report.md
+        run: python -m genopt.benchmark --suite full --jobs 4 --compare docs/benchmark/baseline.json --speed-tolerance 1.0 --output results.json --markdown benchmark-report.md
       - name: Publish the report in the job summary
         if: always()
         run: '[ ! -f benchmark-report.md ] || cat benchmark-report.md >> "$GITHUB_STEP_SUMMARY"'

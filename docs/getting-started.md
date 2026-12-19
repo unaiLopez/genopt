@@ -70,10 +70,12 @@ if __name__ == '__main__':
 ```
 
 - `direction` is `'minimize'` or `'maximize'`.
-- At least one stop criterion is required: `num_generations`, `timeout` (seconds), `stop_score` and/or `max_evaluations` (calls to the objective). The first one
+- At least one stop criterion is required: `num_generations`, `timeout` (seconds), `stop_score` and/or `max_evaluations` (calls to the objective; the `NO NEW SOLUTIONS TO EVALUATE` stop is a heuristic that can end a run early in small discrete
+  spaces without random immigrants). The first one
   satisfied stops the optimization.
 - `n_jobs=-1` evaluates individuals on every CPU core. The objective must then be defined at module level and the
-  optimization started inside `if __name__ == '__main__':`.
+  optimization started inside `if __name__ == '__main__':`. On Linux the processes are forked, so lambdas and closures
+  work too; on macOS and Windows the objective is pickled, so it must be a module-level function.
 - The objective is called once per distinct genome (elite individuals are never re-evaluated). If your objective is
   noisy, create the optimizer with `cache_size=0` so repeated genomes are measured again. See
   [Evaluation](how-it-works.md#evaluation).

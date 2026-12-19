@@ -62,7 +62,10 @@ def _quality(nodes: Sequence[Node], results: Results) -> Dict[int, float]:
     scores = np.array([node.fitness for node in nodes], dtype=float).reshape(len(nodes), -1) * sign
     scores = np.where(np.isnan(scores), -np.inf, scores)
     finite = np.where(np.isfinite(scores), scores, np.nan)
-    low, high = np.nanmin(finite, axis=0, initial=np.inf), np.nanmax(finite, axis=0, initial=-np.inf)
+    valid = np.isfinite(finite)
+    low = np.where(valid, finite, np.inf).min(axis=0)  # a column without any finite value stays at +-inf ...
+    high = np.where(valid, finite, -np.inf).max(axis=0)
+    low, high = np.where(valid.any(axis=0), low, 0.0), np.where(valid.any(axis=0), high, 0.0)  # ... so use 0 instead
     span = np.where(high > low, high - low, 1.0)
     scaled = np.where(np.isfinite(scores), (scores - low) / span, -1.0)
     return dict(zip((node.id for node in nodes), scaled.mean(axis=1)))
