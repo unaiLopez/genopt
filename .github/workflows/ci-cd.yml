@@ -59,7 +59,7 @@ jobs:
           cache: pip
       - run: pip install -e .
       - name: Run the benchmark and compare it with the baseline
-        run: python -m genopt.benchmark --suite full --jobs 4 --compare docs/benchmark/baseline.json --speed-tolerance 1.0 --output results.json --markdown benchmark-report.md
+        run: python -m genopt.benchmark --suite full --jobs 4 --compare docs/benchmark/baseline.json --speed-tolerance 0.5 --output results.json --markdown benchmark-report.md
       - name: Publish the report in the job summary
         if: always()
         run: '[ ! -f benchmark-report.md ] || cat benchmark-report.md >> "$GITHUB_STEP_SUMMARY"'
