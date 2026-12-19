@@ -77,6 +77,25 @@ long runs: with more than 10 000 generations (fewer with many params, see [How i
 `history_dataframe` and `best_per_generation_dataframe` keep an evenly spread subset of the generations, always
 including the first and the last one.
 
+## `Visualizer`
+
+```python
+from genopt.visualization import Visualizer   # pip install genopt[plot]
+```
+
+`Visualizer(results, params=None)` draws a `Results`. `params` is the search space given to the optimizer and is optional:
+it only tells `parameter_evolution()` which params are on a log scale. It raises `ValueError` for an empty `Results` and
+`ImportError` (`pip install genopt[plot]`) when plotly is missing. Every method returns a `plotly.graph_objects.Figure`
+and accepts `title: str | None = None`. See [Visualization](visualization.md).
+
+| Method | Description |
+|---|---|
+| `convergence(x='generation')` | Best score so far, population median and middle half. `x` is `'generation'` or `'evaluations'`. One panel per objective. |
+| `pareto_front()` | Non dominated solutions: scatter for 2 objectives, 3D scatter for 3, parallel coordinates for more. `ValueError` for single objective runs. |
+| `parameter_evolution()` | Params of the best solution per generation (up to 12 params). |
+| `evolution_tree(animate=True)` | Ancestry of the chosen solution (at most 1 500 solutions); with `animate`, play button and slider. |
+| `report(path, plotlyjs='inline')` | Writes one self-contained HTML page with every figure and returns `path`. `plotlyjs='cdn'` loads plotly.js from the CDN instead. |
+
 ## `Parameters`
 
 ```python

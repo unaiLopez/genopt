@@ -21,6 +21,7 @@ equation variables, designs... You describe what can change and what to optimize
 
 ```bash
 pip install genopt
+pip install "genopt[plot]"   # optional: interactive figures (plotly)
 ```
 
 ## Quickstart
@@ -89,15 +90,29 @@ results = optimizer.optimize(
 ```
 
 Genopt ranks solutions by Pareto dominance (as in NSGA-II), so the scale of each objective does not matter and the
-whole front is explored, concave parts included:
+whole front is explored, concave parts included. Each figure below is an interactive plotly chart (colour: generation where each solution was found):
 
 ![Pareto fronts found by genopt](https://raw.githubusercontent.com/unaiLopez/genopt/master/docs/images/pareto_fronts.png)
+
+## Visualization
+
+`Visualizer(results)` draws the convergence, the Pareto front, the params of the best solution and an animated
+evolution tree, and writes everything into one self-contained HTML report ([guide](docs/visualization.md)):
+
+```python
+from genopt.visualization import Visualizer
+
+Visualizer(results).report('report.html')
+```
+
+![Evolution tree of the best solution](https://raw.githubusercontent.com/unaiLopez/genopt/master/docs/images/evolution_tree.png)
 
 ## Documentation
 
 - [Getting started](docs/getting-started.md): search spaces, objectives, stop criteria, parallelism and results.
 - [How it works](docs/how-it-works.md): the genetic algorithm, selection, crossover and mutation.
 - [Multi-objective optimization](docs/multi-objective.md): Pareto fronts and the best compromise.
+- [Visualization](docs/visualization.md): interactive figures and the HTML report.
 - [API reference](docs/api-reference.md): every argument and result.
 - [Benchmark](docs/benchmark.md): 82 reproducible problems that measure every change (`python -m genopt.benchmark`).
 
@@ -115,7 +130,7 @@ whole front is explored, concave parts included:
 ```bash
 pip install -e ".[dev]"
 python -m pytest tests          # or: sh tests/run_tests.sh
-python docs/scripts/make_figures.py   # regenerates the documentation figures (needs matplotlib)
+python docs/scripts/make_figures.py   # regenerates the documentation figures (needs plotly and Node.js with Playwright)
 ```
 
 Every pull request is tested on Python 3.10 to 3.14. Merging to `master` publishes the new version to PyPI: see
