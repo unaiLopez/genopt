@@ -16,6 +16,13 @@ All notable changes to genopt are documented here. The format follows [Keep a Ch
   no tweening (no stray point in the corner), so a long run's report is about 7 MB instead of 20 MB.
 
 ### Changed
+- The benchmark reports a **score from 0 to 100** (`100 * min(digits, 8) / 8`: 0 = a random point, every +12.5 points
+  is an error 10× smaller, 100 = solved) with 95 % bootstrap confidence intervals over the seeds (2 000 replicates,
+  deterministic) for every problem, category and the suite, a text barplot in the markdown report and a figure
+  (`--figure PATH.html`, `docs/images/benchmark.png`). The optimizer and the accuracy are unchanged: the baseline is
+  still 3.614 digits, now 45.2 / 100 (first baseline: 36.5 on 82 problems). `--tolerance` is now in points (default 0.25,
+  the former 0.02 digits). `baseline.json` and `results.json` store the per-seed digits (`seeds`); old baselines
+  can still be compared by their means. See `docs/benchmark.md`.
 - The new default `crossover_type='sbx'` and the per-run random generator change the results for the same seed
   compared with 0.10.
 - Parallel evaluation (`n_jobs`) forks the worker processes on Linux (Python 3.14 would otherwise pickle the objective);

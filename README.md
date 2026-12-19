@@ -21,7 +21,7 @@ equation variables, designs... You describe what can change and what to optimize
 - **Practical**: parallel evaluation, reproducible runs (own random generator, the global one is never touched) and stop
   criteria by generations, evaluations, time or score.
 - **Safe for long runs**: every structure that grows with the run (cache, history, genealogy, archive) is bounded.
-- **Benchmark-driven**: 103 reproducible problems measure accuracy and speed; CI rejects any change that makes genopt worse.
+- **Benchmark-driven**: 103 reproducible problems score accuracy from 0 to 100 and measure speed; CI rejects any change that makes genopt worse.
 - **Results as dataframes**: the best solution, its evolution and the last population, ready to analyze.
 
 ## Installation
@@ -117,22 +117,29 @@ Visualizer(results).report('report.html')
 ## Benchmark
 
 `python -m genopt.benchmark` runs the default optimizer on 103 problems (unimodal, multimodal, low-dimensional, integer,
-mixed, combinatorial, log-scale, multi-objective and up to 1 000 dimensions) and scores each run in digits of precision
-(0 to 8; random search gets 1.39). The committed baseline of this version, with the scores of the first baseline (before
-the operator and evaluation improvements; some categories gained problems since, so the comparison is approximate):
+mixed, combinatorial, log-scale, multi-objective and up to 1 000 dimensions) and gives a **score from 0 to 100**: 0 is no
+better than a random point, every +12.5 points is an error 10× smaller and 100 is solved. The committed baseline of this version:
 
-| Category | Before | Now | Random search |
-|---|---:|---:|---:|
-| unimodal | 4.31 | 5.38 | 3.25 |
-| multimodal | 1.75 | 2.30 | 0.98 |
-| low-dimensional | 3.28 | 4.18 | 2.46 |
-| integer | 2.96 | 3.84 | 1.55 |
-| mixed | 2.86 | 5.00 | 1.56 |
-| combinatorial | 4.03 | 5.06 | 0.54 |
-| multi-objective | 1.28 | 1.80 | 0.36 |
-| log-scale | new | 4.13 | 1.61 |
-| high-dimensional | new | 0.84 | 0.15 |
-| **Overall** | **2.92** (82 problems) | **3.61** (103 problems) | 1.39 |
+![genopt benchmark score per category](https://raw.githubusercontent.com/unaiLopez/genopt/master/docs/images/benchmark.png)
+
+**Suite score: 45.2 / 100** (95 % interval over the seeds [44.0, 46.3]; random search with the same budget: 17.3).
+
+| Category | genopt score [95 % CI] | Random search |
+|---|---:|---:|
+| unimodal | 67.2 [66.6, 67.8] | 40.7 |
+| combinatorial | 63.3 [58.1, 68.5] | 6.7 |
+| mixed | 62.5 [55.6, 70.3] | 19.5 |
+| low-dimensional | 52.3 [50.8, 53.7] | 30.8 |
+| log-scale | 51.6 [49.5, 53.8] | 20.1 |
+| integer | 48.0 [42.9, 52.1] | 19.4 |
+| multimodal | 28.7 [28.0, 29.5] | 12.2 |
+| multi-objective | 22.5 [22.2, 22.9] | 4.6 |
+| high-dimensional | 10.5 [7.6, 12.1] | 1.9 |
+
+Before the operator and evaluation improvements of this release, the first baseline scored 36.5 on 82 problems
+(per category: unimodal 53.9, multimodal 21.9, low-dimensional 41.0, integer 37.0, mixed 35.8, combinatorial 50.4,
+multi-objective 16.0; log-scale and high-dimensional did not exist). Some categories gained problems since, so the
+comparison is approximate.
 
 Details, speed measurements and the full per-problem table: [benchmark](docs/benchmark.md) and
 [latest results](docs/benchmark-results.md).

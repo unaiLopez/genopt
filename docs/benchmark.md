@@ -33,8 +33,30 @@ the bi-objective knapsack by enumerating its 2^15 subsets (all computed once per
 
 ## Metric
 
-Every run is turned into one scale-free number, the **quality**: the digits of precision, `clip(-log10(max(regret, 1e-8)), 0, 8)`.
-A regret of 1 (as bad as a typical random point) scores 0, a regret of 1e-3 scores 3 and an exact solution scores 8.
+Every run is turned into a **score from 0 to 100**, like the benchmarks of language models:
+
+| Score | Meaning |
+|---:|---|
+| 0 | no better than a random point (error as large as a typical random point's) |
+| 12.5 | error 10× smaller than a random point's |
+| 25 | error 100× smaller |
+| 50 | error 10⁻⁴ of a random point's |
+| 75 | error 10⁻⁶ |
+| 100 | solved (error 10⁻⁸ or exact) |
+
+Every +12.5 points is an error 10× smaller. Random search is **not** 0: it is a random point *chosen as the best of the
+whole budget*, which is much better than a typical random point (about 17 overall). That is why the figure shows a
+"random search" marker on every bar: it is the floor genopt has to beat, not the bottom of the scale.
+
+![Benchmark score of genopt per category](images/benchmark.png)
+
+### How it is computed
+
+The score is the **quality** (digits of precision) rescaled: `score = 100 * min(quality, 8) / 8`
+(`genopt.benchmark.metrics.to_score`), where `quality = clip(-log10(max(regret, 1e-8)), 0, 8)`.
+A regret of 1 (as bad as a typical random point) is 0 digits, a regret of 1e-3 is 3 digits (37.5 points) and an exact
+solution is 8 digits (100 points). The raw digits stay the stored unit in the JSON; the 0–100 scale and the intervals are
+computed when the report is built.
 
 * Single objective: `regret = (best - optimum) / (reference - optimum)` in minimization space. `reference` is the
   median of 1 000 random points (seed 0).
@@ -43,14 +65,32 @@ A regret of 1 (as bad as a typical random point) scores 0, a regret of 1e-3 scor
 
 For every problem and seed (0 to 9 in the full suite, 0 to 2 in the quick suite; 0 to 2 for the high-dimensional problems) the benchmark reports:
 
-* **final**: quality of the result returned by `optimize()`;
-* **anytime**: mean quality after 10 %, 25 %, 50 % and 100 % of the budget, which rewards finding good solutions early;
-* **random search**: the final quality of uniform random search with the same budget and seed, the floor to beat.
+* **final**: score of the result returned by `optimize()`;
+* **anytime**: mean score after 10 %, 25 %, 50 % and 100 % of the budget, which rewards finding good solutions early;
+* **random search**: the final score of uniform random search with the same budget and seed, the floor to beat.
 
-The values are averaged over the seeds. The **score of a category** is the mean over its problems, and the **score of the
-suite** is the mean of the category means of the *final* quality. The anytime and random search scores are reported too,
-but only the suite score is gated. The run may exceed the budget by less than one generation, because genopt checks
+The **score of a problem** is the mean over its seeds, the **score of a category** is the mean over its problems, and the
+**score of the suite** is the mean of the category scores of the *final* score. Every category has the same weight on
+purpose: any other weights would be arbitrary and tempt people to tune the benchmark, and the categories differ a lot in
+size (`high-dimensional` has 18 problems, `integer` only 3). The anytime and random search scores are reported too, but
+only the suite score is gated. The run may exceed the budget by less than one generation, because genopt checks
 `max_evaluations` after each generation.
+
+### Confidence intervals
+
+Every score comes with a **95 % confidence interval** (`[low, high]`) from a bootstrap over the seeds
+(`genopt/benchmark/confidence.py`): for every problem its seeds are resampled with replacement (independently per
+problem), the problem, category and suite scores are recomputed, 2 000 times, and the interval is the 2.5 % to 97.5 %
+percentile range. The generator is `np.random.default_rng(0)`, so the intervals are deterministic and part of the
+reproducible output (the JSON stores the final score and the random search score of every seed). A problem with a single
+seed has no interval (`—`), one with identical seeds has a zero-width interval.
+
+Read them honestly:
+
+* The interval reflects the **seed-to-seed variation only**. It says nothing about the choice of problems: a different
+  set of problems would move the score by more than the interval.
+* The `high-dimensional` category has only **3 seeds per problem**, and the bootstrap with n = 3 undercovers, so those
+  intervals (and the suite's, a little) are optimistic.
 
 ## Speed
 
@@ -88,13 +128,16 @@ an accidental O(n²). `--no-speed` skips the measurement.
 pip install -e .
 python -m genopt.benchmark --suite quick                      # about 10 seconds with --jobs 4: problems with up to 10 dimensions, 3 seeds
 python -m genopt.benchmark --suite full --jobs 4              # every problem, 10 seeds, in 4 processes
+python -m genopt.benchmark --suite full --jobs 4 --figure benchmark.html   # also the barplot
 python -m genopt.benchmark --suite full --jobs 4 --compare docs/benchmark/baseline.json \
     --output results.json --markdown report.md                # compare with the baseline
 ```
 
-`--compare` exits with code 1 when `score < baseline score - tolerance` (`--tolerance`, 0.02 by default, which is about
-the noise of 10 seeds). The markdown report has the table of every category with a column of changes against the
-baseline and a PASS / FAIL line. The report ends with the speed table. The JSON has sorted keys, rounded numbers and no timestamps, so `git diff` of two
+`--compare` exits with code 1 when the suite score falls more than `--tolerance` points below the baseline (0.25 points by default,
+about the noise of 10 seeds; the gate ignores the intervals). The markdown report starts with the score and a text barplot of the categories
+(highest first, with the change in points against the baseline), then one table per category and a PASS / FAIL line.
+A change is marked `*` when the baseline score lies outside the new 95 % interval (only if the baseline has per-seed
+data; older baselines are compared by their means). `--figure benchmark.html` writes the barplot (needs `pip install genopt[plot]`). The report ends with the speed table. The JSON has sorted keys, rounded numbers and no timestamps, so `git diff` of two
 baselines shows only real changes.
 
 ## CI
@@ -112,7 +155,7 @@ request, with the new scores in the commit message:
 python -m genopt.benchmark --suite full --jobs 4 --output docs/benchmark/baseline.json --markdown docs/benchmark-results.md
 ```
 
-The latest results are in [benchmark-results.md](benchmark-results.md).
+Then regenerate the image with `python docs/scripts/make_figures.py`. The latest results are in [benchmark-results.md](benchmark-results.md).
 
 ## Adding a problem
 

@@ -19,7 +19,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument('--output', type=Path, help='Write the results as JSON (this is how a baseline is created).')
     parser.add_argument('--compare', type=Path, metavar='BASELINE', help='Compare with a baseline JSON; exit code 1 if the score drops.')
     parser.add_argument('--markdown', type=Path, help='Write the report (with the comparison) as markdown.')
-    parser.add_argument('--tolerance', type=float, default=DEFAULT_TOLERANCE, help='Allowed drop of the suite score.')
+    parser.add_argument('--figure', type=Path, metavar='PATH.html', help='Write the barplot of the scores as an HTML page (needs plotly).')
+    parser.add_argument('--tolerance', type=float, default=DEFAULT_TOLERANCE, help='Allowed drop of the suite score, in points of 0-100.')
     parser.add_argument('--no-speed', action='store_true', help='Skip the speed measurement (it runs sequentially after the accuracy suite).')
     parser.add_argument('--speed-tolerance', type=float, default=DEFAULT_SPEED_TOLERANCE,
                         help='Allowed increase (fraction) of the relative overhead per evaluation.')
@@ -41,6 +42,9 @@ def main(argv: Optional[List[str]] = None) -> int:
         args.output.write_text(to_json(results))
     if args.markdown:
         args.markdown.write_text(report)
+    if args.figure:
+        from genopt.benchmark.figure import from_results
+        from_results(results).write_html(args.figure, include_plotlyjs='cdn')
     print(report)
     accepted = baseline is None or (passes(results, baseline, args.tolerance) and speed_passes(results, baseline, args.speed_tolerance))
     return 0 if accepted else 1

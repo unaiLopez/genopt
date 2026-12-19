@@ -79,11 +79,13 @@ def run(suite: str = 'full', jobs: int = 1, problems: Optional[Sequence[Problem]
         problem_runs = runs[start:start + len(its_seeds)]
         start += len(its_seeds)
         results[problem.name] = {'category': problem.category,
-                                 **{metric: _mean(run_[metric] for run_ in problem_runs) for metric in METRICS}}
+                                 **{metric: _mean(run_[metric] for run_ in problem_runs) for metric in METRICS},
+                                 'seeds': {metric: [run_[metric] for run_ in problem_runs] for metric in SEED_METRICS}}
     return {'version': genopt.__version__, 'suite': suite, 'problems': results, **_aggregate(results)}
 
 
 METRICS = ('final', 'anytime', 'random_search')
+SEED_METRICS = ('final', 'random_search')  # Kept per seed (digits) so the report can bootstrap confidence intervals.
 
 
 def _mean(values) -> float:
