@@ -166,10 +166,7 @@ defaults, `max_evaluations=10_000`, `random_state=0` and a trivial objective: `f
 sequential (never in the process pool), and each case reports the best of 3 repeats. The suite value is the geometric
 mean over the cases. The speed part adds about 10 seconds.
 
-**The committed speed baseline was measured on a development machine, not on the CI runner**, so CI runs with
-`--speed-tolerance 1.0` for now. To fix it: download the `results.json` of the `benchmark-results` artifact of a CI run,
-replace the `speed` section of `docs/benchmark/baseline.json` with the `speed` section of that file, commit it, and remove
-`--speed-tolerance 1.0` from the benchmark job in `.github/workflows/ci-cd.yml` (the default is 0.5).
+**The committed speed baseline was measured on a development machine, not on the CI runner**, so CI allows up to +50 % overhead (`--speed-tolerance 0.5`, the default). The last CI run was +23.3 % on the geometric mean. To fix it: download the `results.json` of the `benchmark-results` artifact of a CI run, replace the `speed` section of `docs/benchmark/baseline.json` with the `speed` section of that file, commit it, and then tighten the tolerance (for example `--speed-tolerance 0.2`) in the benchmark job of `.github/workflows/ci-cd.yml`.
 
 **Speed numbers depend on the machine** (CPU, Python version, load), so the values in `baseline.json` and
 [benchmark-results.md](benchmark-results.md) are only comparable with runs on similar hardware. To compare a laptop
