@@ -15,6 +15,12 @@ All notable changes to genopt are documented here. The format follows [Keep a Ch
   `report(path, title=...)` sets the header of the page. The evolution tree animation has at most 20 frames and
   no tweening (no stray point in the corner), so a long run's report is about 7 MB instead of 20 MB.
 
+- Redesigned benchmark chart (`genopt.benchmark.figure.figure`): problem and seed counts in every row label, one dot per
+  problem, a top axis that explains the scale (remaining error compared with a random point), a legend and footnotes
+  (dagger for categories with fewer than 5 seeds). New speed chart `speed_figure` (`--speed-figure PATH.html`, with the
+  baseline change when `--compare` is used) and a plain-language `description` on every speed case.
+  `python docs/scripts/make_figures.py --benchmark` regenerates `docs/images/benchmark.png` and `benchmark_speed.png`.
+
 ### Changed
 - Documentation: every formula is written in LaTeX (`$...$`, `$$...$$`) and the site renders it with MathJax
   (`pymdownx.arithmatex`); the benchmark report prints its formulas in LaTeX too.

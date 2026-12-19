@@ -3,7 +3,7 @@ Generates the figures of the documentation: interactive HTML pages and PNG scree
 
     pip install genopt[plot]                       # plotly
     python docs/scripts/make_figures.py            # needs Node.js with Playwright + Chromium (set NODE_PATH if needed)
-    python docs/scripts/make_figures.py benchmark  # only the benchmark barplot (docs/images/benchmark.png, from docs/benchmark/baseline.json)
+    python docs/scripts/make_figures.py --benchmark  # only docs/images/benchmark.png and benchmark_speed.png, from docs/benchmark/baseline.json
     python docs/scripts/make_figures.py --review   # also screenshots every variant (4 objectives, 1 generation...) in a temp folder
 """
 import json
@@ -18,7 +18,8 @@ import plotly.offline
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
 sys.path.insert(0, ROOT)
 from genopt import GeneticOptimizer, Parameters  # noqa: E402
-from genopt.benchmark.figure import from_results  # noqa: E402
+from genopt.benchmark.figure import figure as benchmark_chart, speed_figure  # noqa: E402
+from genopt.benchmark.report import build_report  # noqa: E402
 from genopt.visualization import Visualizer  # noqa: E402
 
 IMAGES = os.path.join(ROOT, 'docs', 'images')
@@ -81,16 +82,17 @@ def screenshot(page: str, name: str, height: int, folder: str) -> None:
     subprocess.run(['node', SCREENSHOT, os.path.abspath(page), os.path.join(folder, f'{name}.png'), str(WIDTH), str(height)], check=True, env=env)
 
 
-def benchmark_figure():
+def benchmark_figures() -> dict:
     with open(os.path.join(ROOT, 'docs', 'benchmark', 'baseline.json'), encoding='utf-8') as file:
-        return from_results(json.load(file))
+        results = json.load(file)
+    return {'benchmark': [benchmark_chart(build_report(results))], 'benchmark_speed': [speed_figure(results)]}
 
 
-def main(review: bool, only: list) -> None:
-    if only == ['benchmark']:
-        figures = {'benchmark': [benchmark_figure()]}
+def main(review: bool, only_benchmark: bool) -> None:
+    if only_benchmark:
         work = tempfile.mkdtemp(prefix='genopt_figures_')
-        screenshot(write_page(work, 'benchmark', figures['benchmark']), 'benchmark', figures['benchmark'][0].layout.height, IMAGES)
+        for name, group in benchmark_figures().items():
+            screenshot(write_page(work, name, group), name, group[0].layout.height, IMAGES)
         print(f'Figure saved in {os.path.abspath(IMAGES)}')
         return
     single = Visualizer(optimize(shifted_sphere, 'minimize', 80, space(extra=True)))
@@ -102,8 +104,8 @@ def main(review: bool, only: list) -> None:
         'pareto_fronts': [zdt.pareto_front(), sphere.pareto_front()],
         'parameter_evolution': [single.parameter_evolution()],
         'evolution_tree': [single.evolution_tree()],
-        'benchmark': [benchmark_figure()],
     }
+    figures.update(benchmark_figures())
     if review:
         many = Visualizer(optimize(dtlz2(4), ['minimize'] * 4, 60, params_zdt, weights=[0.25] * 4))
         one = Visualizer(optimize(shifted_sphere, 'minimize', 1, space(extra=True)))
@@ -121,4 +123,4 @@ def main(review: bool, only: list) -> None:
 
 
 if __name__ == '__main__':
-    main('--review' in sys.argv[1:], [arg for arg in sys.argv[1:] if not arg.startswith('--')])
+    main('--review' in sys.argv[1:], '--benchmark' in sys.argv[1:])
