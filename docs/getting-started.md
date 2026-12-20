@@ -152,4 +152,5 @@ logging.getLogger('genopt').setLevel(logging.WARNING)
 - [How it works](guides/how-it-works.md): the genetic algorithm and its operators.
 - [Multi-objective optimization](guides/multi-objective.md): Pareto fronts and how the best compromise is chosen.
 - [API reference](reference/api.md): every argument and result.
-- [Examples](https://github.com/unaiLopez/genopt/tree/master/examples): equation solving, hyperparameter tuning and feature selection.
+- [Example notebooks](https://github.com/unaiLopez/genopt/tree/master/examples): a first optimization, search spaces,
+  multi-objective optimization, hyperparameter tuning, feature selection and the knapsack problem.

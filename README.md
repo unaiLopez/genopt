@@ -163,12 +163,17 @@ Online: <https://unailopez.github.io/genopt/>.
 
 ## Examples
 
-| Example | Shows |
+Six notebooks, from a first run to real use cases. They use synthetic data only and are saved with their outputs,
+so you can read them on GitHub without running anything.
+
+| Notebook | You will learn |
 |---|---|
-| [Equation solving](examples/equation_solving/equation_solving.py) | Single objective, flexible search space, timeout. |
-| [Multi-objective equation solving](examples/equation_solving/equation_solving_multiobjective.py) | Several objectives, weights and score names. |
-| [Feature selection](examples/feature_selection/feature_selection.py) | Multi-objective: accuracy vs number of features (scikit-learn). |
-| [LightGBM hyperparameter tuning](examples/model_hyperparameter_tuning/lighgbm_cv_hyperparameter_tuning.py) | Cross-validated tuning in parallel (LightGBM, scikit-learn). |
+| [1. Your first optimization](examples/01_first_optimization.ipynb) | Search space, objective, stop criteria, results and the convergence plot. |
+| [2. Search spaces](examples/02_search_spaces.ipynb) | Floats, integers, categories, log scale, fixed lists and constraints. |
+| [3. Multi-objective optimization](examples/03_multi_objective.ipynb) | Pareto fronts and choosing the best compromise with weights. |
+| [4. Hyperparameter tuning](examples/04_hyperparameter_tuning.ipynb) | Tuning a scikit-learn model with cross-validation and a budget of evaluations. |
+| [5. Feature selection](examples/05_feature_selection.ipynb) | Accuracy versus number of features, with binary genes. |
+| [6. Combinatorial optimization](examples/06_knapsack.ipynb) | The knapsack problem, checked against the exact optimum. |
 
 ## Development
 
@@ -177,6 +182,7 @@ pip install -e ".[dev]"
 python -m pytest tests          # or: sh tests/run_tests.sh
 mkdocs serve                    # preview the documentation (pip install -e ".[docs]")
 python scripts/make_figures.py   # regenerates the documentation figures (needs plotly and Node.js with Playwright)
+python scripts/run_notebooks.py  # reruns the example notebooks and saves their outputs (see the script for its needs)
 ```
 
 Every pull request is tested on Python 3.10 to 3.14. Merging to `master` publishes the new version to PyPI: see
