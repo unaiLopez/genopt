@@ -24,5 +24,13 @@ Genetic-algorithm optimizer (`genopt/`), its benchmark (`genopt/benchmark/`), pl
    ```
 4. Commit and push to the feature branch.
 
+## Periodic cleanup
+Every few features and before each release, run `/cleanup`:
+1. List dead, deprecated, duplicated or test-only code.
+2. Write a plan and wait for approval before deleting anything.
+3. Delete, then check that behaviour is identical: the benchmark gives +0.00 on every problem and the notebooks
+   don't change.
+4. Remove every mention of what was deleted from `README.md` and `docs/`.
+
 Skills: `/review-change`, `/cleanup` (periodic sweep), `/write-tests`, `/write-docs` (docs, LaTeX, notebooks,
 figures), `/update-benchmark`.
