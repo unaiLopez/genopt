@@ -75,7 +75,7 @@ Notebooks saved with their outputs, using synthetic or built-in data:
 | [4. Hyperparameter tuning](examples/04_hyperparameter_tuning.ipynb) | A scikit-learn model with a budget of trainings. |
 | [5. Feature selection](examples/05_feature_selection.ipynb) | Accuracy versus number of features. |
 | [6. Knapsack](examples/06_knapsack.ipynb) | A combinatorial problem against its exact optimum. |
-| [7. Neural network](examples/07_neural_network.ipynb) | The smallest accurate network for handwritten digits. |
+| [7. Neural network](examples/07_neural_network.ipynb) | Train the weights of a small network for handwritten digits, without gradients. |
 
 ## Benchmark
 
