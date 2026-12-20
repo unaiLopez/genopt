@@ -8,7 +8,7 @@ Interactive figures of an optimization (`pip install genopt[plot]`).
 """
 try:
     import plotly.graph_objects as go
-except ImportError as error:  # pragma: no cover - exercised with a blocked import in the tests
+except ImportError as error:
     raise ImportError('genopt.visualization needs plotly: pip install genopt[plot]') from error
 
 from typing import List, Optional

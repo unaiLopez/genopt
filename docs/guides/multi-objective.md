@@ -45,11 +45,12 @@ Genopt follows [NSGA-II](https://doi.org/10.1109/4235.996017):
 3. **Archive**: every non-dominated solution found is kept, up to `num_population`; the most crowded go first.
 
 Selection, crossover and mutation are the same as with one objective. Unlike a weighted sum of the objectives, this
-also covers concave fronts such as ZDT2:
+also covers concave fronts, such as the one of DTLZ2 (second figure):
 
-![Pareto fronts found for ZDT1 and ZDT2](../images/pareto_fronts.png)
+![Pareto front found for ZDT1](../images/pareto_front_2d.png)
+![Pareto front found for DTLZ2 with 3 objectives](../images/pareto_front_3d.png)
 
-*5 variables, 100 individuals, 150 generations ([`scripts/make_figures.py`](https://github.com/unaiLopez/genopt/blob/master/scripts/make_figures.py)).*
+*6 variables, 40 individuals, 80 generations ([`scripts/make_figures.py`](https://github.com/unaiLopez/genopt/blob/master/scripts/make_figures.py)).*
 
 ## The best compromise
 

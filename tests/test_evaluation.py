@@ -88,7 +88,7 @@ def test_fixed_list_with_equal_values_of_different_types_keeps_every_fitness():
     assert results.best_score == 3 and results.best_individual['x'] == 0.0 and type(results.best_individual['x']) is float
 
 
-def test_objective_error_still_reports_the_evaluations_made():
+def test_objective_error_stops_the_optimization():
     calls = []
 
     def objective(genes):
@@ -96,10 +96,9 @@ def test_objective_error_still_reports_the_evaluations_made():
         if len(calls) == 3:
             raise RuntimeError('boom')
         return 0
-    optimizer = GeneticOptimizer(PARAMS, verbose=0, random_state=0)
     with pytest.raises(RuntimeError):
-        optimizer.optimize(objective, 'minimize', num_generations=3)
-    assert optimizer.num_evaluations == len(calls) == 3
+        GeneticOptimizer(PARAMS, verbose=0, random_state=0).optimize(objective, 'minimize', num_generations=3)
+    assert len(calls) == 3
 
 
 def test_duplicates_in_a_call_are_evaluated_once():

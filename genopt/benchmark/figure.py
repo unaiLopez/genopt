@@ -6,7 +6,6 @@ import math
 
 from typing import List, Optional, Tuple
 
-from genopt.benchmark.report import build_report
 
 DECADE_TICKS = [0, 25, 50, 75, 100]
 DECADE_LABELS = ['×1', '×10⁻²', '×10⁻⁴', '×10⁻⁶', '×10⁻⁸']  # 12.5 points = one decade.
@@ -35,9 +34,9 @@ def _plural(count: int, word: str) -> str:
     return f'{count} {word}' + ('' if count == 1 else 's')
 
 
-def _group_seeds(problems: List[dict]) -> Optional[Tuple[int, int]]:
-    seeds = [p['n_seeds'] for p in problems if p.get('n_seeds') is not None]
-    return (min(seeds), max(seeds)) if seeds else None
+def _group_seeds(problems: List[dict]) -> Tuple[int, int]:
+    seeds = [p['n_seeds'] for p in problems]
+    return min(seeds), max(seeds)
 
 
 def _jitter(count: int) -> List[float]:
@@ -98,9 +97,8 @@ def figure(report: dict):
         rows = [row for _, row in members[name]]
         seeds = _group_seeds(rows)
         detail = _plural(len(rows), 'problem')
-        if seeds is not None:
-            detail += f' · {seeds[0]} seeds' if seeds[0] == seeds[1] else f' · {seeds[0]}–{seeds[1]} seeds'
-        daggers[name] = seeds is not None and seeds[0] < MIN_SEEDS
+        detail += f' · {seeds[0]} seeds' if seeds[0] == seeds[1] else f' · {seeds[0]}–{seeds[1]} seeds'
+        daggers[name] = seeds[0] < MIN_SEEDS
         ticktext.append(f'<b>{name}</b><br>{_muted(detail)}')
     ticktext.append('<b>ALL</b><br>' + _muted(f'{n_problems} problems · mean of {n_rows} categories'))
     tickvals = list(range(n_rows)) + [total_y]
@@ -264,7 +262,3 @@ def speed_figure(report: dict, baseline: Optional[dict] = None):
                        text=_muted(f'Absolute times depend on the machine. CI compares the value relative to a calibration workload ({calibration_ms:.0f} ms here).', 12))
     return fig
 
-
-def from_results(results: dict):
-    """Convenience: the accuracy figure of a results dict (the JSON of a baseline)."""
-    return figure(build_report(results))

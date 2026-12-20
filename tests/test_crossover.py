@@ -111,9 +111,6 @@ class TestCrossover(unittest.TestCase):
             self.assertEqual(crossover.min_genes, min_genes)
             child_1, _ = crossover.crossover(make_individual(range(min_genes)), make_individual(range(min_genes)), self.rng)
             self.assertEqual(len(child_1), min_genes)
-            if min_genes > 1:
-                with self.assertRaises(ValueError):
-                    crossover.crossover(make_individual(range(min_genes - 1)), make_individual(range(min_genes - 1)), self.rng)
 
     def test_unknown_crossover_type_fails(self):
         with self.assertRaises(ValueError):

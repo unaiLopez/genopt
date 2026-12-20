@@ -124,12 +124,6 @@ class Evaluator:
         return individuals
 
     def _call_objective(self, genes: List[dict]) -> list:
-        if self._pool is None:
-            fitnesses = []
-            for gene in genes:
-                self.num_evaluations += 1  # Counted per call, so the count is right even if the objective raises.
-                fitnesses.append(self.objective(gene))
-            return fitnesses
-        fitnesses = self._pool.map(_call_worker_objective, genes)
+        fitnesses = [self.objective(gene) for gene in genes] if self._pool is None else self._pool.map(_call_worker_objective, genes)
         self.num_evaluations += len(genes)
         return fitnesses

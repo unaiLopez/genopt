@@ -46,28 +46,24 @@ def _entry(means: dict) -> dict:
 def build_report(results: dict) -> dict:
     """
     The 0-100 scores with their 95 % bootstrap intervals (see `confidence.py`), computed from the stored digits:
-    `{'suite': entry, 'categories': {name: entry}, 'problems': {name: entry + 'category'}}`. An entry has `final`,
-    `anytime` and `random_search` (points) and (problems) `n_seeds` (None without per-seed data) and `final_interval` / `random_search_interval`, `(low, high)` or None
-    (one seed, or results without per-seed data such as an old baseline).
+    `{'suite': entry, 'categories': {name: entry}, 'problems': {name: entry + 'category' + 'n_seeds'}}`. An entry has
+    `final`, `anytime` and `random_search` (points) and `final_interval` / `random_search_interval`, `(low, high)` or
+    None for a single seed.
     """
-    problems = {name: {**_entry(row), 'category': row['category'], 'final_interval': None, 'random_search_interval': None,
-                       'n_seeds': len(row['seeds']['final']) if 'seeds' in row else None}
+    problems = {name: {**_entry(row), 'category': row['category'], 'n_seeds': len(row['seeds']['final'])}
                 for name, row in results['problems'].items()}
-    categories = {name: {**_entry(means), 'final_interval': None, 'random_search_interval': None}
-                  for name, means in results['categories'].items()}
-    suite = {**_entry({'final': results['score'], 'anytime': results['anytime_score'], 'random_search': results['random_search_score']}),
-             'final_interval': None, 'random_search_interval': None}
-    if all('seeds' in row for row in results['problems'].values()):
-        for metric in ('final', 'random_search'):
-            grouped: Dict[str, Dict[str, list]] = {}
-            for name, row in results['problems'].items():
-                grouped.setdefault(row['category'], {})[name] = [to_score(value) for value in row['seeds'][metric]]
-            intervals = bootstrap_scores(grouped)
-            for name, interval in intervals['problems'].items():
-                problems[name][f'{metric}_interval'] = interval
-            for name, interval in intervals['categories'].items():
-                categories[name][f'{metric}_interval'] = interval
-            suite[f'{metric}_interval'] = intervals['suite']
+    categories = {name: _entry(means) for name, means in results['categories'].items()}
+    suite = _entry({'final': results['score'], 'anytime': results['anytime_score'], 'random_search': results['random_search_score']})
+    for metric in ('final', 'random_search'):
+        grouped: Dict[str, Dict[str, list]] = {}
+        for name, row in results['problems'].items():
+            grouped.setdefault(row['category'], {})[name] = [to_score(value) for value in row['seeds'][metric]]
+        intervals = bootstrap_scores(grouped)
+        for name, interval in intervals['problems'].items():
+            problems[name][f'{metric}_interval'] = interval
+        for name, interval in intervals['categories'].items():
+            categories[name][f'{metric}_interval'] = interval
+        suite[f'{metric}_interval'] = intervals['suite']
     return {'suite_name': results['suite'], 'version': results['version'], 'suite': suite, 'categories': categories, 'problems': problems}
 
 
@@ -80,9 +76,9 @@ def _score_text(entry: dict) -> str:
 
 
 def _outside(entry: dict, old: Optional[dict]) -> bool:
-    """True when the baseline score (mean) is outside the 95 % interval of the new one (only with per-seed data)."""
+    """True when the baseline score (mean) is outside the 95 % interval of the new one."""
     interval = entry['final_interval']
-    return old is not None and old['final_interval'] is not None and interval is not None and not interval[0] <= old['final'] <= interval[1]
+    return old is not None and interval is not None and not interval[0] <= old['final'] <= interval[1]
 
 
 def _change_text(entry: dict, old: Optional[dict]) -> str:
@@ -130,7 +126,7 @@ def render_markdown(results: dict, baseline: Optional[dict] = None, tolerance: f
                       f"({round(suite['final'] - old['suite']['final'], 2) + 0.0:+.2f} points, tolerance {tolerance} points)."]
     lines += ['', '```text', *_bar_lines(report, old), '```']
     if baseline is not None:
-        lines += ['', '`*`: the baseline score lies outside the 95 % interval of this run (only when the baseline has per-seed data).']
+        lines += ['', '`*`: the baseline score lies outside the 95 % interval of this run.']
     for category in sorted(report['categories']):
         entry = report['categories'][category]
         previous = ((old or {}).get('categories') or {}).get(category)
