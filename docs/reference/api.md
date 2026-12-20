@@ -1,109 +1,79 @@
 # API reference
 
-## Migrating from `Environment`
-
-`Environment` was renamed to `GeneticOptimizer` in 0.11.0. The old name still works (`from genopt import Environment`
-and `from genopt.environment import Environment`) but emits a `DeprecationWarning` and will be removed in 1.0.0.
-Replace it with `from genopt import GeneticOptimizer`; arguments and behaviour are identical.
-
-## `GeneticOptimizer`
-
 ```python
-from genopt import GeneticOptimizer
-
-GeneticOptimizer(params, num_population=100, selection_rate=0.5, selection_type='roulette', tournament_size=5,
-                 crossover_type='sbx', mutation_type='single-gene', prob_mutation=0.1, elite_rate=0.1,
-                 verbose=1, random_state=None)
+from genopt import GeneticOptimizer, Parameters
+from genopt.visualization import Visualizer   # pip install "genopt[plot]"
 ```
+
+## `GeneticOptimizer(params, ...)`
 
 | Argument | Default | Description |
 |---|---|---|
-| `params` | required | Search space: `{name: list of values}` or `{name: Parameters value}`. See [Getting started](../getting-started.md#2-define-the-search-space). |
-| `num_population` | `100` | Number of individuals per generation. |
-| `selection_rate` | `0.5` | Share of the non elite population replaced by children, between 0 and 1. |
-| `selection_type` | `'roulette'` | `'roulette'`, `'tournament'` or `'ranking'`. See [Selection](../guides/how-it-works.md#selection). |
-| `tournament_size` | `5` | Contestants per tournament (at least 2). Only for `'tournament'`. |
-| `crossover_type` | `'sbx'` | `'sbx'`, `'one-point'`, `'two-point'`, `'three-point'` or `'uniform'`. See [Crossover](../guides/how-it-works.md#crossover). |
-| `mutation_type` | `'single-gene'` | `'single-gene'` or `'multiple-genes'`. See [Mutation](../guides/how-it-works.md#mutation). |
-| `prob_mutation` | `0.1` | Probability that a child mutates, between 0 and 1. |
-| `elite_rate` | `0.1` | Share of the best individuals that survive unchanged, between 0 and 1. |
-| `verbose` | `1` | `0` silent, `1` logs the best solution of every generation, `2` also logs every step. |
-| `cache_size` | `100_000` | Keyword only. Number of evaluated genomes remembered so the objective is never called twice for the same genome. `0` disables the cache (use it for noisy objectives). See [Evaluation](../guides/how-it-works.md#evaluation). |
-| `random_state` | `None` | Integer seed (every `optimize()` call is reproducible) or a `numpy.random.Generator` (used as is, so successive calls differ). Never touches the global random state of Python or NumPy. |
+| `params` | required | `{name: list of values}` or `{name: Parameters range}`. See [search space](../getting-started.md#search-space). |
+| `num_population` | `100` | Individuals per generation. |
+| `selection_rate` | `0.5` | Share of the non-elite population replaced by children, in $[0, 1]$. |
+| `selection_type` | `'roulette'` | `'roulette'`, `'tournament'` or `'ranking'` ([selection](../guides/how-it-works.md#selection)). |
+| `tournament_size` | `5` | Contestants per tournament, at least 2. |
+| `crossover_type` | `'sbx'` | `'sbx'`, `'one-point'`, `'two-point'`, `'three-point'` or `'uniform'` ([crossover](../guides/how-it-works.md#crossover)). |
+| `mutation_type` | `'single-gene'` | `'single-gene'` or `'multiple-genes'` ([mutation](../guides/how-it-works.md#mutation)). |
+| `prob_mutation` | `0.1` | Probability that a child mutates. |
+| `elite_rate` | `0.1` | Share of the best that survive unchanged. |
+| `verbose` | `1` | `0` silent, `1` best per generation, `2` every step. |
+| `random_state` | `None` | An integer (each `optimize()` is reproducible) or a `numpy.random.Generator`. The global random state is never touched. |
+| `cache_size` | `100_000` | Keyword only. Genomes remembered to avoid re-evaluation; `0` for noisy objectives. |
 
-Invalid arguments raise a `ValueError`.
+Invalid arguments raise `ValueError`. `Environment`, the old name, still works with a `DeprecationWarning` until 1.0.0.
 
-### `GeneticOptimizer.optimize`
-
-```python
-optimizer.optimize(objective, direction, weights=None, score_names=None, num_generations=None, timeout=None,
-                   stop_score=None, n_jobs=1, *, max_evaluations=None)
-```
+## `optimize(objective, direction, ...)`
 
 | Argument | Default | Description |
 |---|---|---|
-| `objective` | required | Function that receives `{param name: value}` and returns a number, or a tuple with one number per objective for several objectives. `NaN` is treated as the worst possible score. |
-| `direction` | required | `'minimize'` or `'maximize'`. For several objectives, a list with one direction per objective. |
-| `weights` | `None` | Several objectives only: positive weights that sum up to 1, used to choose the [best compromise](../guides/multi-objective.md#the-best-compromise). Equal weights by default. |
-| `score_names` | `None` | Name of the score column (a string), or one name per objective (a list). |
-| `num_generations` | `None` | Stop after this number of generations, generation 0 included. |
-| `timeout` | `None` | Stop after this number of seconds. Checked at the end of every generation. |
-| `stop_score` | `None` | Stop when the best score reaches this value (one value per objective for several objectives). |
-| `n_jobs` | `1` | Parallel processes to evaluate the objective: a positive integer, or `-1` for every CPU core. On macOS and Windows the objective must be picklable (a module-level function, no lambdas); on Linux processes are forked and any callable works. |
-| `max_evaluations` | `None` | Keyword only. Stop after the first generation in which the objective has been called this many times; the run may exceed it by at most one generation. A generation with no new genome to evaluate stops the run (`NO NEW SOLUTIONS TO EVALUATE`); this is a heuristic that can end a run early in small discrete spaces without random immigrants. |
+| `objective` | required | Receives `{name: value}`, returns a number (or one per objective). `NaN` is the worst score. |
+| `direction` | required | `'minimize'` or `'maximize'`, or a list with one per objective. |
+| `weights` | `None` | Several objectives: non-negative weights summing to 1 that pick the [best compromise](../guides/multi-objective.md#the-best-compromise). |
+| `score_names` | `None` | Score column name, or one per objective. |
+| `num_generations` | `None` | Generations to run, generation 0 included. |
+| `timeout` | `None` | Seconds, checked after each generation. |
+| `stop_score` | `None` | Stop when the best score reaches it (one per objective). |
+| `n_jobs` | `1` | Processes, or `-1` for all cores. Outside Linux the objective must be picklable (a module-level function). |
+| `max_evaluations` | `None` | Keyword only. Stop after the generation that reaches this many objective calls. |
 
-At least one of `num_generations`, `timeout`, `stop_score` or `max_evaluations` is required. Returns a `Results`.
+At least one stop criterion is required. Returns `Results`.
 
 ## `Results`
 
 | Attribute | Description |
 |---|---|
-| `best_score` | Best score found (a tuple for several objectives). |
-| `best_individual` | Params of the best solution. |
-| `execution_time` | Duration of the optimization, e.g. `'0 hours 01 minutes 12.304512 seconds'`. |
-| `num_evaluations` | Number of calls made to the objective (each distinct genome is evaluated once while it is cached). |
-| `best_per_generation_dataframe` | Best solution of every generation, from best to worst. The index is the generation. |
-| `last_generation_individuals_dataframe` | Every individual of the last generation, from best to worst. |
-| `pareto_front_dataframe` | Several objectives only: the Pareto front found, from the best to the worst compromise. |
-| `history_dataframe` | One row per recorded generation: `generation`, `num_evaluations`, the best score of each objective and the population statistics of each objective (`<score>_min`, `<score>_q25`, `<score>_median`, `<score>_q75`, `<score>_max`). |
-| `top_solutions_dataframe` | Single objective only: the (up to 100) best distinct solutions ever evaluated, from the best to the worst. Empty for several objectives (use `pareto_front_dataframe`). |
-| `direction` | What was optimized: `'minimize'`, `'maximize'` or one direction per objective. |
-| `score_names` | Names of the score columns (always a list, `['best_score']` when no names were given). |
-| `genealogy` | The family tree of the solutions (`None` for an empty `Results`). `genealogy.ancestors(best_id)` returns a list of `Node` tuples (`id`, `parents`, `generation`, `origin`, `fitness` and `genes`, a dict by param name), oldest first, ending with the solution itself. `origin` is `'random'`, `'crossover'` or `'mutation'`; `parents` are the ids of the two parents (empty for random individuals) and `generation` is the birth generation. |
-| `log_params` | Names of the params searched in log scale (empty list when there are none). |
-| `best_id` | Id of the best solution in the `genealogy` (`None` for an empty `Results`). |
+| `best_score`, `best_individual` | The best solution (the best compromise with several objectives). |
+| `num_evaluations`, `execution_time` | Objective calls and duration. |
+| `best_per_generation_dataframe` | The best of each generation. |
+| `last_generation_individuals_dataframe` | The last population, best first. |
+| `history_dataframe` | Per generation: `num_evaluations`, best score, and population `_min`, `_q25`, `_median`, `_q75`, `_max` per objective. |
+| `top_solutions_dataframe` | One objective: the 100 best distinct solutions. |
+| `pareto_front_dataframe` | Several objectives: the front, best compromise first. |
+| `genealogy`, `best_id` | Family tree. `genealogy.ancestors(best_id)` lists `Node(id, parents, generation, origin, fitness, genes)`, oldest first; `origin` is `'random'`, `'crossover'` or `'mutation'`. |
+| `direction`, `score_names`, `log_params` | What was optimized, the score column names and the log-scale parameters. |
 
-The solution tables have a `generation` column, one column per score and one column per param. They are bounded for
-long runs: with more than 10 000 generations (fewer with many params, see [How it works](../guides/how-it-works.md#long-runs-and-memory))
-`history_dataframe` and `best_per_generation_dataframe` keep an evenly spread subset of the generations, always
-including the first and the last one.
+Long runs keep an evenly spread subset of the generations in the history tables ([memory](../guides/how-it-works.md#memory)).
 
-## `Visualizer`
+## `Visualizer(results)`
 
-```python
-from genopt.visualization import Visualizer   # pip install genopt[plot]
-```
+Every method returns a plotly `Figure` and accepts `title=` ([visualization](../guides/visualization.md)).
 
-`Visualizer(results)` draws a `Results`. It raises `ValueError` for an empty `Results` and
-`ImportError` (`pip install genopt[plot]`) when plotly is missing. Every method returns a `plotly.graph_objects.Figure`
-and accepts `title: str | None = None`. See [Visualization](../guides/visualization.md).
-
-| Method | Description |
+| Method | Figure |
 |---|---|
-| `convergence(x='generation')` | Best score so far, population median and middle half. `x` is `'generation'` or `'evaluations'`. One panel per objective. |
-| `pareto_front()` | Non dominated solutions: scatter for 2 objectives, 3D scatter for 3, parallel coordinates for more. `ValueError` for single objective runs. |
-| `parameter_evolution()` | Params of the best solution per generation (up to 12 params). |
-| `evolution_tree(animate=True)` | Ancestry of the chosen solution (at most 1 500 solutions); with `animate`, play button and slider. |
-| `report(path, plotlyjs='inline', title=None)` | Writes one self-contained HTML page with every figure and returns `path`. `plotlyjs='cdn'` loads plotly.js from the CDN instead; `title` replaces the header (default "genopt optimization report"). |
+| `convergence(x='generation')` | Best score and population spread; `x='evaluations'` also works. |
+| `pareto_front()` | The front (several objectives only). |
+| `parameter_evolution()` | Parameters of the best solution per generation. |
+| `evolution_tree(animate=True)` | Ancestry of the best solution. |
+| `report(path, plotlyjs='inline', title=None)` | One HTML page with every figure; returns `path`. |
 
 ## `Parameters`
 
-```python
-from genopt.parameters import Parameters
-```
+| Method | Values |
+|---|---|
+| `suggest_int(low, high, log=False)` | Integers from `low` to `high`, both included. |
+| `suggest_float(low, high, log=False)` | Floats from `low` to `high`. |
+| `suggest_categorical(choices)` | One of a non-empty list of strings. |
 
-| Method | Returns | Description |
-|---|---|---|
-| `Parameters.suggest_int(low, high, log=False)` | `{'type': 'int', 'low': low, 'high': high, 'log': log}` | Any integer between `low` and `high`, both included. `low` and `high` must be integers (Python or NumPy). With `log=True` it is drawn uniformly in log scale (`low` must be greater than 0, else `ValueError`). |
-| `Parameters.suggest_float(low, high, log=False)` | `{'type': 'float', 'low': low, 'high': high, 'log': log}` | Any float between `low` and `high`. With `log=True` it is drawn uniformly in log scale (`low` must be greater than 0, else `ValueError`). |
-| `Parameters.suggest_categorical(choices)` | `{'type': 'categorical', 'choices': choices}` | One of the choices (non empty list of strings). |
+`log=True` draws uniformly in log scale and needs `low > 0`.
