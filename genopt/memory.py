@@ -76,7 +76,7 @@ class TopSolutions:
             key = genome_key(individual.genome)
             if key in self._keys:
                 continue
-            entry = (-score, next(self._numbers), key, individual.id, (generation, individual.get_name_genome_genes(), individual.fitness))
+            entry = (-score, next(self._numbers), key, individual.id, (generation, individual.as_dict(), individual.fitness))
             if len(heap) == self.max_size:
                 self._keys.discard(heapq.heapreplace(heap, entry)[2])
             else:

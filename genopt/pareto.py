@@ -130,7 +130,7 @@ class ParetoArchive:
         inherits_protection = dominated[:, self.protected].any(axis=1)
         self._keep(~dominated.any(axis=0))
         self.ids += [individuals[i].id for i in candidates]
-        self.solutions += [(generation, individuals[i].get_name_genome_genes(), tuple(individuals[i].fitness)) for i in candidates]
+        self.solutions += [(generation, individuals[i].as_dict(), tuple(individuals[i].fitness)) for i in candidates]
         self.scores = np.vstack([self.scores, scores[candidates]])
         self.protected = np.concatenate([self.protected, inherits_protection])
         self._is_best = np.concatenate([self._is_best, np.zeros(len(candidates), dtype=bool)])

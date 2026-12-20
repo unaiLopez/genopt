@@ -42,14 +42,14 @@ optimizer.optimize(objective, direction, weights=None, score_names=None, num_gen
 
 | Argument | Default | Description |
 |---|---|---|
-| `objective` | required | Function that receives `{param name: value}` and returns a score, or a tuple of scores for several objectives. |
+| `objective` | required | Function that receives `{param name: value}` and returns a number, or a tuple with one number per objective for several objectives. `NaN` is treated as the worst possible score. |
 | `direction` | required | `'minimize'` or `'maximize'`. For several objectives, a list with one direction per objective. |
 | `weights` | `None` | Several objectives only: positive weights that sum up to 1, used to choose the [best compromise](../guides/multi-objective.md#the-best-compromise). Equal weights by default. |
 | `score_names` | `None` | Name of the score column (a string), or one name per objective (a list). |
 | `num_generations` | `None` | Stop after this number of generations, generation 0 included. |
 | `timeout` | `None` | Stop after this number of seconds. Checked at the end of every generation. |
 | `stop_score` | `None` | Stop when the best score reaches this value (one value per objective for several objectives). |
-| `n_jobs` | `1` | Parallel processes to evaluate the objective. `-1` uses every CPU core. On macOS and Windows the objective must be picklable (a module-level function, no lambdas); on Linux processes are forked and any callable works. |
+| `n_jobs` | `1` | Parallel processes to evaluate the objective: a positive integer, or `-1` for every CPU core. On macOS and Windows the objective must be picklable (a module-level function, no lambdas); on Linux processes are forked and any callable works. |
 | `max_evaluations` | `None` | Keyword only. Stop after the first generation in which the objective has been called this many times; the run may exceed it by at most one generation. A generation with no new genome to evaluate stops the run (`NO NEW SOLUTIONS TO EVALUATE`); this is a heuristic that can end a run early in small discrete spaces without random immigrants. |
 
 At least one of `num_generations`, `timeout`, `stop_score` or `max_evaluations` is required. Returns a `Results`.
@@ -104,6 +104,6 @@ from genopt.parameters import Parameters
 
 | Method | Returns | Description |
 |---|---|---|
-| `Parameters.suggest_int(low, high, log=False)` | `{'type': 'int', 'low': low, 'high': high, 'log': log}` | Any integer between `low` and `high`, both included. With `log=True` it is drawn uniformly in log scale (`low` must be greater than 0, else `ValueError`). |
+| `Parameters.suggest_int(low, high, log=False)` | `{'type': 'int', 'low': low, 'high': high, 'log': log}` | Any integer between `low` and `high`, both included. `low` and `high` must be integers (Python or NumPy). With `log=True` it is drawn uniformly in log scale (`low` must be greater than 0, else `ValueError`). |
 | `Parameters.suggest_float(low, high, log=False)` | `{'type': 'float', 'low': low, 'high': high, 'log': log}` | Any float between `low` and `high`. With `log=True` it is drawn uniformly in log scale (`low` must be greater than 0, else `ValueError`). |
 | `Parameters.suggest_categorical(choices)` | `{'type': 'categorical', 'choices': choices}` | One of the choices (non empty list of strings). |

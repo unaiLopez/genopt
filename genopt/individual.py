@@ -29,5 +29,6 @@ class Individual:
     def __len__(self) -> int:
         return len(self.genome)
 
-    def get_name_genome_genes(self) -> dict:
+    def as_dict(self) -> dict:
+        """The genes by param name: what the objective receives."""
         return dict(zip(self.params, self.genome))

@@ -1,3 +1,5 @@
+import numbers
+
 from typing import List, Union
 
 
@@ -20,9 +22,11 @@ class Parameters:
 
 
 def _numeric_range(param_type: str, low: Union[int, float], high: Union[int, float], log: bool) -> dict:
+    number_type, kind = (numbers.Integral, 'an integer') if param_type == 'int' else (numbers.Real, 'a number')
     for name, value in [('Low', low), ('High', high)]:
-        if isinstance(value, bool) or not isinstance(value, (int, float)):
-            raise ValueError(f'{name} must be a number.')
+        if isinstance(value, bool) or not isinstance(value, number_type):
+            raise ValueError(f'{name} must be {kind}. Got {value!r}.')
+    low, high = (int(low), int(high)) if param_type == 'int' else (float(low), float(high))
     if low > high:
         raise ValueError('Low must be lower than or equal to high.')
     if log and low <= 0:

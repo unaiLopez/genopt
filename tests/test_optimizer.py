@@ -428,3 +428,26 @@ class TestGeneticOptimizer(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class TestObjectiveValues(unittest.TestCase):
+    PARAMS = {'x': Parameters.suggest_float(-10, 10)}
+
+    def test_nan_is_the_worst_score_in_single_objective_runs(self):
+        for direction in ('minimize', 'maximize'):
+            # Half of the space returns NaN: it must never be reported as the best score.
+            results = GeneticOptimizer(self.PARAMS, num_population=20, random_state=0, verbose=0).optimize(
+                lambda individual: float('nan') if individual['x'] > 0 else individual['x'], direction, num_generations=5)
+            self.assertFalse(np.isnan(results.best_score))
+            self.assertLessEqual(results.best_individual['x'], 0)
+
+    def test_single_objective_must_return_a_number(self):
+        optimizer = GeneticOptimizer(self.PARAMS, num_population=4, verbose=0)
+        with self.assertRaisesRegex(ValueError, 'must return a number'):
+            optimizer.optimize(lambda individual: (individual['x'], 1), 'minimize', num_generations=2)
+
+    def test_n_jobs_is_validated(self):
+        optimizer = GeneticOptimizer(self.PARAMS, num_population=4, verbose=0)
+        for n_jobs in (0, -2, 1.5):
+            with self.assertRaisesRegex(ValueError, 'n_jobs'):
+                optimizer.optimize(lambda individual: individual['x'], 'minimize', num_generations=2, n_jobs=n_jobs)
