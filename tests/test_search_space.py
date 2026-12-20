@@ -161,8 +161,8 @@ class TestIndividual(unittest.TestCase):
             self.assertIn(individual.genome[1], self.params['y'])
             self.assertIsNone(individual.fitness)
 
-    def test_get_name_genome_genes(self):
-        self.assertEqual(Individual(self.params, [1, 12]).get_name_genome_genes(), {'x': 1, 'y': 12})
+    def test_as_dict(self):
+        self.assertEqual(Individual(self.params, [1, 12]).as_dict(), {'x': 1, 'y': 12})
 
 
 class TestUtils(unittest.TestCase):

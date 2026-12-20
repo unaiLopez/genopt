@@ -61,3 +61,18 @@ class TestParameters(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class TestNumericBounds(unittest.TestCase):
+
+    def test_int_bounds_must_be_integers(self):
+        for low, high in [(1.5, 3), (1, 2.5)]:
+            with self.assertRaises(ValueError):
+                Parameters.suggest_int(low, high)
+
+    def test_numpy_numbers_are_accepted_and_stored_as_python_numbers(self):
+        import numpy as np
+        space = Parameters.suggest_int(np.int64(1), np.int32(10))
+        self.assertEqual(space, {'type': 'int', 'low': 1, 'high': 10, 'log': False})
+        self.assertIs(type(space['low']), int)
+        self.assertIs(type(Parameters.suggest_float(np.float32(0.5), 2)['high']), float)

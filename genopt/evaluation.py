@@ -115,7 +115,7 @@ class Evaluator:
         keys = [genome_key(individual.genome) for individual in pending]
         fitnesses = {key: self.cache.get(key) for key in keys if key in self.cache}
         to_evaluate = {key: individual for key, individual in zip(keys, pending) if key not in fitnesses}
-        new_fitnesses = self._call_objective([individual.get_name_genome_genes() for individual in to_evaluate.values()])
+        new_fitnesses = self._call_objective([individual.as_dict() for individual in to_evaluate.values()])
         for (key, individual), fitness in zip(to_evaluate.items(), new_fitnesses):
             fitnesses[key] = fitness
             self.cache.put(key, fitness, len(individual.genome))
