@@ -39,9 +39,6 @@ class Genealogy:
     def __len__(self) -> int:
         return len(self._nodes)
 
-    def __contains__(self, node_id: int) -> bool:
-        return node_id in self._nodes
-
     def add(self, individual: Individual) -> None:
         """Registers an evaluated individual and gives it an id. An individual that already has one is ignored."""
         if individual.id != UNREGISTERED:

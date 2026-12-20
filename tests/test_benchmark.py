@@ -184,16 +184,12 @@ def test_bootstrap_degenerate_inputs():
     assert bootstrap_scores({'a': {'p': [30.0]}})['suite'] is None
 
 
-def test_json_has_per_seed_digits_and_old_baselines_still_compare(results):
+def test_json_has_per_seed_digits_and_one_seed_has_no_interval(results):
     stored = json.loads(to_json(results))
     assert all(len(row['seeds']['final']) == 1 for row in stored['problems'].values())
-    old = json.loads(to_json(results))
-    for row in old['problems'].values():
-        del row['seeds']
-    report = render_markdown(results, old)
+    report = render_markdown(results, stored)
     assert 'PASS' in report and ' * |' not in report and '-0.00' not in report
-    assert build_report(old)['suite']['final_interval'] is None
-    assert '—' in render_markdown(old)  # One seed or no per-seed data: no interval.
+    assert build_report(stored)['suite']['final_interval'] is None and '—' in report
 
 
 def test_markdown_bars_are_sorted_with_intervals_and_the_total_apart():

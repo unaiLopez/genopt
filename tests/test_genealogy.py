@@ -72,7 +72,7 @@ class TestGenealogy(unittest.TestCase):
         orphan = registered(genealogy, 1, parents=(b.id,), origin='mutation')
         genealogy.prune([child.id])
         self.assertEqual(sorted(node.id for node in genealogy.ancestors(child.id)), sorted([a.id, b.id, child.id]))
-        self.assertNotIn(orphan.id, genealogy)
+        self.assertEqual(genealogy.ancestors(orphan.id), [])
         self.assertEqual(len(genealogy), 3)
         later = registered(genealogy, 2, parents=(child.id,), origin='mutation')
         genealogy.prune([later.id])  # The old root is now an ancestor, kept through its descendant.
@@ -88,7 +88,7 @@ class TestGenealogy(unittest.TestCase):
             previous = registered(genealogy, generation, parents=(previous.id,), origin='mutation')
             genealogy.prune([previous.id, root.id])
             self.assertLessEqual(len(genealogy), 10)
-        self.assertIn(root.id, genealogy)
+        self.assertTrue(genealogy.ancestors(root.id))
         ids = [node.id for node in genealogy.ancestors(previous.id)]
         self.assertEqual(ids[-1], previous.id)
         self.assertGreater(len(ids), 5)
@@ -148,7 +148,7 @@ class TestGenealogyInRuns(unittest.TestCase):
         with mock.patch.object(memory, 'GENEALOGY_SIZE', 200):
             results = optimizer.optimize(lambda genes: genes['x'] ** 2 + genes['y'] ** 2, 'minimize', num_generations=1500)
         self.assertLessEqual(len(results.genealogy), 200)
-        self.assertIn(results.best_id, results.genealogy)
+        self.assertTrue(results.genealogy.ancestors(results.best_id))
         self.assertEqual(results.genealogy.ancestors(results.best_id)[-1].fitness, results.best_score)
 
     def test_genealogy_size_is_bounded_by_stored_genes(self):

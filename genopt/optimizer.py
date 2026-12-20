@@ -54,9 +54,7 @@ class GeneticOptimizer:
                              f'Got {len(params)}. Try a crossover with less points.')
         _validate_random_state(random_state)
         self.random_state = random_state
-        self.results = Results()
         self.cache_size = cache_size
-        self.num_evaluations = 0
 
     def optimize(self, objective: Callable[[dict], Union[Score, Tuple[Score, ...]]], direction: Direction,
                  weights: List[float] = None, score_names: Union[str, List[str]] = None, num_generations: int = None,
@@ -76,7 +74,6 @@ class GeneticOptimizer:
         multiple_objectives = isinstance(direction, list)
         weights = resolve_weights(weights, len(direction)) if multiple_objectives else None
         archive = ParetoArchive(direction, max_size=self.num_population) if multiple_objectives else None
-        self.num_evaluations = 0
         rng = np.random.default_rng(self.random_state)
         start_time = time.time()
         history = ThinnedHistory(memory.history_size(len(self.params)))
@@ -84,58 +81,55 @@ class GeneticOptimizer:
         top_solutions = None if multiple_objectives else TopSolutions(memory.TOP_SOLUTIONS_SIZE, direction)
 
         with Evaluator(objective, n_jobs, EvaluationCache(self.cache_size)) as evaluator:
-            try:
-                # Generation 0 is the initial random population.
-                generation = 0
-                evaluations_before = 0
-                population = evaluator.evaluate(self._random_individuals(self.num_population, rng, evaluator.cache))
-                _register(population, generation, genealogy)
-                population = self._sort(population, direction)
-                while True:
-                    if archive is None:
-                        best_individual, best_score, best_id = population[0].as_dict(), population[0].fitness, population[0].id
-                    else:
-                        archive.update(population, generation)
-                        best_individual, best_score = archive.best(weights)
-                        best_id = archive.best_id
-                    history.append(record_generation(generation, evaluator.num_evaluations, best_individual, best_score, population))
-                    if top_solutions is not None:
-                        top_solutions.update(population, generation)
-                    solution_ids = archive.ids if archive is not None else top_solutions.ids()
-                    genealogy.prune([individual.id for individual in population] + solution_ids + [best_id])
+            # Generation 0 is the initial random population.
+            generation = 0
+            evaluations_before = 0
+            population = evaluator.evaluate(self._random_individuals(self.num_population, rng, evaluator.cache))
+            _register(population, generation, genealogy)
+            population = self._sort(population, direction)
+            while True:
+                if archive is None:
+                    best_individual, best_score, best_id = population[0].as_dict(), population[0].fitness, population[0].id
+                else:
+                    archive.update(population, generation)
+                    best_individual, best_score = archive.best(weights)
+                    best_id = archive.best_id
+                history.append(record_generation(generation, evaluator.num_evaluations, best_individual, best_score, population))
+                if top_solutions is not None:
+                    top_solutions.update(population, generation)
+                solution_ids = archive.ids if archive is not None else top_solutions.ids()
+                genealogy.prune([individual.id for individual in population] + solution_ids + [best_id])
+                if self.verbose >= 1:
+                    logger.info(f'THE BEST SOLUTION IN GENERATION {generation} IS {best_individual} WITH A SCORE OF {best_score}')
+
+                stop_reasons = [reason for reason, is_satisfied in [
+                    ('TIMEOUT STOP CRITERIA SATISFIED.', timeout is not None and time.time() - start_time >= timeout),
+                    ('SCORE STOP CRITERIA SATISFIED.', stop_score is not None and _reaches(best_score, stop_score, direction)),
+                    ('NUM GENERATIONS CRITERIA SATISFIED.', num_generations is not None and generation >= num_generations - 1),
+                    ('MAX EVALUATIONS CRITERIA SATISFIED.', max_evaluations is not None and evaluator.num_evaluations >= max_evaluations),
+                    # No new genome was evaluated, so the count can no longer reach the budget: the search is probably exhausted.
+                    ('NO NEW SOLUTIONS TO EVALUATE.', max_evaluations is not None and generation > 0 and evaluator.num_evaluations == evaluations_before),
+                ] if is_satisfied]
+                if stop_reasons:
                     if self.verbose >= 1:
-                        logger.info(f'THE BEST SOLUTION IN GENERATION {generation} IS {best_individual} WITH A SCORE OF {best_score}')
+                        for message in stop_reasons + ['STOPPING OPTIMIZATION...']:
+                            logger.info(message)
+                    break
 
-                    stop_reasons = [reason for reason, is_satisfied in [
-                        ('TIMEOUT STOP CRITERIA SATISFIED.', timeout is not None and time.time() - start_time >= timeout),
-                        ('SCORE STOP CRITERIA SATISFIED.', stop_score is not None and _reaches(best_score, stop_score, direction)),
-                        ('NUM GENERATIONS CRITERIA SATISFIED.', num_generations is not None and generation >= num_generations - 1),
-                        ('MAX EVALUATIONS CRITERIA SATISFIED.', max_evaluations is not None and evaluator.num_evaluations >= max_evaluations),
-                        # No new genome was evaluated, so the count can no longer reach the budget: the search is probably exhausted.
-                        ('NO NEW SOLUTIONS TO EVALUATE.', max_evaluations is not None and generation > 0 and evaluator.num_evaluations == evaluations_before),
-                    ] if is_satisfied]
-                    if stop_reasons:
-                        if self.verbose >= 1:
-                            for message in stop_reasons + ['STOPPING OPTIMIZATION...']:
-                                logger.info(message)
-                        break
-
-                    generation += 1
-                    evaluations_before = evaluator.num_evaluations
-                    population = self._next_generation(population, direction, evaluator, rng, generation, genealogy)
-            finally:
-                self.num_evaluations = evaluator.num_evaluations
+                generation += 1
+                evaluations_before = evaluator.num_evaluations
+                population = self._next_generation(population, direction, evaluator, rng, generation, genealogy)
 
         last_generation = [(generation, individual.as_dict(), individual.fitness) for individual in population]
         records = history.items()
         best_per_generation = [(record.generation, record.genes, record.fitness) for record in records]
-        self.results = build_results(best_per_generation, last_generation, direction, score_names,
-                                     format_duration(time.time() - start_time), archive, weights, self.num_evaluations,
+        results = build_results(best_per_generation, last_generation, direction, score_names,
+                                     format_duration(time.time() - start_time), archive, weights, evaluator.num_evaluations,
                                      None if top_solutions is None else top_solutions.solutions())
-        self.results.history_dataframe = history_dataframe(records, direction, score_names)
-        self.results.genealogy, self.results.best_id = genealogy, best_id
-        self.results.log_params = [name for name, param in self.params.items() if isinstance(param, dict) and param.get('log')]
-        return self.results
+        results.history_dataframe = history_dataframe(records, direction, score_names)
+        results.genealogy, results.best_id = genealogy, best_id
+        results.log_params = [name for name, param in self.params.items() if isinstance(param, dict) and param.get('log')]
+        return results
 
     def _next_generation(self, population: List[Individual], direction: Direction, evaluator: Evaluator,
                          rng: np.random.Generator, generation: int, genealogy: Genealogy) -> List[Individual]:

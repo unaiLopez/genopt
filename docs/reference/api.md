@@ -22,7 +22,7 @@ from genopt.visualization import Visualizer   # pip install "genopt[plot]"
 | `random_state` | `None` | An integer (each `optimize()` is reproducible) or a `numpy.random.Generator`. The global random state is never touched. |
 | `cache_size` | `100_000` | Keyword only. Genomes remembered to avoid re-evaluation; `0` for noisy objectives. |
 
-Invalid arguments raise `ValueError`. `Environment`, the old name, still works with a `DeprecationWarning` until 1.0.0.
+Invalid arguments raise `ValueError`.
 
 ## `optimize(objective, direction, ...)`
 

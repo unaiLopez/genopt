@@ -30,7 +30,8 @@ turns logarithmic for positive scores spanning more than three orders of magnitu
 The non-dominated solutions coloured by generation, the best compromise in amber: a scatter for 2 objectives, a 3D
 scatter for 3, parallel coordinates for 4 or more. Hover for scores and genes.
 
-![Pareto fronts](../images/pareto_fronts.png)
+![Pareto front with 2 objectives](../images/pareto_front_2d.png)
+![Pareto front with 3 objectives](../images/pareto_front_3d.png)
 
 ## `parameter_evolution()`
 
@@ -53,4 +54,4 @@ very old ancestors of long runs may be missing (see [memory](how-it-works.md#mem
 One self-contained HTML page with a summary and every figure. It embeds plotly.js (about 4 MB) to work offline;
 `plotlyjs='cdn'` makes it much smaller.
 
-The figures on this page come from `python scripts/make_figures.py` (needs Node.js with Playwright).
+The figures on this page come from `python scripts/make_figures.py`.

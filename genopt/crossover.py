@@ -22,8 +22,6 @@ class Crossover:
         return self.number_of_points + 1
 
     def crossover(self, parent_1: Individual, parent_2: Individual, rng: np.random.Generator) -> Tuple[Individual, Individual]:
-        if len(parent_1) < self.min_genes:
-            raise ValueError(f'Crossover {self.crossover_type} needs at least {self.min_genes} genes. Got {len(parent_1)}.')
         if self.crossover_type == 'sbx':
             genomes = self._sbx(parent_1, parent_2, rng)
         elif self.crossover_type == 'uniform':

@@ -8,14 +8,14 @@ import pytest
 
 pytest.importorskip('plotly')
 
-import numpy as np  # noqa: E402
-import plotly.graph_objects as go  # noqa: E402
+import numpy as np
+import plotly.graph_objects as go
 
-from genopt import GeneticOptimizer, Parameters  # noqa: E402
-from genopt.results import Results  # noqa: E402
-from genopt.visualization import Visualizer  # noqa: E402
-from genopt.visualization.evolution_tree import _most_relevant  # noqa: E402
-from genopt.visualization.tree import layered_layout  # noqa: E402
+from genopt import GeneticOptimizer, Parameters
+from genopt.results import Results
+from genopt.visualization import Visualizer
+from genopt.visualization.evolution_tree import _most_relevant
+from genopt.visualization.tree import layered_layout
 
 PARAMS = {'x': Parameters.suggest_float(0, 1), 'n': Parameters.suggest_int(1, 9), 'c': Parameters.suggest_categorical(['a', 'b'])}
 

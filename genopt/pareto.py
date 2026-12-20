@@ -90,7 +90,7 @@ class ParetoArchive:
 
     It keeps up to max_size solutions: when it is full, the most crowded solutions are removed so the front stays
     well spread. Solutions with the same scores are stored once (the first one found).
-    Protected solutions can make it grow beyond max_size, but never beyond `hard_cap` = 2 * max_size: past it
+    Protected solutions can make it grow beyond max_size, but never beyond 2 * max_size: past it
     only the current best solution stays protected.
 
     Solutions returned by best() are protected: they are never removed for crowding and, when a new solution
@@ -106,10 +106,6 @@ class ParetoArchive:
         self.scores = np.empty((0, len(direction)))
         self.protected = np.empty(0, dtype=bool)
         self._is_best = np.empty(0, dtype=bool)  # The solution returned by the last call of best().
-
-    @property
-    def hard_cap(self) -> int:
-        return 2 * self.max_size
 
     def __len__(self) -> int:
         return len(self.solutions)
@@ -158,8 +154,8 @@ class ParetoArchive:
     def _truncate(self) -> None:
         # Extreme and protected solutions are kept, so max_size is a soft limit...
         self._remove_most_crowded(len(self) - self.max_size, protected=self.protected, keep_extremes=True)
-        # ...but hard_cap is not: past it only the current best solution is protected.
-        self._remove_most_crowded(len(self) - self.hard_cap, protected=self._is_best, keep_extremes=False)
+        # ...but twice max_size is not: past it only the current best solution is protected.
+        self._remove_most_crowded(len(self) - 2 * self.max_size, protected=self._is_best, keep_extremes=False)
 
     def _remove_most_crowded(self, excess: int, protected: np.ndarray, keep_extremes: bool) -> None:
         if excess <= 0:

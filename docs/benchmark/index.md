@@ -85,7 +85,7 @@ Seven cases (`float-10d`, `float-30d`, `float-1000d`, `fixed-lists-50`, `mixed`,
 `multi-objective-3`) run sequentially with a trivial objective, best of 3; the suite value is their geometric mean.
 To compare machines, each value is also divided by the time of a fixed calibration workload
 (`relative`). CI fails when the relative geometric mean is more than 50 % above the baseline
-(`--speed-tolerance 0.5`), loose for noisy runners but enough to catch an accidental $O(n^2)$.
+(`--speed-tolerance`, default 0.5), loose for noisy runners but enough to catch an accidental $O(n^2)$.
 
 ![Overhead of genopt per evaluation](../images/benchmark_speed.png)
 
@@ -101,9 +101,8 @@ python -m genopt.benchmark --suite full --jobs 4 --compare docs/benchmark/baseli
 ```
 
 `--compare` exits with 1 when the suite score falls more than `--tolerance` (0.25 points) below the baseline, and
-marks with `*` the changes whose baseline lies outside the new interval. `--figure` and `--speed-figure` write the
-charts, `--no-speed` skips the timing. The JSON is sorted and has no timestamps, so `git diff` shows only real
-changes.
+marks with `*` the changes whose baseline lies outside the new interval. `--no-speed` skips the timing. The JSON is
+sorted and has no timestamps, so `git diff` shows only real changes.
 
 When a change moves the score on purpose, regenerate the baseline and the charts in the same pull request:
 

@@ -5,8 +5,8 @@ import pytest
 
 pytest.importorskip('plotly')
 
-from genopt.benchmark.figure import figure, speed_figure  # noqa: E402
-from genopt.benchmark.report import build_report  # noqa: E402
+from genopt.benchmark.figure import figure, speed_figure
+from genopt.benchmark.report import build_report
 
 
 def results(seeds_by_category=None):

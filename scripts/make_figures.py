@@ -1,29 +1,24 @@
 """
-Generates the figures of the documentation: interactive HTML pages and PNG screenshots in docs/images.
+Generates the PNG figures of the documentation in docs/images with plotly and kaleido (needs Chrome or Chromium; set
+BROWSER_PATH if kaleido cannot find it).
 
-    pip install genopt[plot]                       # plotly
-    python scripts/make_figures.py            # needs Node.js with Playwright + Chromium (set NODE_PATH if needed)
-    python scripts/make_figures.py --benchmark  # only docs/images/benchmark.png and benchmark_speed.png, from docs/benchmark/baseline.json
-    python scripts/make_figures.py --review   # also screenshots every variant (4 objectives, 1 generation...) in a temp folder
+    python scripts/make_figures.py              # every figure
+    python scripts/make_figures.py --benchmark  # only benchmark.png and benchmark_speed.png, from docs/benchmark/baseline.json
 """
 import json
 import os
-import subprocess
 import sys
-import tempfile
 
 import numpy as np
-import plotly.offline
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 sys.path.insert(0, ROOT)
-from genopt import GeneticOptimizer, Parameters  # noqa: E402
-from genopt.benchmark.figure import figure as benchmark_chart, speed_figure  # noqa: E402
-from genopt.benchmark.report import build_report  # noqa: E402
-from genopt.visualization import Visualizer  # noqa: E402
+from genopt import GeneticOptimizer, Parameters
+from genopt.benchmark.figure import figure as benchmark_chart, speed_figure
+from genopt.benchmark.report import build_report
+from genopt.visualization import Visualizer
 
 IMAGES = os.path.join(ROOT, 'docs', 'images')
-SCREENSHOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'screenshot.js')
 WIDTH = 1100
 
 
@@ -63,64 +58,24 @@ def optimize(objective, direction, generations, params, **kwargs):  # kwargs: we
     return optimizer.optimize(objective, direction, num_generations=generations, **kwargs)
 
 
-def write_page(directory: str, name: str, figures: list) -> str:
-    """One page with the figures side by side, without the modebar and without playing the animations."""
-    cell = WIDTH // len(figures)
-    with open(os.path.join(directory, 'plotly.min.js'), 'w', encoding='utf-8') as file:
-        file.write(plotly.offline.get_plotlyjs())
-    cells = ''.join(figure.to_html(full_html=False, include_plotlyjs=False, default_width=cell, default_height=figure.layout.height,
-                                   auto_play=False, config=dict(displayModeBar=False)) for figure in figures)
-    path = os.path.join(directory, f'{name}.html')
-    with open(path, 'w', encoding='utf-8') as file:
-        file.write(f'<!DOCTYPE html><html><head><meta charset="utf-8"><script src="plotly.min.js"></script></head>'
-                   f'<body style="margin:0;background:white"><div style="display:flex">{cells}</div></body></html>')
-    return path
-
-
-def screenshot(page: str, name: str, height: int, folder: str) -> None:
-    env = dict(os.environ, NODE_PATH=os.environ.get('NODE_PATH', '/opt/node-tools/node_modules'))
-    subprocess.run(['node', SCREENSHOT, os.path.abspath(page), os.path.join(folder, f'{name}.png'), str(WIDTH), str(height)], check=True, env=env)
-
-
 def benchmark_figures() -> dict:
     with open(os.path.join(ROOT, 'docs', 'benchmark', 'baseline.json'), encoding='utf-8') as file:
         results = json.load(file)
-    return {'benchmark': [benchmark_chart(build_report(results))], 'benchmark_speed': [speed_figure(results)]}
+    return {'benchmark': benchmark_chart(build_report(results)), 'benchmark_speed': speed_figure(results)}
 
 
-def main(review: bool, only_benchmark: bool) -> None:
-    if only_benchmark:
-        work = tempfile.mkdtemp(prefix='genopt_figures_')
-        for name, group in benchmark_figures().items():
-            screenshot(write_page(work, name, group), name, group[0].layout.height, IMAGES)
-        print(f'Figure saved in {os.path.abspath(IMAGES)}')
-        return
-    single = Visualizer(optimize(shifted_sphere, 'minimize', 80, space(extra=True)))
-    params_zdt = space()
-    zdt = Visualizer(optimize(zdt1, ['minimize', 'minimize'], 80, params_zdt, weights=[0.5, 0.5], score_names=['f1', 'f2']))
-    sphere = Visualizer(optimize(dtlz2(3), ['minimize'] * 3, 80, params_zdt, weights=[1 / 3] * 3, score_names=['f1', 'f2', 'f3']))
-    figures = {
-        'convergence': [single.convergence()],
-        'pareto_fronts': [zdt.pareto_front(), sphere.pareto_front()],
-        'parameter_evolution': [single.parameter_evolution()],
-        'evolution_tree': [single.evolution_tree()],
-    }
-    figures.update(benchmark_figures())
-    if review:
-        many = Visualizer(optimize(dtlz2(4), ['minimize'] * 4, 60, params_zdt, weights=[0.25] * 4))
-        one = Visualizer(optimize(shifted_sphere, 'minimize', 1, space(extra=True)))
-        figures.update({'review_convergence_multi': [zdt.convergence()], 'review_pareto_4d': [many.pareto_front()],
-                        'review_one_generation': [one.convergence(), one.parameter_evolution()], 'review_tree_static': [single.evolution_tree(animate=False)],
-                        'review_tree_zdt': [zdt.evolution_tree()], 'review_convergence_evaluations': [single.convergence(x='evaluations')]})
-    work = tempfile.mkdtemp(prefix='genopt_figures_')
-    review_folder = os.path.join(work, 'review')
-    os.makedirs(review_folder)
-    os.makedirs(IMAGES, exist_ok=True)
-    for name, group in figures.items():
-        height = max(f.layout.height for f in group)
-        screenshot(write_page(work, name, group), name, height, review_folder if name.startswith('review') else IMAGES)
-    print(f'Figures saved in {os.path.abspath(IMAGES)}' + (f'; review images in {review_folder}' if review else ''))
+def main(only_benchmark: bool) -> None:
+    figures = benchmark_figures()
+    if not only_benchmark:
+        single = Visualizer(optimize(shifted_sphere, 'minimize', 80, space(extra=True)))
+        two = Visualizer(optimize(zdt1, ['minimize'] * 2, 80, space(), weights=[0.5, 0.5], score_names=['f1', 'f2']))
+        three = Visualizer(optimize(dtlz2(3), ['minimize'] * 3, 80, space(), weights=[1 / 3] * 3, score_names=['f1', 'f2', 'f3']))
+        figures.update(convergence=single.convergence(), parameter_evolution=single.parameter_evolution(),
+                       evolution_tree=single.evolution_tree(), pareto_front_2d=two.pareto_front(), pareto_front_3d=three.pareto_front())
+    for name, figure in figures.items():
+        figure.write_image(os.path.join(IMAGES, f'{name}.png'), width=WIDTH, height=figure.layout.height, scale=2)
+    print(f'Figures saved in {os.path.abspath(IMAGES)}')
 
 
 if __name__ == '__main__':
-    main('--review' in sys.argv[1:], '--benchmark' in sys.argv[1:])
+    main('--benchmark' in sys.argv[1:])

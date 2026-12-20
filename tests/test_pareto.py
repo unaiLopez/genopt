@@ -166,9 +166,8 @@ class TestParetoArchive(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             archive.best_id
 
-    def test_hard_cap_drops_protection_except_for_the_current_best(self):
+    def test_twice_max_size_drops_protection_except_for_the_current_best(self):
         archive = ParetoArchive(['minimize', 'minimize'], max_size=2)
-        self.assertEqual(archive.hard_cap, 4)
         for i in range(1, 40):
             archive.protected[:] = True  # Worst case: every solution was a best solution at some point.
             archive.update([make_individual(i, (i / 40, 1 / (i / 40 + 0.1)))], i)
