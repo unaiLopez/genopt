@@ -72,7 +72,7 @@ Every method returns a plotly `Figure` and accepts `title=` ([visualization](../
 
 | Method | Values |
 |---|---|
-| `suggest_int(low, high, log=False)` | Integers from `low` to `high`, both included. |
+| `suggest_int(low, high, log=False)` | Integers from `low` to `high`, both included, within ±2**53. |
 | `suggest_float(low, high, log=False)` | Floats from `low` to `high`. |
 | `suggest_categorical(choices)` | One of a non-empty list of strings. |
 

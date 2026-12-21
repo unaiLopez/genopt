@@ -6,12 +6,13 @@ import math
 
 import numpy as np
 
-from typing import Tuple
+from typing import Hashable, List, Tuple
 
 from genopt.utils import random_choice
 
 FLEXIBLE_TYPES = ('int', 'float', 'categorical')
 MUTATION_DISTRIBUTION_INDEX = 20  # Polynomial mutation: the higher, the smaller the steps.
+FLOAT, INT, CHOICE = 0, 1, 2  # Kinds of gene.
 
 
 def validate_params(params: dict) -> None:
@@ -92,3 +93,93 @@ def mutate_gene(gene, space, rng: np.random.Generator):
     values = space['choices'] if isinstance(space, dict) else space
     other_values = [value for value in values if value != gene]
     return random_choice(other_values, rng) if other_values else gene
+
+
+def _value_key(value) -> Hashable:
+    """Identity of a value: (type, value), so 0, False and 0.0 differ while NumPy scalars equal Python ones."""
+    value = value.item() if isinstance(value, np.generic) else value
+    key = (type(value), value)
+    try:
+        hash(key)
+    except TypeError:
+        return repr(key)
+    return key
+
+
+class SearchSpace:
+    """
+    The params compiled once. A genome is a float64 array of codes, one per param: the value of a float or int gene,
+    or the index of the value of a categorical or list gene. Equal values (same type and value) share the code of
+    their first index, so equal genomes have equal codes.
+    """
+
+    def __init__(self, params: dict):
+        self.names = tuple(params)
+        kinds, bounds, units, log, self.choices = [], [], [], [], ()
+        for space in params.values():
+            numeric = is_numeric(space)
+            kinds.append((INT if space['type'] == 'int' else FLOAT) if numeric else CHOICE)
+            bounds.append((space['low'], space['high']) if numeric else (np.nan, np.nan))
+            units.append(_unit_bounds(space) if numeric else (np.nan, np.nan))
+            log.append(numeric and space.get('log', False))
+            self.choices += (None if numeric else list(space['choices'] if isinstance(space, dict) else space),)
+        self.kinds, self.log = np.array(kinds), np.array(log, dtype=bool)
+        self.low, self.high = np.array(bounds, dtype=float).T
+        self.unit_start, self.unit_end = np.array(units, dtype=float).T
+        choice_values = [values for values in self.choices if values is not None]
+        # Per choice column: the code of each index, and the codes a gene can mutate to, in list order (duplicates
+        # are kept, so the random draws are those of the list).
+        self.canonical: Tuple[List[int], ...] = tuple(_canonical(values) for values in choice_values)
+        self.others: Tuple[List[List[int]], ...] = tuple(
+            [[canonical[j] for j, other in enumerate(values) if other != value] for value in values]
+            for values, canonical in zip(choice_values, self.canonical))
+        self._lengths = np.array([len(values) for values in choice_values], dtype=np.int64)
+        self._int_columns = np.flatnonzero(self.kinds == INT).tolist()
+        self._choice_columns = np.flatnonzero(self.kinds == CHOICE).tolist()
+        self._log_columns = np.flatnonzero(self.log).tolist()
+        canonical = iter(self.canonical)
+        self._draws = [(space, None if is_numeric(space) else next(canonical)) for space in params.values()]
+
+    def __len__(self) -> int:
+        return len(self.names)
+
+    def to_dict(self, codes: np.ndarray) -> dict:
+        """The genes by param name: Python floats and ints, and the original objects of categorical and list params."""
+        genes = codes.tolist()
+        for column in self._int_columns:
+            genes[column] = int(genes[column])
+        for column in self._choice_columns:
+            genes[column] = self.choices[column][int(genes[column])]
+        return dict(zip(self.names, genes))
+
+    @staticmethod
+    def key(codes: np.ndarray) -> bytes:
+        """Hashable identity of a genome. Adding 0.0 turns -0.0 into 0.0, as equal floats are the same gene."""
+        return (codes + 0.0).tobytes()
+
+    def random_row(self, rng: np.random.Generator) -> np.ndarray:
+        """A random genome, drawn gene by gene in the order of the params (numbers in [0, 1), then indexes)."""
+        if not self._choice_columns:
+            return self._decode(rng.random(len(self)))
+        if len(self._choice_columns) == len(self):
+            return self._canonical_codes(rng.integers(0, self._lengths))
+        return np.array([decode(rng.random(), space) if canonical is None else canonical[rng.integers(len(canonical))]
+                         for space, canonical in self._draws], dtype=float)
+
+    def _decode(self, units: np.ndarray) -> np.ndarray:
+        """Same arithmetic as `decode`, gene by gene for log columns (NumPy's exp differs from math.exp in the last bits)."""
+        positions = self.unit_start + units * (self.unit_end - self.unit_start)
+        values = positions.copy()
+        for column in self._log_columns:
+            values[column] = math.exp(positions[column])
+        is_int = self.kinds == INT
+        values[is_int] = np.floor(values[is_int])
+        return np.minimum(np.maximum(values, self.low), self.high)
+
+    def _canonical_codes(self, indexes: np.ndarray) -> np.ndarray:
+        return np.array([canonical[index] for canonical, index in zip(self.canonical, indexes.tolist())], dtype=float)
+
+
+def _canonical(values: list) -> List[int]:
+    first = dict()
+    return [first.setdefault(_value_key(value), index) for index, value in enumerate(values)]

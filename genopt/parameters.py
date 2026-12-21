@@ -2,6 +2,8 @@ import numbers
 
 from typing import List, Union
 
+MAX_EXACT_INT = 2 ** 53  # Genes are stored as float64.
+
 
 class Parameters:
     """Builders of the flexible search space params."""
@@ -27,6 +29,8 @@ def _numeric_range(param_type: str, low: Union[int, float], high: Union[int, flo
         if isinstance(value, bool) or not isinstance(value, number_type):
             raise ValueError(f'{name} must be {kind}. Got {value!r}.')
     low, high = (int(low), int(high)) if param_type == 'int' else (float(low), float(high))
+    if param_type == 'int' and max(abs(low), abs(high)) > MAX_EXACT_INT:
+        raise ValueError(f'Int bounds must be within ±2**53, the integers float64 holds exactly. Got {low} and {high}.')
     if low > high:
         raise ValueError('Low must be lower than or equal to high.')
     if log and low <= 0:

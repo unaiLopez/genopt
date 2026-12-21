@@ -3,7 +3,7 @@ import numpy as np
 
 from genopt.individual import Individual
 from genopt.parameters import Parameters
-from genopt.search_space import decode, encode, mutate_gene, random_gene, validate_params
+from genopt.search_space import SearchSpace, decode, encode, mutate_gene, random_gene, validate_params
 from genopt.utils import format_duration, random_choice, resolve_weights
 
 
@@ -191,3 +191,53 @@ class TestUtils(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class TestSearchSpace(unittest.TestCase):
+    MIXED = {'x': Parameters.suggest_float(-5, 5), 'n': Parameters.suggest_int(-10, 10), 'c': Parameters.suggest_categorical(['a', 'bb'])}
+
+    def test_to_dict_restores_python_types(self):
+        genes = SearchSpace(self.MIXED).to_dict(np.array([1.5, 3.0, 1.0]))
+        self.assertEqual(genes, {'x': 1.5, 'n': 3, 'c': 'bb'})
+        self.assertEqual([type(value) for value in genes.values()], [float, int, str])
+
+    def test_key_merges_negative_zero(self):
+        space = SearchSpace({'x': Parameters.suggest_float(-1, 1)})
+        self.assertEqual(space.key(np.array([-0.0])), space.key(np.array([0.0])))
+        self.assertNotEqual(space.key(np.array([0.5])), space.key(np.array([0.0])))
+        self.assertEqual(space.to_dict(np.array([-0.0])), {'x': -0.0})  # The gene keeps its sign; only the key merges.
+
+    def test_fixed_lists_keep_types_and_duplicates(self):
+        space = SearchSpace({'b': [0, False, 0.0], 'd': [1, 1, 2]})
+        self.assertEqual(space.canonical, ([0, 1, 2], [0, 0, 2]))
+        self.assertEqual(space.others, ([[], [], []], [[2], [2], [0, 0]]))  # 0 == False == 0.0; duplicates are kept in order.
+        genes = space.to_dict(np.array([1.0, 2.0]))
+        self.assertIs(genes['b'], False)
+        self.assertEqual(genes['d'], 2)
+
+    def test_to_dict_returns_original_objects(self):
+        values = [[1, 2], {'a': 1}, None]
+        space = SearchSpace({'v': values})
+        for index, value in enumerate(values):
+            self.assertIs(space.to_dict(np.array([float(index)]))['v'], value)
+
+    def test_numpy_fixed_lists_give_numpy_values(self):
+        values = np.arange(-3, 4)
+        gene = SearchSpace({'v': values}).to_dict(np.array([2.0]))['v']
+        self.assertEqual(gene, -1)
+        self.assertIsInstance(gene, np.int64)
+
+    def test_random_row_matches_random_gene(self):
+        for params in [{f'x{i}': Parameters.suggest_float(-5, 5) for i in range(4)},
+                       {f'n{i}': Parameters.suggest_int(1, 1000, log=True) for i in range(4)},
+                       {f'x{i}': Parameters.suggest_float(1e-3, 1e2, log=True) for i in range(4)},
+                       {f'c{i}': Parameters.suggest_categorical(['a', 'bb', 'ccc'][:i + 1]) for i in range(3)},
+                       {'b': [0, False, 0.0], 'd': [1, 1, 2], 'v': [[1], None]},
+                       self.MIXED]:
+            space = SearchSpace(params)
+            rng_1, rng_2 = np.random.default_rng(3), np.random.default_rng(3)
+            for _ in range(200):
+                expected = {name: random_gene(param, rng_1) for name, param in params.items()}
+                genes = space.to_dict(space.random_row(rng_2))
+                self.assertEqual([(type(value), value) for value in genes.values()], [(type(value), value) for value in expected.values()], msg=str(params))
+            self.assertEqual(rng_1.random(), rng_2.random())

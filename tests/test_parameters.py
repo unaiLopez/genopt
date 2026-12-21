@@ -76,3 +76,12 @@ class TestNumericBounds(unittest.TestCase):
         self.assertEqual(space, {'type': 'int', 'low': 1, 'high': 10, 'log': False})
         self.assertIs(type(space['low']), int)
         self.assertIs(type(Parameters.suggest_float(np.float32(0.5), 2)['high']), float)
+
+
+class TestExactIntegers(unittest.TestCase):
+    def test_suggest_int_rejects_bounds_beyond_float64(self):
+        # Genes are stored as float64, which holds every integer up to 2**53 exactly.
+        Parameters.suggest_int(-2 ** 53, 2 ** 53)
+        for low, high in [(0, 2 ** 53 + 1), (-2 ** 53 - 1, 0)]:
+            with self.assertRaises(ValueError):
+                Parameters.suggest_int(low, high)
