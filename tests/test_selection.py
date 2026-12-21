@@ -1,7 +1,7 @@
 import unittest
 import numpy as np
 
-from genopt.selection import Selection
+from genopt.selection import Selection, _distinct
 
 
 class TestSelection(unittest.TestCase):
@@ -45,6 +45,13 @@ class TestSelection(unittest.TestCase):
         pairs = np.array(self.select(Selection('tournament', 2), 20_000))
         self.assertFalse((pairs[:, 0] == pairs[:, 1]).any())
         np.testing.assert_allclose(np.mean(pairs[:, 0] == 0), 19 / 190, atol=0.01)  # 0 is in 19 of the 190 pairs of contestants.
+
+    def test_tournament_contestants_are_every_subset_with_the_same_probability(self):
+        contestants = np.sort(_distinct(5, 3, 50_000, self.rng), axis=1)
+        subsets, counts = np.unique(contestants, axis=0, return_counts=True)
+        self.assertEqual(len(subsets), 10)  # C(5, 3).
+        self.assertTrue((np.diff(subsets, axis=1) > 0).all())
+        np.testing.assert_allclose(counts / 50_000, 0.1, atol=0.006)
 
     def test_a_single_individual_is_paired_with_itself(self):
         for selection_type in ['roulette', 'tournament', 'ranking']:

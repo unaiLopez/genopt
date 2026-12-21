@@ -22,9 +22,18 @@ class Selection:
             weights = np.cumsum(np.arange(population_size, 0, -1))
             return np.searchsorted(weights, rng.random((number_of_pairs, 2)) * weights[-1], side='right')
         if self.selection_type == 'tournament':
-            # Distinct random contestants (the smallest of random keys). As individuals are ordered, the two lowest indexes win.
+            # As individuals are ordered, the two contestants with the lowest indexes win.
             size = min(self.tournament_size, population_size)
-            contestants = np.argpartition(rng.random((number_of_pairs, population_size)), size - 1, axis=1)[:, :size]
-            return np.sort(contestants, axis=1)[:, [0, min(1, size - 1)]]
+            return np.sort(_distinct(population_size, size, number_of_pairs, rng), axis=1)[:, [0, min(1, size - 1)]]
         # Ranking: best ranked individuals are paired in order: (1st, 2nd), (3rd, 4th), ...
         return (2 * np.arange(number_of_pairs)[:, None] + np.arange(2)) % population_size
+
+
+def _distinct(population_size: int, size: int, rows: int, rng: np.random.Generator) -> np.ndarray:
+    """`size` distinct random indexes per row (Floyd's algorithm: it draws only `size` numbers, whatever the population)."""
+    chosen = np.empty((rows, size), dtype=np.int64)
+    for column, last in enumerate(range(population_size - size, population_size)):
+        drawn = rng.integers(last + 1, size=rows)
+        repeated = (chosen[:, :column] == drawn[:, None]).any(axis=1)
+        chosen[:, column] = np.where(repeated, last, drawn)
+    return chosen

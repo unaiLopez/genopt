@@ -154,6 +154,8 @@ class GeneticOptimizer:
 
     def _children(self, population: List[Individual], number_of_pairs: int, rng: np.random.Generator) -> List[Individual]:
         """Two children per pair of selected parents, bred by crossover then mutated."""
+        if number_of_pairs == 0:
+            return []
         pairs = self.selection.select(len(population), number_of_pairs, rng)
         codes = np.array([individual.codes for individual in population])
         children = self.crossover.crossover(codes[pairs.T], self.space, rng)

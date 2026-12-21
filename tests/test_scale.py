@@ -60,6 +60,13 @@ def test_peak_memory_is_linear_in_dimension():
     assert large <= 2.2 * small
 
 
+@pytest.mark.parametrize('selection_type', ['roulette', 'tournament', 'ranking'])
+def test_peak_memory_is_linear_in_the_population(selection_type):
+    small, large = (peak_mb(floats(5), num_population=population, selection_type=selection_type, num_generations=2)
+                    for population in (1_000, 4_000))
+    assert large <= 4.5 * small
+
+
 def test_peak_memory_is_linear_in_the_length_of_the_lists():
     small, large = (peak_mb({'a': list(range(length)), 'b': [0, 1]}, max_evaluations=200) for length in (2_000, 20_000))
     assert large <= 12 * small
