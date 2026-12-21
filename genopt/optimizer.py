@@ -160,21 +160,22 @@ class GeneticOptimizer:
         children, mutated = self.mutation.mutate(children, rng)
         parents = [(population[i].id, population[j].id) for i, j in pairs.tolist()]
         return [Individual(self.space, row, parents=parents[k // 2], origin='mutation' if mutated[k] else 'crossover')
-                for k, row in enumerate(_own_rows(children))]
+                for k, row in enumerate(children)]
 
     def _random_individuals(self, count: int, rng: np.random.Generator, cache: EvaluationCache) -> List[Individual]:
         """Random individuals avoiding evaluated genomes (a few attempts, so small search spaces still work)."""
-        codes = self.space.random(count, rng)
+        individuals = [Individual(self.space, codes) for codes in self.space.random(count, rng)]
         for _ in range(MAX_ATTEMPTS_PER_INDIVIDUAL - 1):
             seen, duplicated = set(), list()
-            for row, key in enumerate(map(SearchSpace.key, codes)):
-                if key in cache or key in seen:
-                    duplicated.append(row)
-                seen.add(key)
+            for index, individual in enumerate(individuals):
+                if individual.key in cache or individual.key in seen:
+                    duplicated.append(index)
+                seen.add(individual.key)
             if not duplicated:
                 break
-            codes[duplicated] = self.space.random(len(duplicated), rng)
-        return [Individual(self.space, row) for row in _own_rows(codes)]
+            for index, codes in zip(duplicated, self.space.random(len(duplicated), rng)):
+                individuals[index] = Individual(self.space, codes)
+        return individuals
 
     @staticmethod
     def _sort(population: List[Individual], direction: Direction) -> List[Individual]:
@@ -191,11 +192,6 @@ class GeneticOptimizer:
         if scores.shape[1] == 1:
             return [population[i] for i in np.argsort(scores[:, 0], kind='stable')]
         return [population[i] for i in pareto_order(scores)]
-
-
-def _own_rows(codes: np.ndarray) -> List[np.ndarray]:
-    """One array per row: a row view would keep the whole matrix alive as long as the solution is stored."""
-    return [row.copy() for row in codes]
 
 
 def _register(individuals: List[Individual], generation: int, genealogy: Genealogy) -> None:

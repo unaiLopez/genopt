@@ -76,11 +76,13 @@ def test_speed_figure_one_point_per_case_sorted_with_and_without_baseline():
 
 def test_speed_figure_axis_covers_every_case():
     data = results()
-    data['speed']['cases']['float-10d']['overhead_us'] = 18_000.0  # e.g. a genome of 10 000 genes.
+    data['speed']['cases']['float-1000d']['overhead_us'] = 18_000.0  # e.g. a genome of 10 000 genes.
+    data['speed']['cases']['float-10d']['overhead_us'] = 4.0
     fig = speed_figure(data)
     low, high = fig.layout.xaxis.range
     assert all(low <= x <= high for x in fig.data[0].x)
     assert 10 ** high >= 18_000 * 1.4  # Room for the value label.
+    assert all(low <= tick <= high for tick in fig.layout.xaxis.tickvals)
 
 
 def test_speed_figure_requires_speed_data():

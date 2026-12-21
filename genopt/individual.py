@@ -11,12 +11,16 @@ class Individual:
     A candidate solution: one code per param of its search space (see SearchSpace). Its family data are `id` (set
     by the Genealogy), `parents` (ids of the individuals it was bred from), `origin` ('random', 'crossover' or
     'mutation') and `generation` (when it was born).
+
+    Equal genomes have equal `key`s. The codes are a read-only view of the key, so each genome is stored once.
     """
+    __slots__ = ('space', 'key', 'codes', 'fitness', 'id', 'parents', 'origin', 'generation')
 
     def __init__(self, space: SearchSpace, codes: np.ndarray, *, parents: Tuple[int, ...] = (), origin: str = 'random',
                  generation: int = 0):
         self.space = space
-        self.codes = codes
+        self.key = (codes + 0.0).tobytes()  # + 0.0 turns -0.0 into 0.0: equal floats are the same gene.
+        self.codes = np.frombuffer(self.key)
         self.fitness = None
         self.id = UNREGISTERED
         self.parents = parents
@@ -25,11 +29,6 @@ class Individual:
 
     def __len__(self) -> int:
         return len(self.codes)
-
-    @property
-    def key(self) -> bytes:
-        """Equal genomes have equal keys."""
-        return self.space.key(self.codes)
 
     def as_dict(self) -> dict:
         """The genes by param name: what the objective receives."""

@@ -118,11 +118,6 @@ class SearchSpace:
             columns[name] = values
         return columns
 
-    @staticmethod
-    def key(codes: np.ndarray) -> bytes:
-        """Hashable identity of a genome. Adding 0.0 turns -0.0 into 0.0, as equal floats are the same gene."""
-        return (codes + 0.0).tobytes()
-
     def encode(self, values: np.ndarray, columns: np.ndarray) -> np.ndarray:
         """
         Values of numeric columns to points of [0, 1], element by element (`columns` gives the column of each value, by
@@ -155,8 +150,8 @@ class SearchSpace:
         codes[:, self._choice_columns] = self._codes_of_index[np.arange(len(self._lengths)), indexes]
         return codes
 
-# NumPy's log, exp and power are SIMD code whose last bits depend on its version and on the CPU, so the same seed would
-# give different results on different machines. Python's math and square roots (exactly rounded) do not.
+# The last bits of NumPy's log, exp and power depend on its version and on the vector instructions of the CPU, so a seed
+# would give different results on two machines. Python's math and square roots (exactly rounded) avoid it.
 def _apply(function: Callable[[float], float], values: np.ndarray) -> np.ndarray:
     return np.array([function(value) for value in values.ravel().tolist()], dtype=float).reshape(values.shape)
 

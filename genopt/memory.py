@@ -11,7 +11,7 @@ from typing import Any, List, Tuple
 
 HISTORY_SIZE = 10_000  # Maximum number of generations kept in the history.
 TOP_SOLUTIONS_SIZE = 100  # Number of best distinct solutions kept (single objective).
-# Upper bound of the genes stored in the history and in the genealogy (each), whatever the dimension of the problem (about 100 MB worst case).
+# Upper bound of the genes stored in the history and in the genealogy (each), whatever the dimension of the problem (the genealogy, the larger one, takes at most about 62 MB).
 MAX_STORED_GENES = 1_000_000
 GENEALOGY_SIZE = 100_000  # Maximum number of individuals kept in the genealogy.
 

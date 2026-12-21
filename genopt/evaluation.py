@@ -95,7 +95,7 @@ class Evaluator:
         keys = [individual.key for individual in pending]
         fitnesses = {key: self.cache.get(key) for key in keys if key in self.cache}
         to_evaluate = {key: individual for key, individual in zip(keys, pending) if key not in fitnesses}
-        new_fitnesses = self._call_objective([individual.as_dict() for individual in to_evaluate.values()])
+        new_fitnesses = self._call_objective(list(to_evaluate.values()))
         for key, fitness in zip(to_evaluate, new_fitnesses):
             fitnesses[key] = fitness
             self.cache.put(key, fitness)
@@ -103,7 +103,7 @@ class Evaluator:
             individual.fitness = fitnesses[key]
         return individuals
 
-    def _call_objective(self, genes: List[dict]) -> list:
-        fitnesses = [self.objective(gene) for gene in genes] if self._pool is None else self._pool.map(_call_worker_objective, genes)
-        self.num_evaluations += len(genes)
-        return fitnesses
+    def _call_objective(self, individuals: List[Individual]) -> list:
+        genes = (individual.as_dict() for individual in individuals)  # One dict at a time: they are the largest objects.
+        self.num_evaluations += len(individuals)
+        return list(map(self.objective, genes)) if self._pool is None else self._pool.map(_call_worker_objective, genes)

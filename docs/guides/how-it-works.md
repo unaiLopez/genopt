@@ -94,16 +94,25 @@ The objective is usually the expensive part, so a genome is never evaluated twic
   usually because a small search space is exhausted.
 - `n_jobs > 1` evaluates in parallel with one process pool per `optimize()` call.
 
+## Genomes as arrays
+
+A genome is stored as a row of numbers, 8 bytes per gene: the value of a float or an integer, or the position in its
+list of any other value. Selection, crossover and mutation work on the matrix of a whole generation, and the bytes of
+a row identify the genome in the cache. The objective still receives a dict with the original values.
+
+The results of a `random_state` do not depend on the NumPy version or on the vector instructions of the CPU:
+logarithms and powers use Python's `math`.
+
 ## Memory
 
 Nothing grows without a bound, so the memory stays constant over millions of generations:
 
 | Structure | Bound |
 |---|---|
-| Cache | `cache_size` genomes and 2 000 000 genes (about 80 MB). |
+| Cache | `cache_size` genomes and 2 000 000 genes (32 MB at most with the default size). |
 | History tables | 10 000 generations and 1 000 000 genes. When full, every other generation is dropped (first and last kept). |
 | `top_solutions_dataframe` | The 100 best distinct solutions. |
-| `genealogy` | Ancestors of living and reported individuals only, up to 100 000 individuals; the oldest are dropped first. |
+| `genealogy` | Ancestors of living and reported individuals only, up to 100 000 individuals and 1 000 000 genes (62 MB at most); the oldest are dropped first. |
 | Pareto archive | At most twice the population size. |
 
 ## Several objectives

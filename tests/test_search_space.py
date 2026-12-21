@@ -2,6 +2,7 @@ import math
 import unittest
 import numpy as np
 
+from genopt.individual import Individual
 from genopt.mutation import Mutation
 from genopt.parameters import Parameters
 from genopt.search_space import MUTATION_DISTRIBUTION_INDEX, SearchSpace, polynomial_mutation, sbx, validate_params
@@ -212,9 +213,9 @@ class TestSearchSpace(unittest.TestCase):
 
     def test_key_merges_negative_zero(self):
         space = SearchSpace({'x': Parameters.suggest_float(-1, 1)})
-        self.assertEqual(space.key(np.array([-0.0])), space.key(np.array([0.0])))
-        self.assertNotEqual(space.key(np.array([0.5])), space.key(np.array([0.0])))
-        self.assertEqual(space.to_dict(np.array([-0.0])), {'x': -0.0})  # The gene keeps its sign; only the key merges.
+        zero, negative_zero, half = (Individual(space, np.array([value])) for value in (0.0, -0.0, 0.5))
+        self.assertEqual(negative_zero.key, zero.key)
+        self.assertNotEqual(half.key, zero.key)
 
     def test_fixed_lists_keep_types_and_duplicates(self):
         space = SearchSpace({'b': [0, False, 0.0], 'd': [1, 1, 2]})
@@ -294,8 +295,8 @@ class TestVectorizedKernels(unittest.TestCase):
         expected = 1 - 0.5 ** (1 / (MUTATION_DISTRIBUTION_INDEX + 1))
         self.assertAlmostEqual(np.median(steps) / expected, 1, delta=0.01)
 
-    def test_kernels_give_the_same_bits_on_every_platform(self):
-        # NumPy's log, exp and power depend on its version and on the CPU: every kernel must equal plain Python, bit by bit.
+    def test_kernels_give_the_same_bits_as_plain_python(self):
+        # NumPy's log, exp and power depend on its version and on the CPU, so no kernel may use them.
         params = {'m': Parameters.suggest_int(1, 1000, log=True), 'y': Parameters.suggest_float(1e-3, 1e2, log=True)}
         space, columns = SearchSpace(params), np.array([0, 1])
         codes = space.random(2000, self.rng)

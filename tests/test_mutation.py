@@ -12,7 +12,7 @@ BINARY_PARAMS = SearchSpace({'a': [0, 1], 'b': [0, 1], 'c': [0, 1], 'd': [0, 1]}
 
 def mutate(mutation, space, genome, rng):
     # A batch of one genome.
-    codes, _ = mutation.mutate(make_individual(space, genome).codes[None], rng)
+    codes, _ = mutation.mutate(make_individual(space, genome).codes[None].copy(), rng)
     return list(space.to_dict(codes[0]).values())
 
 
