@@ -2,43 +2,27 @@ from collections import OrderedDict
 import multiprocessing
 from multiprocessing import cpu_count
 import sys
-import numpy as np
 
-from typing import Any, Callable, Hashable, List, Optional, Tuple
+from typing import Any, Callable, Hashable, List, Optional
 
 from genopt.individual import Individual
 
 
-def genome_key(genome: list) -> Hashable:
-    """
-    Hashable identity of a genome: (types, values), so that 0, False and 0.0 stay different while numpy scalars are
-    converted to Python ones. Unhashable genes (e.g. lists in a fixed list space) fall back to the repr.
-    """
-    values = tuple(gene.item() if isinstance(gene, np.generic) else gene for gene in genome)
-    key = (tuple(type(value) for value in values), values)
-    try:
-        hash(key)
-    except TypeError:
-        return repr(key)
-    return key
-
-
-# Upper bound of the genes stored in a cache (about 80 MB worst case), whatever the dimension of the problem.
+# Upper bound of the genes held by a cache, whatever the dimension of the problem.
 MAX_CACHED_GENES = 2_000_000
 
 
-class EvaluationCache:
-    """
-    Least recently used map genome key -> fitness. It evicts the oldest genomes while it holds more than `max_size`
-    genomes or more than `max_genes` genes in total, so the memory is bounded in high dimensions too. `max_size=0`
-    disables it.
-    """
+def cache_capacity(cache_size: int, genes_per_genome: int) -> int:
+    """Genomes a cache holds: at most `cache_size`, and at most MAX_CACHED_GENES genes in total (at least one genome)."""
+    return 0 if cache_size == 0 else min(cache_size, max(1, MAX_CACHED_GENES // genes_per_genome))
 
-    def __init__(self, max_size: int, max_genes: int = MAX_CACHED_GENES):
+
+class EvaluationCache:
+    """Least recently used map genome key -> fitness, with at most `max_size` genomes. `max_size=0` disables it."""
+
+    def __init__(self, max_size: int):
         self.max_size = max_size
-        self.max_genes = max_genes
-        self._items: 'OrderedDict[Hashable, Tuple[Any, int]]' = OrderedDict()  # key -> (fitness, number of genes)
-        self._genes = 0
+        self._items: 'OrderedDict[Hashable, Any]' = OrderedDict()
 
     def __contains__(self, key: Hashable) -> bool:
         return key in self._items
@@ -48,19 +32,15 @@ class EvaluationCache:
 
     def get(self, key: Hashable) -> Any:
         self._items.move_to_end(key)
-        return self._items[key][0]
+        return self._items[key]
 
-    def put(self, key: Hashable, fitness: Any, genes: int = 1) -> None:
-        """`genes` is the length of the genome, which counts against `max_genes`."""
+    def put(self, key: Hashable, fitness: Any) -> None:
         if self.max_size == 0:
             return
-        if key in self._items:
-            self._genes -= self._items[key][1]
-        self._items[key] = (fitness, genes)
+        self._items[key] = fitness
         self._items.move_to_end(key)
-        self._genes += genes
-        while len(self._items) > self.max_size or (self._genes > self.max_genes and len(self._items) > 1):
-            self._genes -= self._items.popitem(last=False)[1][1]
+        while len(self._items) > self.max_size:
+            self._items.popitem(last=False)
 
 
 # The objective of the current worker process. It is set when the pool starts, so it never has to be pickled
@@ -112,13 +92,13 @@ class Evaluator:
 
     def evaluate(self, individuals: List[Individual]) -> List[Individual]:
         pending = [individual for individual in individuals if individual.fitness is None]
-        keys = [genome_key(individual.genome) for individual in pending]
+        keys = [individual.key for individual in pending]
         fitnesses = {key: self.cache.get(key) for key in keys if key in self.cache}
         to_evaluate = {key: individual for key, individual in zip(keys, pending) if key not in fitnesses}
         new_fitnesses = self._call_objective([individual.as_dict() for individual in to_evaluate.values()])
-        for (key, individual), fitness in zip(to_evaluate.items(), new_fitnesses):
+        for key, fitness in zip(to_evaluate, new_fitnesses):
             fitnesses[key] = fitness
-            self.cache.put(key, fitness, len(individual.genome))
+            self.cache.put(key, fitness)
         for key, individual in zip(keys, pending):
             individual.fitness = fitnesses[key]
         return individuals

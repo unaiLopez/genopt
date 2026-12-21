@@ -6,7 +6,6 @@ import itertools
 
 from typing import Any, List, Tuple
 
-from genopt.evaluation import genome_key
 
 HISTORY_SIZE = 10_000  # Maximum number of generations kept in the history.
 TOP_SOLUTIONS_SIZE = 100  # Number of best distinct solutions kept (single objective).
@@ -73,7 +72,7 @@ class TopSolutions:
             score = sign * individual.fitness
             if score != score or score >= self._worst:  # NaN or not better than the worst kept solution.
                 continue
-            key = genome_key(individual.genome)
+            key = individual.key
             if key in self._keys:
                 continue
             entry = (-score, next(self._numbers), key, individual.id, (generation, individual.as_dict(), individual.fitness))

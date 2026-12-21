@@ -9,20 +9,23 @@ from genopt.genealogy import Genealogy
 from genopt.individual import Individual
 from genopt.mutation import Mutation
 from genopt.parameters import Parameters
+from genopt.search_space import SearchSpace
+
+from tests.individuals import make_individual
 
 PARAMS = {'x': Parameters.suggest_float(-5, 5), 'y': Parameters.suggest_float(-5, 5)}
+SPACE = SearchSpace(PARAMS)
 
 
 def registered(genealogy, generation, genes=(0.0, 0.0), parents=(), origin='random', fitness=1.0):
-    individual = Individual(PARAMS, list(genes), parents=parents, origin=origin, generation=generation)
-    individual.fitness = fitness
+    individual = make_individual(SPACE, list(genes), fitness, parents=parents, origin=origin, generation=generation)
     genealogy.add(individual)
     return individual
 
 
 class TestIndividualOrigin(unittest.TestCase):
     def test_random_individuals_have_no_parents_and_origin_random(self):
-        individual = Individual.random(PARAMS, np.random.default_rng(0))
+        individual = Individual.random(SPACE, np.random.default_rng(0))
         self.assertEqual((individual.parents, individual.origin, individual.generation), ((), 'random', 0))
 
     def test_crossover_children_record_their_parents(self):
@@ -34,13 +37,13 @@ class TestIndividualOrigin(unittest.TestCase):
 
     def test_mutation_marks_only_children_that_changed(self):
         rng = np.random.default_rng(0)
-        mutation = Mutation('single-gene', 1.0, PARAMS)
-        child = Individual(PARAMS, [1.0, 2.0], origin='crossover')
+        mutation = Mutation('single-gene', 1.0, SPACE)
+        child = make_individual(SPACE, [1.0, 2.0], origin='crossover')
         self.assertEqual(mutation.mutate(child, rng).origin, 'mutation')
-        never = Mutation('single-gene', 0.0, PARAMS)
-        self.assertEqual(never.mutate(Individual(PARAMS, [1.0, 2.0], origin='crossover'), rng).origin, 'crossover')
-        fixed = {'k': [7]}  # Only one possible value: the gene cannot change.
-        unchanged = Mutation('single-gene', 1.0, fixed).mutate(Individual(fixed, [7], origin='crossover'), rng)
+        never = Mutation('single-gene', 0.0, SPACE)
+        self.assertEqual(never.mutate(make_individual(SPACE, [1.0, 2.0], origin='crossover'), rng).origin, 'crossover')
+        fixed = SearchSpace({'k': [7]})  # Only one possible value: the gene cannot change.
+        unchanged = Mutation('single-gene', 1.0, fixed).mutate(make_individual(fixed, [7], origin='crossover'), rng)
         self.assertEqual(unchanged.origin, 'crossover')
 
 

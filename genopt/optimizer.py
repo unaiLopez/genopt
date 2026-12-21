@@ -5,7 +5,7 @@ import numpy as np
 
 from typing import Callable, List, Optional, Tuple, Union
 from genopt.crossover import Crossover
-from genopt.evaluation import EvaluationCache, Evaluator, genome_key
+from genopt.evaluation import EvaluationCache, Evaluator, cache_capacity
 from genopt import memory
 from genopt.genealogy import Genealogy
 from genopt.history import history_dataframe, record_generation
@@ -14,7 +14,7 @@ from genopt.memory import ThinnedHistory, TopSolutions
 from genopt.mutation import Mutation
 from genopt.pareto import ParetoArchive, pareto_order, to_minimization_space
 from genopt.results import Results, build_results
-from genopt.search_space import validate_params
+from genopt.search_space import SearchSpace, validate_params
 from genopt.selection import Selection
 from genopt.utils import format_duration, get_logger, resolve_weights
 
@@ -42,13 +42,14 @@ class GeneticOptimizer:
 
         validate_params(params)
         self.params = params
+        self.space = SearchSpace(params)
         self.num_population = num_population
         self.selection_rate = selection_rate
         self.elite_rate = elite_rate
         self.verbose = verbose
         self.selection = Selection(selection_type, tournament_size)
         self.crossover = Crossover(crossover_type)
-        self.mutation = Mutation(mutation_type, prob_mutation, params)
+        self.mutation = Mutation(mutation_type, prob_mutation, self.space)
         if len(params) < self.crossover.min_genes:
             raise ValueError(f'Crossover {crossover_type} needs at least {self.crossover.min_genes} params. '
                              f'Got {len(params)}. Try a crossover with less points.')
@@ -80,7 +81,7 @@ class GeneticOptimizer:
         genealogy = Genealogy(memory.genealogy_size(len(self.params)))
         top_solutions = None if multiple_objectives else TopSolutions(memory.TOP_SOLUTIONS_SIZE, direction)
 
-        with Evaluator(objective, n_jobs, EvaluationCache(self.cache_size)) as evaluator:
+        with Evaluator(objective, n_jobs, EvaluationCache(cache_capacity(self.cache_size, len(self.space)))) as evaluator:
             # Generation 0 is the initial random population.
             generation = 0
             evaluations_before = 0
@@ -152,7 +153,7 @@ class GeneticOptimizer:
         _register(new_population, generation, genealogy)
         if isinstance(direction, list):
             # NSGA-II survival: the best individuals of the previous and the new population survive.
-            new_population = list({genome_key(individual.genome): individual for individual in population + new_population}.values())
+            new_population = list({individual.key: individual for individual in population + new_population}.values())
         return self._sort(new_population, direction)[:self.num_population]
 
     def _random_individuals(self, count: int, rng: np.random.Generator, cache: EvaluationCache) -> List[Individual]:
@@ -160,8 +161,8 @@ class GeneticOptimizer:
         individuals, keys = list(), set()
         for _ in range(count):
             for _ in range(MAX_ATTEMPTS_PER_INDIVIDUAL):
-                individual = Individual.random(self.params, rng)
-                key = genome_key(individual.genome)
+                individual = Individual.random(self.space, rng)
+                key = individual.key
                 if key not in cache and key not in keys:
                     break
             keys.add(key)

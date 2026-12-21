@@ -4,14 +4,17 @@ import numpy as np
 import pytest
 
 from genopt import GeneticOptimizer, evaluation
-from genopt.evaluation import EvaluationCache, Evaluator, genome_key
-from genopt.individual import Individual
+from genopt.evaluation import MAX_CACHED_GENES, EvaluationCache, Evaluator, cache_capacity
+from genopt.search_space import SearchSpace
+
+from tests.individuals import make_individual
 
 PARAMS = {'x': list(range(8)), 'y': list(range(8))}
+SPACE = SearchSpace(PARAMS)
 
 
 def individuals(*genomes):
-    return [Individual(PARAMS, list(genome)) for genome in genomes]
+    return [make_individual(SPACE, genome) for genome in genomes]
 
 
 def counting_objective():
@@ -31,26 +34,11 @@ def test_cache_is_a_bounded_lru():
     assert 24 in cache and 14 not in cache
 
 
-def test_cache_is_bounded_by_the_total_number_of_genes():
-    cache = EvaluationCache(max_size=1000, max_genes=10_000)
-    for key in range(50):
-        cache.put(key, key, genes=1000)
-    assert len(cache) == 10
-    assert 49 in cache and 39 not in cache
-
-
-def test_cache_keeps_honouring_max_size_when_genomes_are_small():
-    cache = EvaluationCache(max_size=5, max_genes=10_000)
-    for key in range(20):
-        cache.put(key, key, genes=2)
-    assert len(cache) == 5
-
-
-def test_evaluator_weighs_the_cache_by_the_genes_of_each_genome():
-    cache = EvaluationCache(max_size=1000, max_genes=20)
-    evaluator = Evaluator(lambda genes: 0.0, 1, cache)
-    evaluator.evaluate(individuals(*[(x, y) for x in range(8) for y in range(8)]))
-    assert len(cache) == 10
+def test_cache_capacity_bounds_the_total_number_of_genes():
+    assert cache_capacity(100_000, 1000) == MAX_CACHED_GENES // 1000
+    assert cache_capacity(5, 2) == 5  # Small genomes: the number of genomes is the bound.
+    assert cache_capacity(100, 10 * MAX_CACHED_GENES) == 1  # Huge genomes: at least the last one.
+    assert cache_capacity(0, 10) == 0  # Disabled.
 
 
 def test_cache_get_refreshes_the_entry():
@@ -68,17 +56,18 @@ def test_cache_of_size_zero_stores_nothing():
     assert len(cache) == 0 and 'a' not in cache
 
 
-def test_genome_key_supports_unhashable_genes():
-    assert genome_key([1, 'a']) == ((int, str), (1, 'a'))
-    assert genome_key([[1, 2], {'a': 1}]) == genome_key([[1, 2], {'a': 1}])
-    assert genome_key([[1, 2], {'a': 1}]) != genome_key([[1, 3], {'a': 1}])
-    hash(genome_key([[1, 2], {'a': 1}]))
+def test_keys_support_unhashable_genes():
+    space = SearchSpace({'v': [[1, 2], {'a': 1}, [1, 2], [1, 3]]})
+    keys = [make_individual(space, [value]).key for value in ([1, 2], {'a': 1}, [1, 3])]
+    assert len(set(keys)) == 3 and space.canonical == ([0, 1, 0, 3],)
 
 
-def test_genome_key_distinguishes_types_but_not_numpy_scalars():
-    assert genome_key([0]) != genome_key([False]) != genome_key([0.0])
-    assert genome_key([1]) != genome_key([1.0])
-    assert genome_key([np.int64(3), np.float64(0.5)]) == genome_key([3, 0.5])
+def test_keys_distinguish_types_but_not_numpy_scalars():
+    space = SearchSpace({'v': [0, False, 0.0, 1, 1.0, np.int64(3), 3, np.float64(0.5), 0.5]})
+    key = lambda value: make_individual(space, [value]).key
+    assert len({key(0), key(False), key(0.0)}) == 3
+    assert key(1) != key(1.0)
+    assert key(np.int64(3)) == key(3) and key(np.float64(0.5)) == key(0.5)
 
 
 def test_fixed_list_with_equal_values_of_different_types_keeps_every_fitness():

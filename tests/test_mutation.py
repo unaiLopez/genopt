@@ -1,15 +1,17 @@
 import unittest
 import numpy as np
 
-from genopt.individual import Individual
 from genopt.mutation import Mutation
 from genopt.parameters import Parameters
+from genopt.search_space import SearchSpace
 
-BINARY_PARAMS = {'a': [0, 1], 'b': [0, 1], 'c': [0, 1], 'd': [0, 1]}
+from tests.individuals import genes, make_individual
+
+BINARY_PARAMS = SearchSpace({'a': [0, 1], 'b': [0, 1], 'c': [0, 1], 'd': [0, 1]})
 
 
-def mutate(mutation, params, genome, rng):
-    return mutation.mutate(Individual(params, list(genome)), rng).genome
+def mutate(mutation, space, genome, rng):
+    return genes(mutation.mutate(make_individual(space, genome), rng))
 
 
 class TestMutation(unittest.TestCase):
@@ -26,11 +28,11 @@ class TestMutation(unittest.TestCase):
         self.assertEqual({sum(mutate(mutation, BINARY_PARAMS, [0, 0, 0, 0], self.rng)) for _ in range(300)}, {1, 2, 3})
 
     def test_multiple_genes_mutation_with_a_single_gene(self):
-        params = {'a': Parameters.suggest_int(0, 1)}
+        params = SearchSpace({'a': Parameters.suggest_int(0, 1)})
         self.assertEqual(mutate(Mutation('multiple-genes', 1.0, params), params, [0], self.rng), [1])
 
     def test_mutated_genes_stay_in_the_search_space(self):
-        params = {'x': Parameters.suggest_int(0, 10), 'y': Parameters.suggest_categorical(['a', 'b', 'c']), 'z': Parameters.suggest_float(-10, 20)}
+        params = SearchSpace({'x': Parameters.suggest_int(0, 10), 'y': Parameters.suggest_categorical(['a', 'b', 'c']), 'z': Parameters.suggest_float(-10, 20)})
         mutation = Mutation('multiple-genes', 1.0, params)
         for _ in range(100):
             x, y, z = mutate(mutation, params, [4, 'a', 0.0], self.rng)
@@ -41,6 +43,30 @@ class TestMutation(unittest.TestCase):
         self.assertEqual(mutate(Mutation('single-gene', 0.0, BINARY_PARAMS), BINARY_PARAMS, [0, 0, 0, 0], self.rng), [0, 0, 0, 0])
         changed = sum(mutate(Mutation('single-gene', 0.3, BINARY_PARAMS), BINARY_PARAMS, [0, 0, 0, 0], self.rng) != [0, 0, 0, 0] for _ in range(1000))
         self.assertTrue(250 < changed < 350, changed)
+
+    def test_choice_genes_change_to_a_different_value(self):
+        for values, gene in [([0, 1, 3, 10, -10], 3), (list(np.arange(5)), 2), ([3, 'auto', None], 3),
+                             (Parameters.suggest_categorical(['a', 'b', 'c', 'd']), 'a'), ([0, 1], 0)]:
+            space = SearchSpace({'x': values})
+            for _ in range(50):
+                [new_gene] = mutate(Mutation('single-gene', 1.0, space), space, [gene], self.rng)
+                self.assertNotEqual(new_gene, gene)
+                self.assertIn(new_gene, list(values['choices'] if isinstance(values, dict) else values))
+
+    def test_single_possible_choice_is_kept(self):
+        for values, gene in [([7], 7), (Parameters.suggest_categorical(['only']), 'only')]:
+            space = SearchSpace({'x': values})
+            self.assertEqual(mutate(Mutation('single-gene', 1.0, space), space, [gene], self.rng), [gene])
+
+    def test_mutation_of_duplicate_list_values(self):
+        space = SearchSpace({'d': [1, 1, 2]})
+        self.assertTrue(all(mutate(Mutation('single-gene', 1.0, space), space, [1], self.rng) == [2] for _ in range(50)))
+
+    def test_mutation_keeps_type_distinct_values(self):
+        # 0 == False == 0.0, so none of them is a different value: the gene cannot change.
+        space = SearchSpace({'b': [0, False, 0.0, 1]})
+        results = {repr(mutate(Mutation('single-gene', 1.0, space), space, [0], self.rng)[0]) for _ in range(50)}
+        self.assertEqual(results, {'1'})
 
     def test_unknown_mutation_type_fails(self):
         with self.assertRaises(ValueError):

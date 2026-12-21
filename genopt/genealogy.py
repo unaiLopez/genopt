@@ -43,10 +43,10 @@ class Genealogy:
         """Registers an evaluated individual and gives it an id. An individual that already has one is ignored."""
         if individual.id != UNREGISTERED:
             return
-        self._names = self._names or tuple(individual.params)
+        self._names = self._names or individual.space.names
         individual.id, self._next_id = self._next_id, self._next_id + 1
         self._nodes[individual.id] = Node(individual.id, individual.parents, individual.generation, individual.origin,
-                                          individual.fitness, tuple(individual.genome), self._names)
+                                          individual.fitness, tuple(individual.as_dict().values()), self._names)
         self._children[individual.id] = 0
         self._changed.add(individual.id)
         for parent in individual.parents:

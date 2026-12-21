@@ -78,21 +78,16 @@ def polynomial_mutation(unit: float, rng: np.random.Generator, eta: int = MUTATI
     return min(max(unit + delta, 0.0), 1.0)
 
 
-def mutate_gene(gene, space, rng: np.random.Generator):
+def mutate_gene(gene, space: dict, rng: np.random.Generator):
     """
-    Numeric genes get a polynomial mutation in the unit space (an int that would not change moves to a random
-    neighbour). Other genes change to a different value. A gene is kept when it is the only possible value; a
-    float at a bound may also stay unchanged (the polynomial mutation can leave it at the bound).
+    Polynomial mutation of a numeric gene in the unit space: an int that would not change moves to a random
+    neighbour, and stays only if it is the only value. A float at a bound may stay unchanged.
     """
-    if is_numeric(space):
-        new_gene = decode(polynomial_mutation(encode(gene, space), rng), space)
-        if space['type'] == 'int' and new_gene == gene:
-            neighbours = [value for value in (gene - 1, gene + 1) if space['low'] <= value <= space['high']]
-            return int(neighbours[rng.integers(len(neighbours))]) if neighbours else gene
-        return new_gene
-    values = space['choices'] if isinstance(space, dict) else space
-    other_values = [value for value in values if value != gene]
-    return random_choice(other_values, rng) if other_values else gene
+    new_gene = decode(polynomial_mutation(encode(gene, space), rng), space)
+    if space['type'] == 'int' and new_gene == gene:
+        neighbours = [value for value in (gene - 1, gene + 1) if space['low'] <= value <= space['high']]
+        return int(neighbours[rng.integers(len(neighbours))]) if neighbours else gene
+    return new_gene
 
 
 def _value_key(value) -> Hashable:
@@ -115,6 +110,7 @@ class SearchSpace:
 
     def __init__(self, params: dict):
         self.names = tuple(params)
+        self.spaces = list(params.values())
         kinds, bounds, units, log, self.choices = [], [], [], [], ()
         for space in params.values():
             numeric = is_numeric(space)
@@ -138,7 +134,7 @@ class SearchSpace:
         self._choice_columns = np.flatnonzero(self.kinds == CHOICE).tolist()
         self._log_columns = np.flatnonzero(self.log).tolist()
         canonical = iter(self.canonical)
-        self._draws = [(space, None if is_numeric(space) else next(canonical)) for space in params.values()]
+        self._draws = [(space, None if is_numeric(space) else next(canonical)) for space in self.spaces]
 
     def __len__(self) -> int:
         return len(self.names)

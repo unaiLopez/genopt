@@ -1,15 +1,15 @@
 import unittest
 import numpy as np
 
-from genopt.individual import Individual
+from genopt.parameters import Parameters
 from genopt.pareto import (ParetoArchive, crowding_distance, dominance_matrix, non_dominated_sort, pareto_order,
                            to_minimization_space, weighted_sum_scores)
 
+from tests.individuals import make_individual as individual_from_genes
+
 
 def make_individual(x, fitness):
-    individual = Individual({'x': None}, [x])
-    individual.fitness = fitness
-    return individual
+    return individual_from_genes({'x': Parameters.suggest_float(-1e9, 1e9)}, [x], fitness)
 
 
 class TestParetoFunctions(unittest.TestCase):

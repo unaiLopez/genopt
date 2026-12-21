@@ -1,9 +1,11 @@
 import unittest
 import pandas as pd
 
-from genopt.individual import Individual
+from genopt.parameters import Parameters
 from genopt.pareto import ParetoArchive
 from genopt.results import Results, build_results, score_columns, to_dataframe
+
+from tests.individuals import make_individual
 
 SINGLE_OBJECTIVE_HISTORY = [(generation, {'x': generation}, score) for generation, score in enumerate([5, 3, 9, 1])]
 
@@ -58,8 +60,7 @@ class TestResults(unittest.TestCase):
         archive = ParetoArchive(direction, max_size=10)
         individuals = list()
         for x, fitness in enumerate([(0, 0), (10, 10), (2, 8)]):
-            individual = Individual({'x': None}, [x])
-            individual.fitness = fitness
+            individual = make_individual({'x': Parameters.suggest_float(-1e9, 1e9)}, [x], fitness)
             individuals.append(individual)
         archive.update(individuals, 0)
         best_individual, best_score = archive.best(weights)

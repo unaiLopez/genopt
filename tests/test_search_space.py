@@ -6,6 +6,8 @@ from genopt.parameters import Parameters
 from genopt.search_space import SearchSpace, decode, encode, mutate_gene, random_gene, validate_params
 from genopt.utils import format_duration, random_choice, resolve_weights
 
+from tests.individuals import genes, make_individual
+
 
 class TestValidateParams(unittest.TestCase):
 
@@ -119,30 +121,21 @@ class TestMutateGene(unittest.TestCase):
         self.assertIsInstance(decode(0.0, Parameters.suggest_float(1, 10, log=True)), float)
 
     def test_always_returns_a_different_value_of_the_search_space(self):
-        for space, gene in [
-            ([0, 1, 3, 10, -10], 3), (np.arange(5), 2), ([3, 'auto', None], 3),
-            (Parameters.suggest_int(0, 10), 4), (Parameters.suggest_int(-3, -1), -3),
-            (Parameters.suggest_categorical(['a', 'b', 'c', 'd']), 'a'),
-        ]:
-            values = list(space) if not isinstance(space, dict) else space.get('choices', range(space.get('low', 0), space.get('high', 0) + 1))
+        for space, gene in [(Parameters.suggest_int(0, 10), 4), (Parameters.suggest_int(-3, -1), -3)]:
             for _ in range(100):
                 new_gene = mutate_gene(gene, space, self.rng)
                 self.assertNotEqual(new_gene, gene)
-                self.assertIn(new_gene, list(values))
+                self.assertIn(new_gene, range(space['low'], space['high'] + 1))
 
     def test_int_mutation_reaches_both_neighbours_and_never_keeps_the_gene(self):
         drawn = {mutate_gene(2, Parameters.suggest_int(0, 4), self.rng) for _ in range(300)}
         self.assertTrue({1, 3} <= drawn <= {0, 1, 3, 4})
 
     def test_two_values_are_flipped(self):
-        self.assertEqual(mutate_gene(0, [0, 1], self.rng), 1)
         self.assertEqual(mutate_gene(1, Parameters.suggest_int(0, 1), self.rng), 0)
-        self.assertEqual(mutate_gene('hello', Parameters.suggest_categorical(['hello', 'bye']), self.rng), 'bye')
 
     def test_single_possible_value_is_kept(self):
-        self.assertEqual(mutate_gene(7, [7], self.rng), 7)
         self.assertEqual(mutate_gene(4, Parameters.suggest_int(4, 4), self.rng), 4)
-        self.assertEqual(mutate_gene('only', Parameters.suggest_categorical(['only']), self.rng), 'only')
 
     def test_float_is_in_range(self):
         self.assertTrue(all(-10 <= mutate_gene(0.0, Parameters.suggest_float(-10, 20), self.rng) <= 20 for _ in range(100)))
@@ -155,14 +148,14 @@ class TestIndividual(unittest.TestCase):
 
     def test_random_individual(self):
         for _ in range(50):
-            individual = Individual.random(self.params, self.rng)
+            individual = Individual.random(SearchSpace(self.params), self.rng)
             self.assertEqual(len(individual), 2)
-            self.assertIn(individual.genome[0], self.params['x'])
-            self.assertIn(individual.genome[1], self.params['y'])
+            self.assertIn(genes(individual)[0], self.params['x'])
+            self.assertIn(genes(individual)[1], self.params['y'])
             self.assertIsNone(individual.fitness)
 
     def test_as_dict(self):
-        self.assertEqual(Individual(self.params, [1, 12]).as_dict(), {'x': 1, 'y': 12})
+        self.assertEqual(make_individual(self.params, [1, 12]).as_dict(), {'x': 1, 'y': 12})
 
 
 class TestUtils(unittest.TestCase):
