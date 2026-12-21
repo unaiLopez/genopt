@@ -61,7 +61,7 @@ class TopSolutions:
     def __init__(self, max_size: int, direction: str):
         self.max_size = max_size
         self._sign = 1.0 if direction == 'minimize' else -1.0
-        self._heap: List[Tuple] = list()  # The worst kept solution first: entries are (-score, number, key, id, solution).
+        self._heap: List[Tuple] = list()  # The worst kept solution first: entries are (-score, number, key, generation, individual).
         self._keys = set()
         self._worst = float('inf')  # Score of the worst kept solution once the heap is full.
         self._numbers = itertools.count()
@@ -75,7 +75,7 @@ class TopSolutions:
             key = individual.key
             if key in self._keys:
                 continue
-            entry = (-score, next(self._numbers), key, individual.id, (generation, individual.as_dict(), individual.fitness))
+            entry = (-score, next(self._numbers), key, generation, individual)
             if len(heap) == self.max_size:
                 self._keys.discard(heapq.heapreplace(heap, entry)[2])
             else:
@@ -86,11 +86,11 @@ class TopSolutions:
 
     def solutions(self) -> List[Tuple[int, dict, Any]]:
         """From the best to the worst."""
-        return [entry[4] for entry in self._sorted()]
+        return [(generation, individual.as_dict(), individual.fitness) for _, _, _, generation, individual in self._sorted()]
 
     def ids(self) -> List[int]:
         """The ids of the solutions, in no particular order."""
-        return [entry[3] for entry in self._heap]
+        return [entry[4].id for entry in self._heap]
 
     def _sorted(self) -> List[Tuple]:
         return sorted(self._heap, key=lambda entry: (-entry[0], entry[1]))

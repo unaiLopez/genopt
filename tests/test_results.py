@@ -63,8 +63,9 @@ class TestResults(unittest.TestCase):
             individual = make_individual({'x': Parameters.suggest_float(-1e9, 1e9)}, [x], fitness)
             individuals.append(individual)
         archive.update(individuals, 0)
-        best_individual, best_score = archive.best(weights)
-        history = [(0, {'x': 0}, (5, 1)), (1, best_individual, best_score)]
+        best = archive.best(weights)
+        best_score = best.fitness
+        history = [(0, {'x': 0}, (5, 1)), (1, best.as_dict(), best_score)]
 
         results = build_results(history, history[-1:], direction, None, '0 seconds', archive, weights)
         self.assertEqual(best_score, (2, 8))

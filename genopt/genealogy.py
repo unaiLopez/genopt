@@ -1,7 +1,10 @@
 """The family tree of the solutions: who was bred from whom, bounded so it never grows with the run."""
+import numpy as np
+
 from typing import Any, Dict, Iterable, List, NamedTuple, Set, Tuple
 
 from genopt.individual import UNREGISTERED, Individual
+from genopt.search_space import SearchSpace
 
 
 class Node(NamedTuple):
@@ -10,12 +13,12 @@ class Node(NamedTuple):
     generation: int  # Birth generation.
     origin: str  # 'random', 'crossover' or 'mutation'.
     fitness: Any
-    values: tuple  # The genome. Use `genes` for the genes by param name.
-    names: tuple  # The param names, shared by every node of a run.
+    values: np.ndarray  # The codes of the genome. Use `genes` for the genes by param name.
+    space: SearchSpace  # Shared by every node of a run.
 
     @property
     def genes(self) -> dict:
-        return dict(zip(self.names, self.values))
+        return self.space.to_dict(self.values)
 
 
 class Genealogy:
@@ -34,7 +37,6 @@ class Genealogy:
         self._next_id = 0
         self._changed: Set[int] = set()  # Nodes that may have become unreachable since the last prune.
         self._roots: Set[int] = set()
-        self._names: tuple = ()
 
     def __len__(self) -> int:
         return len(self._nodes)
@@ -43,10 +45,9 @@ class Genealogy:
         """Registers an evaluated individual and gives it an id. An individual that already has one is ignored."""
         if individual.id != UNREGISTERED:
             return
-        self._names = self._names or individual.space.names
         individual.id, self._next_id = self._next_id, self._next_id + 1
         self._nodes[individual.id] = Node(individual.id, individual.parents, individual.generation, individual.origin,
-                                          individual.fitness, tuple(individual.as_dict().values()), self._names)
+                                          individual.fitness, individual.codes.copy(), individual.space)
         self._children[individual.id] = 0
         self._changed.add(individual.id)
         for parent in individual.parents:

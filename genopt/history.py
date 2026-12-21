@@ -11,14 +11,14 @@ QUANTILES = {'min': 0.0, 'q25': 0.25, 'median': 0.5, 'q75': 0.75, 'max': 1.0}
 class GenerationRecord(NamedTuple):
     generation: int
     num_evaluations: int  # Calls made to the objective up to the end of this generation.
-    genes: dict  # Best solution found up to this generation.
+    codes: np.ndarray  # Best solution found up to this generation.
     fitness: Any
     population_scores: np.ndarray  # Rows: QUANTILES, columns: one per objective.
 
 
-def record_generation(generation: int, num_evaluations: int, genes: dict, fitness: Any, population: list) -> GenerationRecord:
+def record_generation(generation: int, num_evaluations: int, codes: np.ndarray, fitness: Any, population: list) -> GenerationRecord:
     scores = np.array([individual.fitness for individual in population], dtype=float).reshape(len(population), -1)
-    return GenerationRecord(generation, num_evaluations, genes, fitness, np.quantile(scores, list(QUANTILES.values()), axis=0))
+    return GenerationRecord(generation, num_evaluations, codes, fitness, np.quantile(scores, list(QUANTILES.values()), axis=0))
 
 
 def history_dataframe(records: List[GenerationRecord], direction: Union[str, List[str]], score_names: Union[str, List[str], None]) -> pd.DataFrame:

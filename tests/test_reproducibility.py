@@ -6,6 +6,7 @@ import hashlib
 import json
 import math
 import numbers
+import pickle
 import sys
 
 from pathlib import Path
@@ -59,14 +60,14 @@ def _objectives(genes: dict) -> tuple:
     return math.fsum(v ** 2 for v in values), math.fsum((v - 2.0) ** 2 for v in values), math.fsum(abs(v) for v in values)
 
 
-def run(name: str):
+def run(name: str, n_jobs: int = 1):
     params, arguments, direction = CONFIGURATIONS[name]
     if isinstance(direction, list):
         objective = lambda genes: _objectives(genes)[:len(direction)]
     else:
         objective = _objective
     optimizer = GeneticOptimizer(params, verbose=0, random_state=0, **arguments)
-    return optimizer.optimize(objective, direction, max_evaluations=MAX_EVALUATIONS)
+    return optimizer.optimize(objective, direction, max_evaluations=MAX_EVALUATIONS, n_jobs=n_jobs)
 
 
 def _normalized(value):
@@ -100,6 +101,17 @@ def fingerprint(results) -> str:
 def test_runs_match_golden_fingerprints(name):
     golden = json.loads(GOLDEN.read_text())
     assert fingerprint(run(name)) == golden[name]
+
+
+@pytest.mark.parametrize('name', ['mixed', 'list-equal-values'])
+def test_parallel_run_matches_sequential(name):
+    assert fingerprint(run(name, n_jobs=2)) == fingerprint(run(name))
+
+
+@pytest.mark.parametrize('name', ['mixed', 'two-objectives'])
+def test_results_pickle_round_trip(name):
+    results = run(name)
+    assert fingerprint(pickle.loads(pickle.dumps(results))) == fingerprint(results)
 
 
 if __name__ == '__main__' and sys.argv[1:] == ['--update']:

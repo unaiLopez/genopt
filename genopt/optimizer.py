@@ -90,18 +90,20 @@ class GeneticOptimizer:
             population = self._sort(population, direction)
             while True:
                 if archive is None:
-                    best_individual, best_score, best_id = population[0].as_dict(), population[0].fitness, population[0].id
+                    best = population[0]
+                    best_score = best.fitness
                 else:
                     archive.update(population, generation)
-                    best_individual, best_score = archive.best(weights)
-                    best_id = archive.best_id
-                history.append(record_generation(generation, evaluator.num_evaluations, best_individual, best_score, population))
+                    best = archive.best(weights)
+                    best_score = tuple(best.fitness)
+                best_id = best.id
+                history.append(record_generation(generation, evaluator.num_evaluations, best.codes, best_score, population))
                 if top_solutions is not None:
                     top_solutions.update(population, generation)
                 solution_ids = archive.ids if archive is not None else top_solutions.ids()
                 genealogy.prune([individual.id for individual in population] + solution_ids + [best_id])
                 if self.verbose >= 1:
-                    logger.info(f'THE BEST SOLUTION IN GENERATION {generation} IS {best_individual} WITH A SCORE OF {best_score}')
+                    logger.info(f'THE BEST SOLUTION IN GENERATION {generation} IS {best.as_dict()} WITH A SCORE OF {best_score}')
 
                 stop_reasons = [reason for reason, is_satisfied in [
                     ('TIMEOUT STOP CRITERIA SATISFIED.', timeout is not None and time.time() - start_time >= timeout),
@@ -123,7 +125,7 @@ class GeneticOptimizer:
 
         last_generation = [(generation, individual.as_dict(), individual.fitness) for individual in population]
         records = history.items()
-        best_per_generation = [(record.generation, record.genes, record.fitness) for record in records]
+        best_per_generation = [(record.generation, self.space.to_dict(record.codes), record.fitness) for record in records]
         results = build_results(best_per_generation, last_generation, direction, score_names,
                                      format_duration(time.time() - start_time), archive, weights, evaluator.num_evaluations,
                                      None if top_solutions is None else top_solutions.solutions())

@@ -7,6 +7,7 @@ NaN scores are the worst possible value.
 import numpy as np
 
 from typing import Dict, List, Sequence, Tuple
+from genopt.individual import Individual
 
 
 def to_minimization_space(fitnesses: Sequence[Sequence[float]], direction: List[str]) -> np.ndarray:
@@ -101,14 +102,23 @@ class ParetoArchive:
     def __init__(self, direction: List[str], max_size: int):
         self.direction = direction
         self.max_size = max_size
-        self.solutions: List[Tuple[int, Dict, Tuple]] = list()
-        self.ids: List[int] = list()  # The id of the individual of each solution.
+        self._solutions: List[Tuple[int, Individual]] = list()  # (generation, individual)
         self.scores = np.empty((0, len(direction)))
         self.protected = np.empty(0, dtype=bool)
         self._is_best = np.empty(0, dtype=bool)  # The solution returned by the last call of best().
 
     def __len__(self) -> int:
-        return len(self.solutions)
+        return len(self._solutions)
+
+    @property
+    def solutions(self) -> List[Tuple[int, Dict, Tuple]]:
+        """(generation, genes, fitness) of every solution."""
+        return [(generation, individual.as_dict(), tuple(individual.fitness)) for generation, individual in self._solutions]
+
+    @property
+    def ids(self) -> List[int]:
+        """The id of the individual of each solution."""
+        return [individual.id for _, individual in self._solutions]
 
     def update(self, individuals: list, generation: int) -> None:
         scores = to_minimization_space([individual.fitness for individual in individuals], self.direction)
@@ -125,27 +135,18 @@ class ParetoArchive:
         dominated = dominance_matrix(scores[candidates], self.scores)
         inherits_protection = dominated[:, self.protected].any(axis=1)
         self._keep(~dominated.any(axis=0))
-        self.ids += [individuals[i].id for i in candidates]
-        self.solutions += [(generation, individuals[i].as_dict(), tuple(individuals[i].fitness)) for i in candidates]
+        self._solutions += [(generation, individuals[i]) for i in candidates]
         self.scores = np.vstack([self.scores, scores[candidates]])
         self.protected = np.concatenate([self.protected, inherits_protection])
         self._is_best = np.concatenate([self._is_best, np.zeros(len(candidates), dtype=bool)])
         self._truncate()
 
-    def best(self, weights: List[float]) -> Tuple[Dict, Tuple]:
-        """Genes and fitness of the best compromise according to the weights. The solution becomes protected."""
+    def best(self, weights: List[float]) -> Individual:
+        """The best compromise according to the weights. The solution becomes protected."""
         best_index = int(np.argmax(self.weighted_scores(self.scores, weights)))
         self.protected[best_index] = True
         self._is_best = np.arange(len(self)) == best_index
-        _, genes, fitness = self.solutions[best_index]
-        return genes, fitness
-
-    @property
-    def best_id(self) -> int:
-        """Id of the solution returned by the last call of best(). Raises if best() was not called since the last update."""
-        if not self._is_best.any():
-            raise RuntimeError('best() must be called before best_id: no best solution is selected.')
-        return self.ids[int(np.argmax(self._is_best))]
+        return self._solutions[best_index][1]
 
     def weighted_scores(self, scores: np.ndarray, weights: List[float]) -> np.ndarray:
         """Weighted sum scores (higher is better) using the archive as reference, so any solutions are comparable."""
@@ -170,8 +171,7 @@ class ParetoArchive:
         self._keep(keep)
 
     def _keep(self, mask: np.ndarray) -> None:
-        self.solutions = [solution for solution, keep in zip(self.solutions, mask) if keep]
-        self.ids = [individual_id for individual_id, keep in zip(self.ids, mask) if keep]
+        self._solutions = [solution for solution, keep in zip(self._solutions, mask) if keep]
         self.scores = self.scores[mask]
         self.protected = self.protected[mask]
         self._is_best = self._is_best[mask]
