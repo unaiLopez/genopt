@@ -72,18 +72,13 @@ class SearchSpace:
         self.kinds, self.log = np.array(kinds), np.array(log, dtype=bool)
         self.low, self.high = np.array(bounds, dtype=float).T
         self.unit_start, self.unit_end = np.array(units, dtype=float).T
-        choice_values = [values for values in self.choices if values is not None]
-        # Per choice column: the code of each index, and the codes a gene can mutate to, in list order (duplicates
-        # are kept, so the random draws are those of the list).
-        self.canonical: Tuple[List[int], ...] = tuple(_canonical(values) for values in choice_values)
-        self.others: Tuple[List[List[int]], ...] = tuple(
-            [[canonical[j] for j, other in enumerate(values) if other != value] for value in values]
-            for values, canonical in zip(choice_values, self.canonical))
-        self._lengths = np.array([len(values) for values in choice_values], dtype=np.int64)
-        # Row k: the codes of the indexes of choice column k (padded, as the lists differ in length).
-        self._codes_of_index = np.full((len(choice_values), max(map(len, choice_values), default=0)), np.nan)
-        for row, codes in enumerate(self.canonical):
-            self._codes_of_index[row, :len(codes)] = codes
+        # Per column (None if numeric): the code of each index of its list.
+        self.canonical = tuple(None if values is None else _canonical(values) for values in self.choices)
+        lists = [codes for codes in self.canonical if codes is not None]
+        # The lists end to end, to draw from all of them at once: list k starts at _starts[k].
+        self._codes = np.array([code for codes in lists for code in codes], dtype=float)
+        self._lengths = np.array([len(codes) for codes in lists], dtype=np.int64)
+        self._starts = np.cumsum(self._lengths) - self._lengths
         self.numeric_columns = np.flatnonzero(self.kinds != CHOICE)
         self._span = self.unit_end - self.unit_start
         # Per column, so `encode` is one expression: 0.5 for an int, and the 0 / 1 + 0.5 of a single point range.
@@ -118,6 +113,12 @@ class SearchSpace:
             columns[name] = values
         return columns
 
+    def other_codes(self, column: int, code: float) -> List[int]:
+        """The codes a gene of a choice column can mutate to, in list order. Repeated values are more likely."""
+        values = self.choices[column]
+        value = values[int(code)]
+        return [other_code for other_code, other in zip(self.canonical[column], values) if other != value]
+
     def encode(self, values: np.ndarray, columns: np.ndarray) -> np.ndarray:
         """
         Values of numeric columns to points of [0, 1], element by element (`columns` gives the column of each value, by
@@ -147,8 +148,9 @@ class SearchSpace:
         columns = self.numeric_columns
         codes[:, columns] = self.decode(rng.random((count, len(columns))), columns)
         indexes = rng.integers(0, self._lengths, (count, len(self._lengths)))
-        codes[:, self._choice_columns] = self._codes_of_index[np.arange(len(self._lengths)), indexes]
+        codes[:, self._choice_columns] = self._codes[self._starts + indexes]
         return codes
+
 
 # The last bits of NumPy's log, exp and power depend on its version and on the vector instructions of the CPU, so a seed
 # would give different results on two machines. Python's math and square roots (exactly rounded) avoid it.

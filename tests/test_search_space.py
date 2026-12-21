@@ -220,7 +220,8 @@ class TestSearchSpace(unittest.TestCase):
     def test_fixed_lists_keep_types_and_duplicates(self):
         space = SearchSpace({'b': [0, False, 0.0], 'd': [1, 1, 2]})
         self.assertEqual(space.canonical, ([0, 1, 2], [0, 0, 2]))
-        self.assertEqual(space.others, ([[], [], []], [[2], [2], [0, 0]]))  # 0 == False == 0.0; duplicates are kept in order.
+        self.assertEqual([space.other_codes(0, code) for code in (0.0, 1.0, 2.0)], [[], [], []])  # 0 == False == 0.0.
+        self.assertEqual([space.other_codes(1, code) for code in (0.0, 2.0)], [[2], [0, 0]])  # Duplicates are kept in order.
         genes = space.to_dict(np.array([1.0, 2.0]))
         self.assertIs(genes['b'], False)
         self.assertEqual(genes['d'], 2)

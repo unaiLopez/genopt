@@ -60,6 +60,11 @@ def test_peak_memory_is_linear_in_dimension():
     assert large <= 2.2 * small
 
 
+def test_peak_memory_is_linear_in_the_length_of_the_lists():
+    small, large = (peak_mb({'a': list(range(length)), 'b': [0, 1]}, max_evaluations=200) for length in (2_000, 20_000))
+    assert large <= 12 * small
+
+
 def test_long_run_memory_does_not_grow(monkeypatch, caches):
     monkeypatch.setattr(memory, 'HISTORY_SIZE', 500)
     monkeypatch.setattr(memory, 'GENEALOGY_SIZE', 500)

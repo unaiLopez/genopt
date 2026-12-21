@@ -15,8 +15,6 @@ class Mutation:
         self.mutation_type = mutation_type
         self.prob_mutation = prob_mutation
         self.space = space
-        others = iter(space.others)
-        self._others = [next(others) if kind == CHOICE else None for kind in space.kinds]  # Per column.
 
     def mutate(self, codes: np.ndarray, rng: np.random.Generator) -> Tuple[np.ndarray, np.ndarray]:
         """Mutates the genomes (rows) in place. Also returns which rows changed: a mutation can keep a gene."""
@@ -51,13 +49,12 @@ class Mutation:
             mutated = space.decode(polynomial_mutation(space.encode(values, numeric_columns), rng), numeric_columns)
             stuck = (space.kinds[numeric_columns] == INT) & (mutated == values)
             if stuck.any():
-                value, stuck_columns = values[stuck], numeric_columns[stuck]
-                can_go_down, can_go_up = value - 1 >= space.low[stuck_columns], value + 1 <= space.high[stuck_columns]
-                up = np.where(can_go_down & can_go_up, rng.random(len(value)) < 0.5, can_go_up)
-                mutated[stuck] = np.where(can_go_down | can_go_up, np.where(up, value + 1, value - 1), value)
+                value, low, high = values[stuck], space.low[numeric_columns[stuck]], space.high[numeric_columns[stuck]]
+                up = np.where((low < value) & (value < high), rng.random(len(value)) < 0.5, value < high)
+                mutated[stuck] = np.maximum(np.where(up, value + 1, value - 1), low)
             new[numeric] = mutated
         for index in np.flatnonzero(~numeric).tolist():  # Few genes: one by one.
-            choices = self._others[columns[index]][int(genes[index])]
+            choices = space.other_codes(columns[index], genes[index])
             if choices:
                 new[index] = choices[rng.integers(len(choices))]
         return new
