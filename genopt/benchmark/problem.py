@@ -7,10 +7,11 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Union
 from genopt.benchmark.metrics import hypervolume, non_dominated, quality
 from genopt.pareto import to_minimization_space
 from genopt.parameters import Parameters
-from genopt.search_space import random_gene
+from genopt.search_space import SearchSpace
 
 MIN_BUDGET, MAX_BUDGET, EVALUATIONS_PER_DIMENSION = 2000, 20000, 1000
 REFERENCE_SAMPLES = 1000
+RANDOM_BLOCK = 1000  # Random genomes drawn at once: a whole budget would take 160 MB at 1000 dimensions.
 INSTANCE_SEED = 12345  # Seed of the random instances (graph, tables, ...): different from the seeds of the runs.
 HYPERVOLUME_REFERENCE_POINT = 1.1
 DEFAULT_SEEDS = 10
@@ -86,10 +87,15 @@ class Problem:
             self._span = self.true_front.max(axis=0) - self._ideal
             self._front_hypervolume = self._normalized_hypervolume(self.true_front)
         else:
-            rng = np.random.default_rng(0)
-            samples = [self.objective({name: random_gene(space, rng) for name, space in self.params.items()})
-                       for _ in range(REFERENCE_SAMPLES)]
-            self.reference = float(np.median(samples))
+            self.reference = float(np.median(self.random_values(REFERENCE_SAMPLES, np.random.default_rng(0))))
+
+    def random_values(self, count: int, rng: np.random.Generator) -> list:
+        """The objective at `count` uniformly random points."""
+        space, values = SearchSpace(self.params), list()
+        while len(values) < count:
+            block = space.random(min(RANDOM_BLOCK, count - len(values)), rng)
+            values += [self.objective(space.to_dict(codes)) for codes in block]
+        return values
 
     @property
     def dims(self) -> int:

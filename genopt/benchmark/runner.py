@@ -8,7 +8,6 @@ import genopt
 from genopt import GeneticOptimizer
 from genopt.benchmark.catalog import suite_problems
 from genopt.benchmark.problem import Problem
-from genopt.search_space import random_gene
 
 SEEDS = {'quick': range(3), 'full': range(10)}
 ANYTIME_FRACTIONS = (0.1, 0.25, 0.5, 1.0)
@@ -45,10 +44,7 @@ def run_genopt(problem: Problem, seed: int) -> Dict[str, float]:
 
 def run_random_search(problem: Problem, seed: int) -> float:
     """Quality after `budget` uniformly random points: the reference every optimizer has to beat."""
-    rng = np.random.default_rng(seed)
-    values = [problem.objective({name: random_gene(space, rng) for name, space in problem.params.items()})
-              for _ in range(problem.budget)]
-    return problem.quality(values)
+    return problem.quality(problem.random_values(problem.budget, np.random.default_rng(seed)))
 
 
 def run_one(problem: Problem, seed: int) -> Dict[str, float]:

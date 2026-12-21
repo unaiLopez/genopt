@@ -8,8 +8,6 @@ import numpy as np
 
 from typing import Callable, Hashable, List, Tuple
 
-from genopt.utils import random_choice
-
 FLEXIBLE_TYPES = ('int', 'float', 'categorical')
 MUTATION_DISTRIBUTION_INDEX = 20  # Polynomial mutation: the higher, the smaller the steps.
 SBX_DISTRIBUTION_INDEX = 15  # Simulated binary crossover: the higher, the closer the children are to the parents.
@@ -37,22 +35,6 @@ def _unit_bounds(space: dict) -> Tuple[float, float]:
     """Interval that is mapped to [0, 1]: ints cover [low, high + 1) so that every value gets the same share."""
     low, high = space['low'], space['high'] + (1 if space['type'] == 'int' else 0)
     return (math.log(low), math.log(high)) if space.get('log', False) else (float(low), float(high))
-
-
-def decode(unit: float, space: dict):
-    """Maps a point of [0, 1] to a gene of a numeric space (linear or log scale)."""
-    start, end = _unit_bounds(space)
-    position = start + min(max(unit, 0.0), 1.0) * (end - start)
-    value = math.exp(position) if space.get('log', False) else position
-    if space['type'] == 'int':
-        return min(max(math.floor(value), space['low']), space['high'])
-    return float(min(max(value, space['low']), space['high']))
-
-
-def random_gene(space, rng: np.random.Generator):
-    if is_numeric(space):
-        return decode(rng.random(), space)
-    return random_choice(space['choices'] if isinstance(space, dict) else space, rng)
 
 
 def is_numeric(space) -> bool:

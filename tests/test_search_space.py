@@ -4,13 +4,18 @@ import numpy as np
 
 from genopt.mutation import Mutation
 from genopt.parameters import Parameters
-from genopt.search_space import MUTATION_DISTRIBUTION_INDEX, SearchSpace, polynomial_mutation, random_gene, sbx, validate_params
-from genopt.utils import format_duration, random_choice, resolve_weights
+from genopt.search_space import MUTATION_DISTRIBUTION_INDEX, SearchSpace, polynomial_mutation, sbx, validate_params
+from genopt.utils import format_duration, resolve_weights
 
 from tests.individuals import make_individual
 
 
-# One gene at a time, through the arrays the optimizer uses.
+# One param at a time, through the arrays the optimizer uses.
+def random_genes(param, count, rng) -> list:
+    space = SearchSpace({'g': param})
+    return [space.to_dict(codes)['g'] for codes in space.random(count, rng)]
+
+
 def encode(gene, param) -> float:
     space = SearchSpace({'g': param})
     return float(space.encode(np.array([gene], dtype=float), space.numeric_columns)[0])
@@ -42,21 +47,21 @@ class TestValidateParams(unittest.TestCase):
                 validate_params(params)
 
 
-class TestRandomGene(unittest.TestCase):
+class TestRandomGenes(unittest.TestCase):
     def setUp(self):
         self.rng = np.random.default_rng(0)
 
     def test_fixed_values_keep_their_types(self):
         values = [3, 5, 'auto', None]
-        genes = [random_gene(values, self.rng) for _ in range(200)]
+        genes = random_genes(values, 200, self.rng)
         self.assertTrue(all(gene in values for gene in genes))
         self.assertEqual({type(gene) for gene in genes}, {int, str, type(None)})
 
     def test_flexible_values_are_in_range(self):
-        ints = {int(random_gene(Parameters.suggest_int(-2, 2), self.rng)) for _ in range(300)}
+        ints = set(random_genes(Parameters.suggest_int(-2, 2), 300, self.rng))
         self.assertEqual(ints, {-2, -1, 0, 1, 2})
-        self.assertTrue(all(0.5 <= random_gene(Parameters.suggest_float(0.5, 1.5), self.rng) <= 1.5 for _ in range(100)))
-        choices = {random_gene(Parameters.suggest_categorical(['a', 'b']), self.rng) for _ in range(100)}
+        self.assertTrue(all(0.5 <= gene <= 1.5 for gene in random_genes(Parameters.suggest_float(0.5, 1.5), 100, self.rng)))
+        choices = set(random_genes(Parameters.suggest_categorical(['a', 'b']), 100, self.rng))
         self.assertEqual(choices, {'a', 'b'})
 
 
@@ -91,13 +96,13 @@ class TestEncodeDecode(unittest.TestCase):
 
     def test_log_floats_are_uniform_in_log_space(self):
         space = Parameters.suggest_float(1e-6, 1, log=True)
-        samples = [random_gene(space, self.rng) for _ in range(10_000)]
+        samples = random_genes(space, 10_000, self.rng)
         self.assertTrue(all(1e-6 <= s <= 1 for s in samples))
         self.assertAlmostEqual(np.log10(np.median(samples)), -3, delta=0.15)
 
     def test_log_ints_favour_small_values(self):
         space = Parameters.suggest_int(1, 1000, log=True)
-        samples = np.array([random_gene(space, self.rng) for _ in range(10_000)])
+        samples = np.array(random_genes(space, 10_000, self.rng))
         self.assertTrue(1 <= samples.min() and samples.max() <= 1000)
         self.assertAlmostEqual(np.mean(samples <= 31), 0.5, delta=0.05)
 
@@ -176,12 +181,6 @@ class TestIndividual(unittest.TestCase):
 
 
 class TestUtils(unittest.TestCase):
-    def setUp(self):
-        self.rng = np.random.default_rng(0)
-
-    def test_random_choice_keeps_types(self):
-        self.assertEqual({type(random_choice([3, 'auto'], self.rng)) for _ in range(100)}, {int, str})
-
     def test_resolve_weights(self):
         self.assertEqual(resolve_weights(None, 2), [0.5, 0.5])
         self.assertEqual(resolve_weights([0.7, 0.2, 0.1], 3), [0.7, 0.2, 0.1])
