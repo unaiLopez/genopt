@@ -91,8 +91,8 @@ To compare machines, each value is also divided by the time of a fixed calibrati
 
 ![Overhead of genopt per evaluation](../images/benchmark_speed.png)
 
-The axis is logarithmic. With 10 float params genopt adds $27\ \mu\text{s}$ per evaluation, about 3 % of an objective
-that takes $1\ \text{ms}$.
+The axis is logarithmic. With 10 float params genopt adds $7.6\ \mu\text{s}$ per evaluation, less than 1 % of an
+objective that takes $1\ \text{ms}$.
 
 ## Memory
 
@@ -100,12 +100,35 @@ Each speed case also runs once under `tracemalloc`, which records `peak_mb`, the
 moment of the run. The suite value is the geometric mean. Peaks do not depend on the machine, only on the Python and
 NumPy versions, so CI fails when the mean is more than 10 % above the baseline (`--memory-tolerance`, default 0.10).
 
+## Version 0.12 against 0.11
+
+Version 0.12 stores [genomes as arrays](../guides/how-it-works.md#genomes-as-arrays) and breeds each generation at
+once. Both versions ran alternately on the same machine, three times each, best of 5:
+
+| Case | µs per evaluation | Faster | Peak MB | Smaller |
+|---|---:|---:|---:|---:|
+| `float-10d` | 28.1 → 7.4 | 3.8× | 7.9 → 3.0 | 2.6× |
+| `float-30d` | 59.7 → 9.0 | 6.6× | 16.5 → 4.5 | 3.7× |
+| `float-1000d` | 1 666 → 82.8 | 20.1× | 98.4 → 19.7 | 5.0× |
+| `float-10000d` | 17 736 → 1 034 | 17.2× | 228 → 55.8 | 4.1× |
+| `fixed-lists-50` | 56.6 → 11.8 | 4.8× | 13.4 → 6.6 | 2.0× |
+| `mixed` | 31.6 → 8.7 | 3.6× | 8.8 → 3.2 | 2.7× |
+| `multi-objective-2` | 39.9 → 17.5 | 2.3× | 8.8 → 3.7 | 2.4× |
+| `multi-objective-3` | 41.3 → 16.6 | 2.5× | 8.9 → 4.1 | 2.2× |
+| `long-run` | 41.5 → 25.0 | 1.7× | 91.1 → 41.7 | 2.2× |
+| **geometric mean** | 122 → 25.3 | **4.8×** | 23.8 → 8.4 | **2.8×** |
+
+With 1000 genes or more, about half of the time left builds the dict that the objective receives.
+
+The search is the same: both versions score 45.0 with 40 seeds. The random numbers are drawn in another order, so a
+`random_state` gives a different run than in 0.11.
+
 ## Running it
 
 ```bash
 python -m genopt.benchmark --suite quick                 # up to 10 d, 3 seeds, seconds
 python -m genopt.benchmark --suite full --jobs 4 --compare docs/benchmark/baseline.json \
-    --output results.json --markdown report.md           # what CI runs (about 11 minutes)
+    --output results.json --markdown report.md           # what CI runs
 ```
 
 `--compare` exits with 1 when the suite score falls more than `--tolerance` (0.25 points) below the baseline or when
