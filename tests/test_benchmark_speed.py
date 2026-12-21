@@ -6,7 +6,7 @@ import pytest
 
 from genopt.benchmark import __main__ as cli
 from genopt.benchmark import speed
-from genopt.benchmark.report import render_markdown, speed_passes, to_json
+from genopt.benchmark.report import memory_passes, render_markdown, speed_passes, to_json
 from genopt.benchmark.runner import run
 
 from tests.test_benchmark import tiny_problems
@@ -49,8 +49,30 @@ def test_overhead_excludes_the_time_inside_the_objective():
     assert result['cases']['slow']['overhead_us'] < 500
 
 
-def fake_speed(relative):
-    return {'cases': {'a': {'overhead_us': relative, 'relative': relative}}, 'overhead_us': relative, 'relative': relative}
+def test_measure_reports_the_peak_memory_of_every_case():
+    result = speed.measure(repeats=1, cases=small_cases(), max_evaluations=300)
+    peaks = [numbers['peak_mb'] for numbers in result['cases'].values()]
+    assert all(peak > 0 for peak in peaks)
+    assert min(peaks) <= result['peak_mb'] <= max(peaks)
+
+
+def fake_speed(relative, peak_mb=None):
+    memory = {} if peak_mb is None else {'peak_mb': peak_mb}
+    return {'cases': {'a': {'overhead_us': relative, 'relative': relative, **memory}}, 'overhead_us': relative, 'relative': relative, **memory}
+
+
+def test_memory_gate_allows_the_tolerance_and_passes_without_a_memory_baseline():
+    results = {'speed': fake_speed(1.0, peak_mb=1.09)}
+    assert memory_passes(results, {'speed': fake_speed(1.0, peak_mb=1.0)}, tolerance=0.10)
+    assert not memory_passes({'speed': fake_speed(1.0, peak_mb=1.11)}, {'speed': fake_speed(1.0, peak_mb=1.0)}, tolerance=0.10)
+    assert memory_passes(results, {'speed': fake_speed(1.0)}, tolerance=0.10)
+
+
+def test_markdown_has_a_memory_table_with_the_change_against_the_baseline():
+    results = {**run('quick', 1, tiny_problems(), seeds=[0]), 'speed': fake_speed(1.0, peak_mb=3.0)}
+    baseline = json.loads(to_json({**results, 'speed': fake_speed(1.0, peak_mb=2.0)}))
+    report = render_markdown(results, baseline)
+    assert '## Memory' in report and '+50.0 %' in report
 
 
 def test_speed_gate_fails_on_a_much_faster_baseline_and_passes_on_a_slightly_faster_one():
@@ -87,3 +109,14 @@ def test_cli_gates_on_speed_unless_it_is_skipped(tmp_path, monkeypatch):
     assert cli.main(arguments) == 1
     assert cli.main(arguments + ['--speed-tolerance', '1.5']) == 0
     assert cli.main(arguments + ['--no-speed']) == 0
+
+
+def test_cli_gates_on_memory(tmp_path, monkeypatch):
+    accuracy = run('quick', 1, tiny_problems(), seeds=[0])
+    monkeypatch.setattr(cli, 'run', lambda suite, jobs: dict(accuracy))
+    monkeypatch.setattr(cli, 'measure', lambda: fake_speed(1.0, peak_mb=2.0))
+    baseline = tmp_path / 'baseline.json'
+    baseline.write_text(to_json({**accuracy, 'speed': fake_speed(1.0, peak_mb=1.0)}))
+    arguments = ['--suite', 'quick', '--compare', str(baseline)]
+    assert cli.main(arguments) == 1
+    assert cli.main(arguments + ['--memory-tolerance', '1.5']) == 0

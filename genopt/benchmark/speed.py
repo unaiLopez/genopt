@@ -1,11 +1,13 @@
 """
-Speed of the optimizer itself: the time genopt spends per evaluation excluding the objective (the user's cost).
+Speed of the optimizer itself: the time genopt spends per evaluation excluding the objective (the user's cost), and
+the peak memory of a run.
 
 Wall times differ between machines, so every number is also given relative to a calibration workload timed on the
 same machine at the same moment. Timing follows `timeit` practice: sequential runs, best of several repeats.
 """
 import math
 import time
+import tracemalloc
 
 import numpy as np
 
@@ -93,16 +95,29 @@ class _TimedObjective:
         return value
 
 
-def _overhead_us(case: SpeedCase, default_evaluations: int) -> float:
-    """Microseconds per evaluation that genopt spends outside of the objective in one run."""
-    max_evaluations = case.max_evaluations or default_evaluations
-    timed = _TimedObjective(case.objective)
+def _run(case: SpeedCase, default_evaluations: int, objective: Callable):
     weights = [1 / len(case.direction)] * len(case.direction) if isinstance(case.direction, list) else None
     optimizer = GeneticOptimizer(case.params, verbose=0, random_state=0)
+    return optimizer.optimize(objective, case.direction, weights=weights, max_evaluations=case.max_evaluations or default_evaluations)
+
+
+def _overhead_us(case: SpeedCase, default_evaluations: int) -> float:
+    """Microseconds per evaluation that genopt spends outside of the objective in one run."""
+    timed = _TimedObjective(case.objective)
     start = time.perf_counter()
-    results = optimizer.optimize(timed, case.direction, weights=weights, max_evaluations=max_evaluations)
+    results = _run(case, default_evaluations, timed)
     wall = time.perf_counter() - start
     return (wall - timed.seconds) / results.num_evaluations * 1e6
+
+
+def _peak_mb(case: SpeedCase, default_evaluations: int) -> float:
+    """Peak memory allocated during one run, in MB (tracemalloc). A separate run: tracing slows the timed ones."""
+    tracemalloc.start()
+    try:
+        _run(case, default_evaluations, case.objective)
+        return tracemalloc.get_traced_memory()[1] / 1e6
+    finally:
+        tracemalloc.stop()
 
 
 def _geometric_mean(values: Sequence[float]) -> float:
@@ -112,11 +127,15 @@ def _geometric_mean(values: Sequence[float]) -> float:
 def measure(repeats: int = 3, cases: Optional[Sequence[SpeedCase]] = None, max_evaluations: int = MAX_EVALUATIONS) -> dict:
     """
     Overhead per evaluation of every case (best of `repeats`), in microseconds and `relative` to the calibration
-    workload (overhead in microseconds divided by the calibration time in seconds), plus the geometric means.
+    workload (overhead in microseconds divided by the calibration time in seconds), its peak memory `peak_mb`, plus
+    the geometric means.
     """
     cases = SPEED_CASES if cases is None else cases
     calibration = calibration_seconds()
     overheads = {case.name: min(_overhead_us(case, max_evaluations) for _ in range(repeats)) for case in cases}
-    per_case: Dict[str, Dict[str, float]] = {name: {'overhead_us': us, 'relative': us / calibration} for name, us in overheads.items()}
+    peaks = {case.name: _peak_mb(case, max_evaluations) for case in cases}
+    per_case: Dict[str, Dict[str, float]] = {name: {'overhead_us': us, 'relative': us / calibration, 'peak_mb': peaks[name]}
+                                             for name, us in overheads.items()}
     mean = _geometric_mean(list(overheads.values()))
-    return {'cases': per_case, 'overhead_us': mean, 'relative': mean / calibration, 'calibration_seconds': calibration}
+    return {'cases': per_case, 'overhead_us': mean, 'relative': mean / calibration, 'calibration_seconds': calibration,
+            'peak_mb': _geometric_mean(list(peaks.values()))}

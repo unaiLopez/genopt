@@ -92,6 +92,12 @@ To compare machines, each value is also divided by the time of a fixed calibrati
 The axis is logarithmic. A geometric mean of $76\ \mu\text{s}$ adds about 8 % to an objective that takes
 $1\ \text{ms}$.
 
+## Memory
+
+Each speed case also runs once under `tracemalloc`, which records `peak_mb`, the most memory allocated at any
+moment of the run. The suite value is the geometric mean. Peaks do not depend on the machine, only on the Python and
+NumPy versions, so CI fails when the mean is more than 10 % above the baseline (`--memory-tolerance`, default 0.10).
+
 ## Running it
 
 ```bash
@@ -100,9 +106,10 @@ python -m genopt.benchmark --suite full --jobs 4 --compare docs/benchmark/baseli
     --output results.json --markdown report.md           # what CI runs (about 11 minutes)
 ```
 
-`--compare` exits with 1 when the suite score falls more than `--tolerance` (0.25 points) below the baseline, and
-marks with `*` the changes whose baseline lies outside the new interval. `--no-speed` skips the timing. The JSON is
-sorted and has no timestamps, so `git diff` shows only real changes.
+`--compare` exits with 1 when the suite score falls more than `--tolerance` (0.25 points) below the baseline or when
+the speed or memory gate fails, and marks with `*` the changes whose baseline lies outside the new interval.
+`--no-speed` skips the timing and the memory. The JSON is sorted and has no timestamps, so `git diff` shows only real
+changes.
 
 When a change moves the score on purpose, regenerate the baseline and the charts in the same pull request:
 

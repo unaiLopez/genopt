@@ -10,6 +10,7 @@ DEFAULT_TOLERANCE = 0.25  # Points of the 0-100 score (0.02 digits).
 BAR_WIDTH = 40
 DECIMALS = 6
 DEFAULT_SPEED_TOLERANCE = 0.5
+DEFAULT_MEMORY_TOLERANCE = 0.10
 
 
 def _rounded(value: Any) -> Any:
@@ -37,6 +38,14 @@ def speed_passes(results: dict, baseline: dict, tolerance: float = DEFAULT_SPEED
     if not results.get('speed') or not baseline.get('speed'):
         return True
     return results['speed']['relative'] <= baseline['speed']['relative'] * (1 + tolerance)
+
+
+def memory_passes(results: dict, baseline: dict, tolerance: float = DEFAULT_MEMORY_TOLERANCE) -> bool:
+    """The memory gate: the geometric mean of the peaks may be at most `tolerance` (a fraction) above the baseline. Without memory data it passes."""
+    peak, old_peak = (results.get('speed') or {}).get('peak_mb'), (baseline.get('speed') or {}).get('peak_mb')
+    if peak is None or old_peak is None:
+        return True
+    return peak <= old_peak * (1 + tolerance)
 
 
 def _entry(means: dict) -> dict:
@@ -109,7 +118,7 @@ def _bar_lines(report: dict, old: Optional[dict]) -> List[str]:
 
 
 def render_markdown(results: dict, baseline: Optional[dict] = None, tolerance: float = DEFAULT_TOLERANCE,
-                    speed_tolerance: float = DEFAULT_SPEED_TOLERANCE) -> str:
+                    speed_tolerance: float = DEFAULT_SPEED_TOLERANCE, memory_tolerance: float = DEFAULT_MEMORY_TOLERANCE) -> str:
     """Score out of 100 with its interval, a text barplot of the categories, one table per category and the PASS / FAIL line."""
     report = build_report(results)
     old = build_report(baseline) if baseline is not None else None
@@ -140,6 +149,8 @@ def render_markdown(results: dict, baseline: Optional[dict] = None, tolerance: f
             lines.append(f"| {name} | {_score_text(row)} | {row['anytime']:.1f} | {row['random_search']:.1f}{delta} |")
     if results.get('speed'):
         lines += _speed_lines(results, baseline, speed_tolerance)
+    if (results.get('speed') or {}).get('peak_mb') is not None:
+        lines += _memory_lines(results, baseline, memory_tolerance)
     return '\n'.join(lines) + '\n'
 
 
@@ -164,4 +175,21 @@ def _speed_lines(results: dict, baseline: Optional[dict], tolerance: float) -> L
         previous = (old.get('cases', {}) | {'geometric mean': old}).get(name, {}).get('relative') if old else None
         change = f" | {_percent_change(row['relative'], previous)}" if old else ''
         lines.append(f"| {name} | {row['overhead_us']:.1f} | {row['relative']:.0f}{change} |")
+    return lines
+
+
+def _memory_lines(results: dict, baseline: Optional[dict], tolerance: float) -> List[str]:
+    """Table of the peak memory of one run of each case; a positive change uses more memory."""
+    speed, old = results['speed'], (baseline or {}).get('speed') or {}
+    lines = ['', '## Memory', '', 'Peak memory allocated during one run of each speed case (`tracemalloc`).']
+    if old.get('peak_mb') is not None:
+        verdict = 'PASS' if memory_passes(results, baseline, tolerance) else 'FAIL'
+        lines += ['', f"**{verdict}**: peak {speed['peak_mb']:.1f} MB vs baseline {old['peak_mb']:.1f} MB "
+                      f"({_percent_change(speed['peak_mb'], old['peak_mb'])}, tolerance {tolerance:.0%})."]
+    lines += ['', '| Case | peak MB |' + (' change vs baseline |' if old else ''), '|---|---:|' + ('---:|' if old else '')]
+    rows = {**speed['cases'], 'geometric mean': speed}
+    for name, row in rows.items():
+        previous = (old.get('cases', {}) | {'geometric mean': old}).get(name, {}).get('peak_mb') if old else None
+        change = f" | {_percent_change(row['peak_mb'], previous)}" if old else ''
+        lines.append(f"| {name} | {row['peak_mb']:.1f}{change} |")
     return lines
