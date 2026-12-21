@@ -3,7 +3,8 @@ import numpy as np
 
 from genopt.individual import Individual
 from genopt.parameters import Parameters
-from genopt.search_space import SearchSpace, decode, encode, mutate_gene, random_gene, validate_params
+from genopt.search_space import (MUTATION_DISTRIBUTION_INDEX, SearchSpace, decode, encode, mutate_gene, polynomial_mutation,
+                                 random_gene, sbx, validate_params)
 from genopt.utils import format_duration, random_choice, resolve_weights
 
 from tests.individuals import genes, make_individual
@@ -234,3 +235,62 @@ class TestSearchSpace(unittest.TestCase):
                 genes = space.to_dict(space.random_row(rng_2))
                 self.assertEqual([(type(value), value) for value in genes.values()], [(type(value), value) for value in expected.values()], msg=str(params))
             self.assertEqual(rng_1.random(), rng_2.random())
+
+
+SAMPLES = 100_000
+NUMERIC = {'n': Parameters.suggest_int(-2, 2), 'm': Parameters.suggest_int(1, 1000, log=True),
+           'x': Parameters.suggest_float(-5, 5), 'y': Parameters.suggest_float(1e-3, 1e2, log=True),
+           'p': Parameters.suggest_int(7, 7), 'q': Parameters.suggest_float(3, 3, log=True)}
+
+
+class TestVectorizedKernels(unittest.TestCase):
+    def setUp(self):
+        self.rng = np.random.default_rng(0)
+
+    def test_decode_inverts_encode(self):
+        space = SearchSpace({**NUMERIC, 'c': Parameters.suggest_categorical(['a', 'bb', 'ccc'])})
+        codes = space.random(SAMPLES, self.rng)
+        columns = space.numeric_columns
+        units = space.encode(codes[:, columns], columns)
+        self.assertTrue(((units >= 0) & (units <= 1)).all())
+        decoded = space.decode(units, columns)
+        ints = space.kinds[columns] == 1
+        np.testing.assert_array_equal(decoded[:, ints], codes[:, columns][:, ints])
+        np.testing.assert_allclose(decoded[:, ~ints], codes[:, columns][:, ~ints], rtol=1e-12, atol=0)
+        # Element by element: any shape, one column per value.
+        flat = np.tile(columns, 3)
+        np.testing.assert_array_equal(space.encode(codes[:3, columns].ravel(), flat), units[:3].ravel())
+
+    def test_random_stays_in_bounds_and_is_uniform(self):
+        space = SearchSpace({**NUMERIC, 'c': Parameters.suggest_categorical(['a', 'bb', 'ccc'])})
+        codes = space.random(SAMPLES, self.rng)
+        self.assertTrue(((codes[:, :6] >= space.low[:6]) & (codes[:, :6] <= space.high[:6])).all())
+        for column, values in [(0, range(-2, 3)), (6, range(3))]:
+            frequencies = np.array([np.mean(codes[:, column] == value) for value in values])
+            np.testing.assert_allclose(frequencies, 1 / len(values), atol=0.01)
+        np.testing.assert_array_equal(codes[:, [0, 1, 4]], np.floor(codes[:, [0, 1, 4]]))
+
+    def test_random_gives_equal_list_values_one_code(self):
+        space = SearchSpace({'b': [0, False, 0, 0.0], 'd': [1, 1, 2]})
+        codes = space.random(SAMPLES, self.rng)
+        self.assertEqual(set(codes[:, 0]), {0.0, 1.0, 3.0})
+        np.testing.assert_allclose(np.mean(codes[:, 1] == 0), 2 / 3, atol=0.01)
+
+    def test_sbx_keeps_equal_points_and_the_mean(self):
+        units_1, units_2 = self.rng.random(SAMPLES), self.rng.random(SAMPLES)
+        units_2[:100] = units_1[:100]
+        child_1, child_2 = sbx(units_1, units_2, self.rng)
+        np.testing.assert_array_equal((child_1[:100], child_2[:100]), (units_1[:100], units_2[:100]))
+        self.assertTrue(((child_1 >= 0) & (child_1 <= 1) & (child_2 >= 0) & (child_2 <= 1)).all())
+        inside = (child_1 > 0) & (child_1 < 1) & (child_2 > 0) & (child_2 < 1)
+        self.assertGreater(inside.mean(), 0.9)
+        np.testing.assert_allclose((child_1 + child_2)[inside] / 2, (units_1 + units_2)[inside] / 2, rtol=0, atol=1e-12)
+
+    def test_polynomial_mutation_stays_in_the_unit_interval_with_the_expected_steps(self):
+        units = self.rng.random(SAMPLES)
+        mutated = polynomial_mutation(units, self.rng)
+        self.assertTrue(((mutated >= 0) & (mutated <= 1)).all())
+        # Far from the bounds, |step| = 1 - (2 r) ** (1 / (eta + 1)) with r uniform in [0, 0.5): its median is at 2 r = 0.5.
+        steps = np.abs(polynomial_mutation(np.full(SAMPLES, 0.5), self.rng) - 0.5)
+        expected = 1 - 0.5 ** (1 / (MUTATION_DISTRIBUTION_INDEX + 1))
+        self.assertAlmostEqual(np.median(steps) / expected, 1, delta=0.01)

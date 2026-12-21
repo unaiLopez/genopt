@@ -12,6 +12,7 @@ from genopt.utils import random_choice
 
 FLEXIBLE_TYPES = ('int', 'float', 'categorical')
 MUTATION_DISTRIBUTION_INDEX = 20  # Polynomial mutation: the higher, the smaller the steps.
+SBX_DISTRIBUTION_INDEX = 15  # Simulated binary crossover: the higher, the closer the children are to the parents.
 FLOAT, INT, CHOICE = 0, 1, 2  # Kinds of gene.
 
 
@@ -68,7 +69,7 @@ def is_numeric(space) -> bool:
     return isinstance(space, dict) and space['type'] != 'categorical'
 
 
-def polynomial_mutation(unit: float, rng: np.random.Generator, eta: int = MUTATION_DISTRIBUTION_INDEX) -> float:
+def _polynomial_mutation(unit: float, rng: np.random.Generator, eta: int = MUTATION_DISTRIBUTION_INDEX) -> float:
     """Bounded polynomial mutation (Deb) of a point of [0, 1]: mostly small steps, sometimes large ones."""
     r, exponent = rng.random(), 1 / (eta + 1)
     if r < 0.5:
@@ -83,7 +84,7 @@ def mutate_gene(gene, space: dict, rng: np.random.Generator):
     Polynomial mutation of a numeric gene in the unit space: an int that would not change moves to a random
     neighbour, and stays only if it is the only value. A float at a bound may stay unchanged.
     """
-    new_gene = decode(polynomial_mutation(encode(gene, space), rng), space)
+    new_gene = decode(_polynomial_mutation(encode(gene, space), rng), space)
     if space['type'] == 'int' and new_gene == gene:
         neighbours = [value for value in (gene - 1, gene + 1) if space['low'] <= value <= space['high']]
         return int(neighbours[rng.integers(len(neighbours))]) if neighbours else gene
@@ -130,6 +131,13 @@ class SearchSpace:
             [[canonical[j] for j, other in enumerate(values) if other != value] for value in values]
             for values, canonical in zip(choice_values, self.canonical))
         self._lengths = np.array([len(values) for values in choice_values], dtype=np.int64)
+        # Row k: the codes of the indexes of choice column k (padded, as the lists differ in length).
+        self._codes_of_index = np.full((len(choice_values), max(map(len, choice_values), default=0)), np.nan)
+        for row, codes in enumerate(self.canonical):
+            self._codes_of_index[row, :len(codes)] = codes
+        self.numeric_columns = np.flatnonzero(self.kinds != CHOICE)
+        self._span = self.unit_end - self.unit_start
+        self._has_log = bool(self.log.any())
         self._int_columns = np.flatnonzero(self.kinds == INT).tolist()
         self._choice_columns = np.flatnonzero(self.kinds == CHOICE).tolist()
         self._log_columns = np.flatnonzero(self.log).tolist()
@@ -162,6 +170,34 @@ class SearchSpace:
         return np.array([decode(rng.random(), space) if canonical is None else canonical[rng.integers(len(canonical))]
                          for space, canonical in self._draws], dtype=float)
 
+    def encode(self, values: np.ndarray, columns: np.ndarray) -> np.ndarray:
+        """`encode` element by element: `columns` (numeric only) gives the column of each value, by broadcasting."""
+        is_int, log = self.kinds[columns] == INT, self.log[columns]
+        positions = np.where(is_int, values + 0.5, values)
+        if self._has_log:
+            safe = np.where(log, values, 1.0)  # No log of the values of linear columns, which can be negative.
+            positions = np.where(log, np.where(is_int, (np.log(safe) + np.log(safe + 1)) / 2, np.log(safe)), positions)
+        span = self._span[columns]
+        return np.where(span == 0, 0.5, (positions - self.unit_start[columns]) / np.where(span == 0, 1.0, span))
+
+    def decode(self, units: np.ndarray, columns: np.ndarray) -> np.ndarray:
+        """`decode` element by element: `columns` (numeric only) gives the column of each point, by broadcasting."""
+        positions = self.unit_start[columns] + np.clip(units, 0.0, 1.0) * self._span[columns]
+        if self._has_log:
+            log = self.log[columns]
+            positions = np.where(log, np.exp(np.where(log, positions, 0.0)), positions)
+        values = np.where(self.kinds[columns] == INT, np.floor(positions), positions)
+        return np.clip(values, self.low[columns], self.high[columns])
+
+    def random(self, count: int, rng: np.random.Generator) -> np.ndarray:
+        """`count` random genomes, one per row: uniform in the unit space, then uniform indexes of the choice lists."""
+        codes = np.empty((count, len(self)))
+        columns = self.numeric_columns
+        codes[:, columns] = self.decode(rng.random((count, len(columns))), columns)
+        indexes = rng.integers(0, self._lengths, (count, len(self._lengths)))
+        codes[:, self._choice_columns] = self._codes_of_index[np.arange(len(self._lengths)), indexes]
+        return codes
+
     def _decode(self, units: np.ndarray) -> np.ndarray:
         """Same arithmetic as `decode`, gene by gene for log columns (NumPy's exp differs from math.exp in the last bits)."""
         positions = self.unit_start + units * (self.unit_end - self.unit_start)
@@ -174,6 +210,25 @@ class SearchSpace:
 
     def _canonical_codes(self, indexes: np.ndarray) -> np.ndarray:
         return np.array([canonical[index] for canonical, index in zip(self.canonical, indexes.tolist())], dtype=float)
+
+
+def sbx(units_1: np.ndarray, units_2: np.ndarray, rng: np.random.Generator,
+        eta: int = SBX_DISTRIBUTION_INDEX) -> Tuple[np.ndarray, np.ndarray]:
+    """Simulated binary crossover of points of [0, 1], element by element. Equal points stay unchanged."""
+    r = rng.random(np.shape(units_1))
+    beta = np.where(r <= 0.5, 2 * r, 1 / (2 * (1 - r))) ** (1 / (eta + 1))
+    child_1 = np.clip(0.5 * ((1 + beta) * units_1 + (1 - beta) * units_2), 0.0, 1.0)
+    child_2 = np.clip(0.5 * ((1 - beta) * units_1 + (1 + beta) * units_2), 0.0, 1.0)
+    equal = units_1 == units_2
+    return np.where(equal, units_1, child_1), np.where(equal, units_2, child_2)
+
+
+def polynomial_mutation(units: np.ndarray, rng: np.random.Generator, eta: int = MUTATION_DISTRIBUTION_INDEX) -> np.ndarray:
+    """Bounded polynomial mutation (Deb) of points of [0, 1], element by element: mostly small steps, sometimes large ones."""
+    r, exponent = rng.random(np.shape(units)), 1 / (eta + 1)
+    down = (2 * r + (1 - 2 * r) * (1 - units) ** (eta + 1)) ** exponent - 1
+    up = 1 - (2 * (1 - r) + 2 * (r - 0.5) * units ** (eta + 1)) ** exponent
+    return np.clip(units + np.where(r < 0.5, down, up), 0.0, 1.0)
 
 
 def _canonical(values: list) -> List[int]:

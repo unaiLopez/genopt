@@ -2,10 +2,9 @@ import numpy as np
 
 from typing import Tuple
 from genopt.individual import Individual
-from genopt.search_space import CHOICE, INT, SearchSpace, decode, encode
+from genopt.search_space import CHOICE, INT, SBX_DISTRIBUTION_INDEX, SearchSpace, decode, encode
 
 CROSSOVER_POINTS = {'one-point': 1, 'two-point': 2, 'three-point': 3, 'uniform': 0, 'sbx': 0}
-SBX_DISTRIBUTION_INDEX = 15  # Simulated binary crossover: the higher, the closer the children are to the parents.
 
 
 class Crossover:
