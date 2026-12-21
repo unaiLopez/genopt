@@ -16,7 +16,7 @@ so it is accepted statistically with the benchmark. Measurement comes first (pha
 
 ## Findings (measured 2026-12-21, 4 vCPU Linux, Python 3.13.18, NumPy 2.5.3)
 
-The stage table is reproduced by `scripts/profile_speed.py` (Task 3); the others by the commands named in each task.
+The stage table is reproduced by `scripts/profile_speed.py` (Task 4); the others by the commands named in each task.
 
 **Overhead per evaluation** (`genopt.benchmark.speed.measure()`, best of 3; spread of 3 runs in brackets):
 
@@ -75,7 +75,7 @@ differ from Python's in the last bits (about 1e-14). Numba matches Python exactl
 **Numba:** 1.3–3× faster than NumPy on SBX. It needs `numpy>=1.22,<2.6` and llvmlite (172 MB), adds 0.2 s to the
 import and about 0.3 s of JIT per kernel on the first call.
 
-## Decision for the maintainer (before Task 8)
+## Decision for the maintainer (before Task 9)
 
 - **A. NumPy only (recommended).** No new dependency, the `numpy>=1.21.3` floor and the oldest-dependencies CI job
   stay. Phase 2 changes results, which the benchmark accepts statistically.
@@ -83,7 +83,7 @@ import and about 0.3 s of JIT per kernel on the first call.
   JIT time on the first `optimize`, and dropping NumPy 1.21. The gain over A is below 2 µs per evaluation, because
   vectorized SBX is already under 2 µs per evaluation.
 
-This plan implements A. Re-profile after Task 10: Numba is only worth it for a remaining loop NumPy cannot vectorize.
+This plan implements A. Re-profile after Task 11: Numba is only worth it for a remaining loop NumPy cannot vectorize.
 
 ## Global Constraints
 
@@ -93,8 +93,9 @@ This plan implements A. Re-profile after Task 10: Numba is only worth it for a r
 - Public API unchanged: `GeneticOptimizer`, `optimize`, `Results`, `Node(id, parents, generation, origin, fitness, genes)`.
   The objective still receives `dict` genes with Python `float`, `int` and the original list or categorical objects.
 - No new runtime dependency (option A).
-- Phase 1 tasks (4–7): every golden fingerprint of Task 2 unchanged, benchmark `+0.00` on every problem, notebooks unchanged.
-- Phase 2 tasks (8–11): suite score not below baseline − 0.25 points (the CI tolerance), and no category whose new
+- `tests/test_scale.py` (Task 3) passes in every later task; the `float-10000d` and `long-run` speed cases improve or stay level.
+- Phase 1 tasks (5–8): every golden fingerprint of Task 2 unchanged, benchmark `+0.00` on every problem, notebooks unchanged.
+- Phase 2 tasks (9–12): suite score not below baseline − 0.25 points (the CI tolerance), and no category whose new
   mean lies outside the baseline's 95 % interval.
 - Every number written in docs, README or notebooks comes from a command run on the same machine for before and after.
 - Each task: `python -m pytest tests -q`, `python -m pyflakes genopt tests scripts`, `mkdocs build --strict && rm -rf site`.
@@ -103,12 +104,12 @@ This plan implements A. Re-profile after Task 10: Numba is only worth it for a r
 
 ## Review Focus
 
-1. Float genes `-0.0` and `0.0` must share one cache key, as `genome_key` did (equal values): test in Task 4.
+1. Float genes `-0.0` and `0.0` must share one cache key, as `genome_key` did (equal values): test in Task 5.
 2. Fixed lists with equal values of different types, or with duplicates (`[0, False, 0.0]`, `[1, 1, 2]`) must keep their
-   keys, random draws and mutation choices exactly as today: test in Tasks 4 and 6.
-3. Fixed lists of non-scalar objects (`[[1, 2], {'a': 1}, None]`) must reach the objective as the same objects: test in Task 4.
-4. Int params beyond the exact `float64` range (`|bound| > 2**53`) must raise `ValueError`, not round silently: test in Task 4.
-5. `Results` must still pickle, now that genealogy nodes hold a `SearchSpace`, and `n_jobs=2` must still work: test in Task 7.
+   keys, random draws and mutation choices exactly as today: test in Tasks 5 and 7.
+3. Fixed lists of non-scalar objects (`[[1, 2], {'a': 1}, None]`) must reach the objective as the same objects: test in Task 5.
+4. Int params beyond the exact `float64` range (`|bound| > 2**53`) must raise `ValueError`, not round silently: test in Task 5.
+5. `Results` must still pickle, now that genealogy nodes hold a `SearchSpace`, and `n_jobs=2` must still work: test in Task 8.
 
 ---
 
@@ -162,7 +163,41 @@ This plan implements A. Re-profile after Task 10: Numba is only worth it for a r
   versions, fingerprint rounded values (`round(x, 12)`) and say why in the docstring.
 - [ ] **Step 4: Commit** `Fingerprint reference runs to prove refactors change no result`.
 
-### Task 3: Profiling script and the "before" numbers
+### Task 3: Scale checks: very high dimension and very long runs
+
+**Files:**
+- Modify: `genopt/benchmark/speed.py`, `docs/benchmark/index.md` (*Speed* lists the cases), `docs/benchmark/baseline.json`
+- Create: `tests/test_scale.py`
+
+**Interfaces:**
+- Consumes: `_peak_mb` and `peak_mb` (Task 1).
+- Produces: `SpeedCase.num_population: int = 100`, and two new `SPEED_CASES`: `float-10000d` (10 000 float params,
+  `max_evaluations=1_000`, description `'10 000 float params'`) and `long-run` (10 float params, `num_population=10`,
+  `max_evaluations=200_000`, tens of thousands of generations, past `HISTORY_SIZE`; description from the measured count,
+  e.g. `'37 000 generations'`).
+
+- [ ] **Step 1: Write the tests in `tests/test_scale.py`** (each under 10 s on the machine of *Findings*):
+  `test_high_dimensional_run_stays_within_gene_bounds`: 20 000 float params, `num_population=20`, `max_evaluations=200`,
+  then the evaluation cache holds at most `MAX_CACHED_GENES` genes, the genealogy at most
+  `memory.genealogy_size(d) + num_population + memory.TOP_SOLUTIONS_SIZE + 1` nodes, and the history at most
+  `memory.history_size(d) + 1` rows;
+  `test_peak_memory_is_linear_in_dimension`: the `tracemalloc` peak of that run at 20 000 params is at most 2.2× the peak at
+  10 000 params;
+  `test_long_run_memory_does_not_grow`: 2 float params, `num_population=10`, `cache_size=1_000`, `memory.HISTORY_SIZE` and
+  `memory.GENEALOGY_SIZE` monkeypatched to 1 000. Once every structure is full, the peak at 6 000 generations is at
+  most 1.05× the peak at 3 000 generations, the history has at most 1 001 rows, the genealogy at most 1 000 + 10 + 101 nodes,
+  and every `Results` dataframe has a bounded number of rows.
+- [ ] **Step 2: Run** `python -m pytest tests/test_scale.py -q`. Expected: PASS on the current code, since the bounds
+  already exist. A failure is a bug: fix it with a regression test first (CLAUDE.md). The tests then guard every later task.
+- [ ] **Step 3: Add the two speed cases** and pass `num_population` to `GeneticOptimizer` in `_overhead_us` and `_peak_mb`.
+- [ ] **Step 4: Measure them:** `python -c "from genopt.benchmark.speed import SPEED_CASES, measure; import json;
+  print(json.dumps(measure(cases=SPEED_CASES[-2:])))"`. Add their µs per evaluation and `peak_mb` to *Findings* in
+  this plan: they are part of the before state.
+- [ ] **Step 5: Regenerate the baseline** the way Task 1 Step 5 does (the geometric means change with the new cases),
+  and list the nine cases in `docs/benchmark/index.md`.
+- [ ] **Step 6: Commit** `Check very high dimensions and very long runs`.
+
+### Task 4: Profiling script and the "before" numbers
 
 **Files:**
 - Create: `scripts/profile_speed.py`
@@ -176,7 +211,7 @@ This plan implements A. Re-profile after Task 10: Numba is only worth it for a r
   `ParetoArchive.update`/`best`, `record_generation`, `TopSolutions.update`, `Genealogy.prune` + `_register`, `build_results`).
   Function names that later tasks rename are updated in those tasks.
 - [ ] **Step 2: Run it and check** that it reproduces the *Findings* shares within a few points.
-- [ ] **Step 3: Record the before state** outside the repository. These files are compared with the after state in Task 13:
+- [ ] **Step 3: Record the before state** outside the repository. These files are compared with the after state in Task 14:
   `python -m genopt.benchmark --suite full --jobs 4 --output ../before.json` (writes speed and memory too),
   `python scripts/profile_speed.py > ../before-stages.txt`, and the duration of the last `benchmark` CI job on master
   (`gh api repos/unailopez/genopt/actions/runs?branch=master` → jobs → `benchmark` started/completed).
@@ -184,7 +219,7 @@ This plan implements A. Re-profile after Task 10: Numba is only worth it for a r
 
 ## Phase 1: Array genomes, byte-identical results
 
-### Task 4: `SearchSpace`
+### Task 5: `SearchSpace`
 
 **Files:**
 - Modify: `genopt/search_space.py`, `genopt/parameters.py`
@@ -218,14 +253,14 @@ This plan implements A. Re-profile after Task 10: Numba is only worth it for a r
 - [ ] **Step 4: Run the tests.** Expected: PASS.
 - [ ] **Step 5: Commit** `Compile the params into a SearchSpace of float64 codes`.
 
-### Task 5: Individuals, cache and evaluator on codes
+### Task 6: Individuals, cache and evaluator on codes
 
 **Files:**
 - Modify: `genopt/individual.py`, `genopt/evaluation.py`, `genopt/optimizer.py`
 - Test: `tests/test_evaluation.py`, `tests/test_optimizer.py`, and the other tests that build an `Individual`
 
 **Interfaces:**
-- Consumes: `SearchSpace` (Task 4).
+- Consumes: `SearchSpace` (Task 5).
 - Produces: `Individual(space: SearchSpace, codes: np.ndarray, *, parents=(), origin='random', generation=0)`, with
   `codes`, `key` (cached `space.key(codes)`), `as_dict()` and `Individual.random(space, rng)`. `genome_key` is deleted.
   `EvaluationCache(max_size: int)` maps `bytes -> fitness`. `Evaluator` sizes it as
@@ -240,14 +275,14 @@ This plan implements A. Re-profile after Task 10: Numba is only worth it for a r
 - [ ] **Step 4: Run** `python -m pytest tests -q`. Expected: PASS, including every golden fingerprint.
 - [ ] **Step 5: Commit** `Key the evaluation cache by the bytes of the codes`.
 
-### Task 6: Operators on codes
+### Task 7: Operators on codes
 
 **Files:**
 - Modify: `genopt/crossover.py`, `genopt/mutation.py`, `genopt/optimizer.py` (`_random_individuals`)
 - Test: `tests/test_crossover.py`, `tests/test_mutation.py`
 
 **Interfaces:**
-- Consumes: `SearchSpace.others`, `SearchSpace.canonical`, `Individual.key` (Tasks 4, 5).
+- Consumes: `SearchSpace.others`, `SearchSpace.canonical`, `Individual.key` (Tasks 5, 6).
 - Produces: `Crossover.crossover(parent_1, parent_2, rng)` and `Mutation(mutation_type, prob_mutation, space)` on codes.
   A choice gene mutates to `others[column][index][rng.integers(len(...))]`. The origin becomes `'mutation'` when a code changes.
 
@@ -259,7 +294,7 @@ This plan implements A. Re-profile after Task 10: Numba is only worth it for a r
 - [ ] **Step 4: Run** `python -m pytest tests -q`. Expected: PASS, golden fingerprints unchanged.
 - [ ] **Step 5: Commit** `Run crossover and mutation on codes`.
 
-### Task 7: Stored solutions on codes, then verify phase 1
+### Task 8: Stored solutions on codes, then verify phase 1
 
 **Files:**
 - Modify: `genopt/genealogy.py`, `genopt/history.py`, `genopt/memory.py` (`TopSolutions`), `genopt/optimizer.py`,
@@ -283,7 +318,7 @@ This plan implements A. Re-profile after Task 10: Numba is only worth it for a r
 
 ## Phase 2: Vectorized generation (results change)
 
-### Task 8: Vectorized kernels
+### Task 9: Vectorized kernels
 
 **Files:**
 - Modify: `genopt/search_space.py`
@@ -305,19 +340,19 @@ This plan implements A. Re-profile after Task 10: Numba is only worth it for a r
 - [ ] **Step 4: Run them.** Expected: PASS.
 - [ ] **Step 5: Commit** `Vectorized encode, decode, SBX and polynomial mutation`.
 
-### Task 9: Batch operators in the generation loop
+### Task 10: Batch operators in the generation loop
 
 **Files:**
 - Modify: `genopt/selection.py`, `genopt/crossover.py`, `genopt/mutation.py`, `genopt/optimizer.py`
 - Test: `tests/test_selection.py`, `tests/test_crossover.py`, `tests/test_mutation.py`, `tests/test_optimizer.py`
 
 **Interfaces:**
-- Consumes: Task 8 kernels.
+- Consumes: Task 9 kernels.
 - Produces: `Selection.select(population_size: int, pairs: int, rng) -> np.ndarray[int]` of shape `(pairs, 2)`
   (roulette: one `rng.choice(n, (pairs, 2), p=...)`; tournament: the two lowest of `size` distinct indexes per row, via
   `np.argpartition(rng.random((pairs, n)), size - 1)`; ranking: unchanged pairing);
   `Crossover.crossover(codes_1, codes_2, space, rng) -> np.ndarray` of shape `(2 * pairs, d)` (n-point: sorted cut
-  points per row; uniform: a random mask; SBX: Task 8 on numeric columns, a uniform swap elsewhere);
+  points per row; uniform: a random mask; SBX: Task 9 on numeric columns, a uniform swap elsewhere);
   `Mutation.mutate(codes, space, rng) -> (codes, changed: np.ndarray[bool])`, where choice genes loop only over the genes that mutate;
   `GeneticOptimizer._random_individuals(count, rng, cache)`, which redraws only the duplicated rows, at most `MAX_ATTEMPTS_PER_INDIVIDUAL` times.
   Parents, origins and the genealogy are filled from these arrays.
@@ -329,7 +364,7 @@ This plan implements A. Re-profile after Task 10: Numba is only worth it for a r
 - [ ] **Step 3: Run** `python -m pytest tests -q`. Expected: PASS except `tests/test_reproducibility.py` (the stream changed).
 - [ ] **Step 4: Commit** `Generate each population with batch operators`.
 
-### Task 10: The remaining per-generation Python
+### Task 11: The remaining per-generation Python
 
 **Files:**
 - Modify: `genopt/optimizer.py` (NSGA-II deduplication by `Individual.key`), `genopt/memory.py` (`TopSolutions.update`
@@ -343,7 +378,7 @@ This plan implements A. Re-profile after Task 10: Numba is only worth it for a r
   share to the maintainer before any other change.
 - [ ] **Step 4: Commit** `Vectorize the top solutions and the NSGA-II deduplication`.
 
-### Task 11: Statistical acceptance of phase 2
+### Task 12: Statistical acceptance of phase 2
 
 **Files:**
 - Modify: `docs/benchmark/baseline.json`, `docs/benchmark/results.md`, `docs/images/benchmark*.png`, `tests/data/golden_runs.json`,
@@ -360,7 +395,7 @@ This plan implements A. Re-profile after Task 10: Numba is only worth it for a r
 
 ## Phase 3: Benchmark harness
 
-### Task 12: Vectorized random search
+### Task 13: Vectorized random search
 
 **Files:**
 - Modify: `genopt/benchmark/runner.py` (`run_random_search`), `genopt/benchmark/problem.py` (the reference samples in `__post_init__`)
@@ -374,7 +409,7 @@ This plan implements A. Re-profile after Task 10: Numba is only worth it for a r
 
 ## Phase 4: Document the gain
 
-### Task 13: Before and after
+### Task 14: Before and after
 
 **Files:**
 - Modify: `docs/benchmark/index.md` (*Speed*, *Memory*), `README.md` (one line), `docs/guides/how-it-works.md` (one
@@ -387,7 +422,7 @@ This plan implements A. Re-profile after Task 10: Numba is only worth it for a r
 - [ ] **Step 2: Write the tables** in `docs/benchmark/index.md`. *Speed*: per case, µs per evaluation before → after
   and the factor; drop the "76 µs adds about 8 % to a 1 ms objective" sentence or recompute it. *Memory*: per case,
   `peak_mb` before → after, and the bytes per stored gene (33–79 → 8). Add the CI benchmark job duration before → after
-  (GitHub Actions API, the runs of Task 3 Step 3 and of the merge of Task 12).
+  (GitHub Actions API, the runs of Task 4 Step 3 and of the merge of Task 13).
 - [ ] **Step 3: Regenerate** the speed chart with both series, then `mkdocs build --strict && rm -rf site`.
 - [ ] **Step 4: Commit** `Document the speed and memory gains`.
 
