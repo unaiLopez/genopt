@@ -123,10 +123,10 @@ class GeneticOptimizer:
                 evaluations_before = evaluator.num_evaluations
                 population = self._next_generation(population, direction, evaluator, rng, generation, genealogy)
 
-        last_generation = [(generation, individual.as_dict(), individual.fitness) for individual in population]
+        last_generation = [(generation, individual.codes, individual.fitness) for individual in population]
         records = history.items()
-        best_per_generation = [(record.generation, self.space.to_dict(record.codes), record.fitness) for record in records]
-        results = build_results(best_per_generation, last_generation, direction, score_names,
+        best_per_generation = [(record.generation, record.codes, record.fitness) for record in records]
+        results = build_results(self.space, best_per_generation, last_generation, direction, score_names,
                                      format_duration(time.time() - start_time), archive, weights, evaluator.num_evaluations,
                                      None if top_solutions is None else top_solutions.solutions())
         results.history_dataframe = history_dataframe(records, direction, score_names)
@@ -155,7 +155,7 @@ class GeneticOptimizer:
     def _children(self, population: List[Individual], number_of_pairs: int, rng: np.random.Generator) -> List[Individual]:
         """Two children per pair of selected parents, bred by crossover then mutated."""
         pairs = self.selection.select(len(population), number_of_pairs, rng)
-        codes = np.stack([individual.codes for individual in population])
+        codes = np.array([individual.codes for individual in population])
         children = self.crossover.crossover(codes[pairs[:, 0]], codes[pairs[:, 1]], self.space, rng)
         children, mutated = self.mutation.mutate(children, rng)
         parents = [(population[i].id, population[j].id) for i, j in pairs.tolist()]

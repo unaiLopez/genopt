@@ -18,9 +18,9 @@ class Selection:
     def select(self, population_size: int, number_of_pairs: int, rng: np.random.Generator) -> np.ndarray:
         """Indexes of the parents in the population, one row per pair."""
         if self.selection_type == 'roulette':
-            # The probability of being selected decreases linearly with the rank.
-            weights = np.arange(population_size, 0, -1)
-            return rng.choice(population_size, size=(number_of_pairs, 2), p=weights / weights.sum())
+            # The probability of being selected decreases linearly with the rank (inverse of the cumulative weights).
+            weights = np.cumsum(np.arange(population_size, 0, -1))
+            return np.searchsorted(weights, rng.random((number_of_pairs, 2)) * weights[-1], side='right')
         if self.selection_type == 'tournament':
             # Distinct random contestants (the smallest of random keys). As individuals are ordered, the two lowest indexes win.
             size = min(self.tournament_size, population_size)

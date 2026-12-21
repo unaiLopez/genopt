@@ -4,6 +4,8 @@ Fixed-size structures for long runs: nothing that grows with the number of gener
 import heapq
 import itertools
 
+import numpy as np
+
 from typing import Any, List, Tuple
 
 
@@ -56,7 +58,7 @@ class ThinnedHistory:
 
 
 class TopSolutions:
-    """The best distinct genomes ever seen for a single objective, as (generation, genes, fitness) solutions."""
+    """The best distinct genomes ever seen for a single objective, as (generation, codes, fitness) solutions."""
 
     def __init__(self, max_size: int, direction: str):
         self.max_size = max_size
@@ -84,9 +86,9 @@ class TopSolutions:
             if len(heap) == self.max_size:
                 self._worst = -heap[0][0]
 
-    def solutions(self) -> List[Tuple[int, dict, Any]]:
+    def solutions(self) -> List[Tuple[int, np.ndarray, Any]]:
         """From the best to the worst."""
-        return [(generation, individual.as_dict(), individual.fitness) for _, _, _, generation, individual in self._sorted()]
+        return [(generation, individual.codes, individual.fitness) for _, _, _, generation, individual in self._sorted()]
 
     def ids(self) -> List[int]:
         """The ids of the solutions, in no particular order."""

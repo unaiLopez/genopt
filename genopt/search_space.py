@@ -120,6 +120,18 @@ class SearchSpace:
             genes[column] = self.choices[column][int(genes[column])]
         return dict(zip(self.names, genes))
 
+    def columns(self, codes: np.ndarray) -> dict:
+        """The genes of a 2-D array of codes (one row per genome) by param name, one array or list each, as `to_dict`."""
+        columns = dict()
+        for column, (name, kind) in enumerate(zip(self.names, self.kinds)):
+            values = codes[:, column]
+            if kind == INT:
+                values = values.astype(np.int64)
+            elif kind == CHOICE:
+                values = [self.choices[column][index] for index in values.astype(np.int64).tolist()]
+            columns[name] = values
+        return columns
+
     @staticmethod
     def key(codes: np.ndarray) -> bytes:
         """Hashable identity of a genome. Adding 0.0 turns -0.0 into 0.0, as equal floats are the same gene."""
@@ -140,12 +152,12 @@ class SearchSpace:
 
     def decode(self, units: np.ndarray, columns: np.ndarray) -> np.ndarray:
         """Inverse of `encode`: points of [0, 1] to values of numeric columns (linear or log scale), element by element."""
-        positions = self.unit_start[columns] + np.clip(units, 0.0, 1.0) * self._span[columns]
+        positions = self.unit_start[columns] + np.minimum(np.maximum(units, 0.0), 1.0) * self._span[columns]
         if self._has_log:
             log = self.log[columns]
             positions = np.where(log, np.exp(np.where(log, positions, 0.0)), positions)
         values = np.where(self.kinds[columns] == INT, np.floor(positions), positions)
-        return np.clip(values, self.low[columns], self.high[columns])
+        return np.minimum(np.maximum(values, self.low[columns]), self.high[columns])
 
     def random(self, count: int, rng: np.random.Generator) -> np.ndarray:
         """`count` random genomes, one per row: uniform in the unit space, then uniform indexes of the choice lists."""
@@ -161,8 +173,8 @@ def sbx(units_1: np.ndarray, units_2: np.ndarray, rng: np.random.Generator,
     """Simulated binary crossover of points of [0, 1], element by element. Equal points stay unchanged."""
     r = rng.random(np.shape(units_1))
     beta = np.where(r <= 0.5, 2 * r, 1 / (2 * (1 - r))) ** (1 / (eta + 1))
-    child_1 = np.clip(0.5 * ((1 + beta) * units_1 + (1 - beta) * units_2), 0.0, 1.0)
-    child_2 = np.clip(0.5 * ((1 - beta) * units_1 + (1 + beta) * units_2), 0.0, 1.0)
+    child_1 = np.minimum(np.maximum(0.5 * ((1 + beta) * units_1 + (1 - beta) * units_2), 0.0), 1.0)
+    child_2 = np.minimum(np.maximum(0.5 * ((1 - beta) * units_1 + (1 + beta) * units_2), 0.0), 1.0)
     equal = units_1 == units_2
     return np.where(equal, units_1, child_1), np.where(equal, units_2, child_2)
 
@@ -172,7 +184,7 @@ def polynomial_mutation(units: np.ndarray, rng: np.random.Generator, eta: int = 
     r, exponent = rng.random(np.shape(units)), 1 / (eta + 1)
     down = (2 * r + (1 - 2 * r) * (1 - units) ** (eta + 1)) ** exponent - 1
     up = 1 - (2 * (1 - r) + 2 * (r - 0.5) * units ** (eta + 1)) ** exponent
-    return np.clip(units + np.where(r < 0.5, down, up), 0.0, 1.0)
+    return np.minimum(np.maximum(units + np.where(r < 0.5, down, up), 0.0), 1.0)
 
 
 def _canonical(values: list) -> List[int]:

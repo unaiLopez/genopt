@@ -6,7 +6,7 @@ NaN scores are the worst possible value.
 """
 import numpy as np
 
-from typing import Dict, List, Sequence, Tuple
+from typing import List, Sequence, Tuple
 from genopt.individual import Individual
 
 
@@ -87,7 +87,7 @@ def weighted_sum_scores(scores: np.ndarray, weights: List[float], ideal: np.ndar
 
 class ParetoArchive:
     """
-    Non dominated solutions found during the optimization, as (generation, genes, fitness) tuples.
+    Non dominated solutions found during the optimization, as (generation, codes, fitness) tuples.
 
     It keeps up to max_size solutions: when it is full, the most crowded solutions are removed so the front stays
     well spread. Solutions with the same scores are stored once (the first one found).
@@ -111,9 +111,9 @@ class ParetoArchive:
         return len(self._solutions)
 
     @property
-    def solutions(self) -> List[Tuple[int, Dict, Tuple]]:
-        """(generation, genes, fitness) of every solution."""
-        return [(generation, individual.as_dict(), tuple(individual.fitness)) for generation, individual in self._solutions]
+    def solutions(self) -> List[Tuple[int, np.ndarray, Tuple]]:
+        """(generation, codes, fitness) of every solution."""
+        return [(generation, individual.codes, tuple(individual.fitness)) for generation, individual in self._solutions]
 
     @property
     def ids(self) -> List[int]:

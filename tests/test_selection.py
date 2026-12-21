@@ -27,6 +27,11 @@ class TestSelection(unittest.TestCase):
         selected = [individual for pair in self.select(Selection('roulette'), 2000) for individual in pair]
         self.assertGreater(selected.count(0), selected.count(19))
 
+    def test_roulette_probabilities_decrease_linearly_with_the_rank(self):
+        pairs = np.array(self.select(Selection('roulette'), 50_000, population_size=4))
+        frequencies = np.bincount(pairs.ravel(), minlength=4) / pairs.size
+        np.testing.assert_allclose(frequencies, np.array([4, 3, 2, 1]) / 10, atol=0.005)
+
     def test_tournament_can_select_every_individual(self):
         pairs = self.select(Selection('tournament', 2), 3000)
         self.assertEqual({individual for pair in pairs for individual in pair}, set(self.individuals))

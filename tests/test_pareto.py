@@ -4,12 +4,20 @@ import numpy as np
 from genopt.parameters import Parameters
 from genopt.pareto import (ParetoArchive, crowding_distance, dominance_matrix, non_dominated_sort, pareto_order,
                            to_minimization_space, weighted_sum_scores)
+from genopt.search_space import SearchSpace
 
 from tests.individuals import make_individual as individual_from_genes
 
 
+SPACE = SearchSpace({'x': Parameters.suggest_float(-1e9, 1e9)})
+
+
 def make_individual(x, fitness):
-    return individual_from_genes({'x': Parameters.suggest_float(-1e9, 1e9)}, [x], fitness)
+    return individual_from_genes(SPACE, [x], fitness)
+
+
+def decoded(archive):
+    return [(generation, SPACE.to_dict(codes), fitness) for generation, codes, fitness in archive.solutions]
 
 
 class TestParetoFunctions(unittest.TestCase):
@@ -102,17 +110,17 @@ class TestParetoArchive(unittest.TestCase):
         self.archive.update([make_individual(0, (5, 1)), make_individual(1, (1, -5))], 0)
         self.archive.update([make_individual(2, (4, 2))], 1)
         self.assertEqual(self._fitnesses(), [(1, -5), (4, 2)])
-        self.assertIn((1, {'x': 2}, (4, 2)), self.archive.solutions)
+        self.assertIn((1, {'x': 2}, (4, 2)), decoded(self.archive))
 
     def test_equal_scores_are_stored_once(self):
         self.archive.update([make_individual(0, (1, 1)), make_individual(1, (1, 1))], 0)
         self.archive.update([make_individual(2, (1, 1))], 1)
         self.assertEqual(len(self.archive), 1)
-        self.assertEqual(self.archive.solutions, [(0, {'x': 0}, (1, 1))])
+        self.assertEqual(decoded(self.archive), [(0, {'x': 0}, (1, 1))])
 
     def test_nan_objectives_are_the_worst(self):
         self.archive.update([make_individual(0, (float('nan'), 5)), make_individual(1, (1, 5))], 0)
-        self.assertEqual(self.archive.solutions, [(0, {'x': 1}, (1, 5))])
+        self.assertEqual(decoded(self.archive), [(0, {'x': 1}, (1, 5))])
 
     def test_best_uses_the_weights(self):
         self.archive.update([make_individual(i, fitness) for i, fitness in enumerate([(0, 0), (10, 10), (5, 6)])], 0)
