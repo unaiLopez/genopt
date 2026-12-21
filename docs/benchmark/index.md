@@ -1,0 +1,115 @@
+# Benchmark
+
+`genopt.benchmark` runs the default `GeneticOptimizer` on 103 problems and scores it from 0 to 100. It uses no clock,
+so a version always gives the same numbers, and CI fails a pull request whose score drops below the committed
+baseline. Latest numbers: [results](results.md).
+
+![Benchmark score of genopt per category](../images/benchmark.png)
+
+**Reading the chart.** Bar: mean score of the category. Whisker: 95 % confidence interval over the seeds. Black
+marker: random search with the same budget, the floor to beat. Dots: the individual problems. The amber **ALL** bar
+is the mean of the categories, so each category weighs the same.
+
+## Score
+
+A score $s$ means the remaining error is $10^{-s/12.5}$ of a typical random point's: 0 is no better than a random
+point, every $+12.5$ points is an error $10\times$ smaller, and 100 is solved (error $10^{-8}$ or exact):
+
+$$
+\text{score} = \frac{100}{8} \operatorname{clip}\left(-\log_{10} \text{regret},\ 0,\ 8\right).
+$$
+
+With one objective, $f^{\star}$ the optimum and $f_{\text{ref}}$ the median of 1000 random points,
+
+$$
+\text{regret} = \frac{f_{\text{best}} - f^{\star}}{f_{\text{ref}} - f^{\star}}.
+$$
+
+With several, $\text{regret} = 1 - \mathrm{HV}(\text{found}) / \mathrm{HV}(\text{true front})$, where $\mathrm{HV}$ is
+the hypervolume, with objectives normalized by the true front and reference point $1.1$.
+
+The score of a problem is its mean over the seeds, a category is the mean of its problems, and the suite is the mean
+of the categories. Equal category weights avoid arbitrary choices (`high-dimensional` has 18 problems, `integer` 3).
+Each problem also reports an **anytime** score (the mean after 10 %, 25 %, 50 % and 100 % of the budget) and
+**random search** with the same budget; only the suite score is gated.
+
+## Problems
+
+Each problem gets $\operatorname{clip}(1000\  d,\ 2000,\ 20000)$ evaluations for $d$ dimensions, and 10 seeds (5 for
+`high-dimensional`, whose runs take seconds).
+
+| Category | Problems |
+|---|---|
+| `unimodal` (2, 10, 30 d) | sphere, ellipsoid, rosenbrock, zakharov, bent cigar, discus, dixon-price, sum of different powers, step |
+| `multimodal` (2, 10, 30 d) | rastrigin, ackley, griewank, schwefel, levy, styblinski-tang |
+| `low-dimensional` | branin, six-hump camel, goldstein-price, beale, easom, three-hump camel, himmelblau, cross-in-tray, holder table, eggholder, shubert, michalewicz, hartmann 3D and 6D |
+| `integer` | sphere, rastrigin (10 d), rosenbrock (5 d) |
+| `mixed` | floats, integers and categoricals; a hyperparameter-like surrogate |
+| `combinatorial` | onemax (50, 100), leading ones, deceptive trap, NK landscape ($N=20$, $K=3$), knapsack, max-cut, string matching |
+| `high-dimensional` (100, 300, 1000 d) | sphere, ellipsoid, rosenbrock, rastrigin, ackley, onemax |
+| `log-scale` | hyperparameter surrogate, float and integer distances in $\log_{10}$ space |
+| `multi-objective` | ZDT1–4, ZDT6, DTLZ1–2 (3 objectives), Schaffer N.1, Fonseca-Fleming, bi-objective knapsack |
+
+Optima at the origin are shifted. Each function documents its formula and optimum in
+`genopt/benchmark/functions_*.py`; the discrete optima are computed exactly (enumeration or dynamic programming).
+
+## Confidence intervals
+
+The intervals come from a bootstrap over the seeds (`genopt/benchmark/confidence.py`): the seeds of each problem are
+resampled 2 000 times with a fixed generator, and the interval is the 2.5 to 97.5 percentile range. They reflect
+seed-to-seed variation only, not the choice of problems; categories with few problems (`integer`, `mixed`) have wide
+intervals.
+
+The number of seeds comes from a study with 40 seeds per problem (20 for `high-dimensional`): random subsets of
+$n$ seeds gave these suite intervals.
+
+| Seeds $n$ | Width (points) | Coverage |
+|---:|---:|---:|
+| 3 | 3.4 | 0.89 |
+| 5 | 2.8 | 0.93 |
+| 10 | 2.1 | 0.95 |
+| 20 | 1.6 | 0.99 |
+
+10 seeds reach the nominal 95 % coverage; `high-dimensional` reaches 0.96 with 5. The 40-seed mean, 45.0, lies inside
+the published interval.
+
+## Speed
+
+The benchmark also measures the time genopt adds per evaluation, without the objective:
+
+$$
+\text{overhead} = \frac{t_{\text{wall}} - t_{\text{objective}}}{n_{\text{evals}}}.
+$$
+
+Seven cases (`float-10d`, `float-30d`, `float-1000d`, `fixed-lists-50`, `mixed`, `multi-objective-2`,
+`multi-objective-3`) run sequentially with a trivial objective, best of 3; the suite value is their geometric mean.
+To compare machines, each value is also divided by the time of a fixed calibration workload
+(`relative`). CI fails when the relative geometric mean is more than 50 % above the baseline
+(`--speed-tolerance`, default 0.5), loose for noisy runners but enough to catch an accidental $O(n^2)$.
+
+![Overhead of genopt per evaluation](../images/benchmark_speed.png)
+
+The axis is logarithmic. A geometric mean of $76\ \mu\text{s}$ adds about 8 % to an objective that takes
+$1\ \text{ms}$.
+
+## Running it
+
+```bash
+python -m genopt.benchmark --suite quick                 # up to 10 d, 3 seeds, seconds
+python -m genopt.benchmark --suite full --jobs 4 --compare docs/benchmark/baseline.json \
+    --output results.json --markdown report.md           # what CI runs (about 11 minutes)
+```
+
+`--compare` exits with 1 when the suite score falls more than `--tolerance` (0.25 points) below the baseline, and
+marks with `*` the changes whose baseline lies outside the new interval. `--no-speed` skips the timing. The JSON is
+sorted and has no timestamps, so `git diff` shows only real changes.
+
+When a change moves the score on purpose, regenerate the baseline and the charts in the same pull request:
+
+```bash
+python -m genopt.benchmark --suite full --jobs 4 --output docs/benchmark/baseline.json --markdown docs/benchmark/results.md
+python scripts/make_figures.py --benchmark
+```
+
+To add a problem, write a module-level function in a `functions_*.py`, register its `Problem` in
+`genopt/benchmark/catalog.py` (`tests/test_benchmark.py` checks its optimum) and regenerate the baseline.

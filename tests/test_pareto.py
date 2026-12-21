@@ -7,7 +7,7 @@ from genopt.pareto import (ParetoArchive, crowding_distance, dominance_matrix, n
 
 
 def make_individual(x, fitness):
-    individual = Individual({'x': None}, None, [x])
+    individual = Individual({'x': None}, [x])
     individual.fitness = fitness
     return individual
 
@@ -147,6 +147,34 @@ class TestParetoArchive(unittest.TestCase):
         # Minimization space: (minimize, maximize) -> (f0, -f1). Outside solutions are scored with the same reference.
         scores = np.array([[0.0, 0.0], [10.0, -10.0], [5.0, -5.0], [20.0, 0.0]])
         np.testing.assert_allclose(self.archive.weighted_scores(scores, [0.5, 0.5]), [0.5, 0.5, 0.5, -0.5])
+
+    def test_archive_keeps_the_ids_of_the_individuals(self):
+        archive = ParetoArchive(['minimize', 'minimize'], max_size=10)
+        individuals = [make_individual(i, fitness) for i, fitness in enumerate([(0, 10), (4, 4), (10, 0), (11, 11)])]
+        for i, individual in enumerate(individuals):
+            individual.id = 100 + i
+        archive.update(individuals, 0)
+        self.assertEqual(sorted(archive.ids), [100, 101, 102])
+        archive.best([0.5, 0.5])
+        self.assertEqual(archive.best_id, 101)
+        archive.update([make_individual(9, (4, 4))], 1)
+        self.assertEqual(len(archive.ids), len(archive))
+
+    def test_best_id_requires_a_call_to_best(self):
+        archive = ParetoArchive(['minimize', 'minimize'], max_size=10)
+        archive.update([make_individual(0, (1, 1))], 0)
+        with self.assertRaises(RuntimeError):
+            archive.best_id
+
+    def test_twice_max_size_drops_protection_except_for_the_current_best(self):
+        archive = ParetoArchive(['minimize', 'minimize'], max_size=2)
+        for i in range(1, 40):
+            archive.protected[:] = True  # Worst case: every solution was a best solution at some point.
+            archive.update([make_individual(i, (i / 40, 1 / (i / 40 + 0.1)))], i)
+            self.assertLessEqual(len(archive), 4)
+            best = archive.best([0.5, 0.5])
+            self.assertIn(best[1], fitnesses(archive))
+
 
 if __name__ == '__main__':
     unittest.main()

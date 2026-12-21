@@ -1,0 +1,113 @@
+# How it works
+
+A genetic algorithm evolves a **population** of candidate solutions (individuals) over **generations**. Each
+individual has one **gene** per parameter and a **fitness**: the score the objective gives it.
+
+```mermaid
+flowchart TD
+    A[Random population<br/>generation 0] --> B[Evaluate new individuals]
+    B --> C[Sort best to worst]
+    C --> D{Stop?}
+    D -- yes --> R[Results]
+    D -- no --> E[Keep the elite]
+    E --> F[Select parents]
+    F --> G[Crossover]
+    G --> H[Mutation]
+    H --> I[Fill with random individuals]
+    I --> B
+```
+
+With population size $N$, elite rate $e$ (`elite_rate`) and selection rate $s$ (`selection_rate`), each new
+generation holds:
+
+| Part | Size | Role |
+|---|---|---|
+| Elite | $\lceil N \cdot e \rceil$ | The best survive unchanged, so the best solution is never lost. |
+| Children | $2 \left\lfloor \dfrac{N (1 - e)\  s}{2} \right\rfloor$ | Refine good solutions. |
+| Random | the rest, up to $N$ | Explore. New random individuals avoid genomes already seen. |
+
+The run stops after the first generation that meets a stop criterion. Generation 0 is the initial population, so
+`num_generations=10` runs generations 0 to 9.
+
+## Selection
+
+| `selection_type` | A pair of parents is |
+|---|---|
+| `'roulette'` (default) | drawn at random, with a probability that decreases linearly with rank. |
+| `'tournament'` | the two best of `tournament_size` random individuals. |
+| `'ranking'` | consecutive in rank: 1st with 2nd, 3rd with 4th... |
+
+## Crossover
+
+Two parents make two complementary children.
+
+| `crossover_type` | How | Minimum parameters |
+|---|---|---|
+| `'sbx'` (default) | Simulated binary crossover on numbers (below); other genes swapped at random. | 1 |
+| `'one-point'`, `'two-point'`, `'three-point'` | Cut at 1, 2 or 3 random points and swap the segments. | 2, 3, 4 |
+| `'uniform'` | Each gene from a random parent. | 1 |
+
+Numeric genes are handled in a **unit space**: each value is mapped linearly (or logarithmically with `log=True`)
+to $u \in [0, 1]$, and back with clamping to the bounds. Each integer owns an interval of equal width, so all are
+equally likely.
+
+**SBX** (distribution index $\eta = 15$) places the children around the parents $u_1, u_2$. With $r$ uniform in
+$[0, 1]$:
+
+$$
+\beta =
+\begin{cases}
+(2r)^{1/16} & \text{if } r \le 0.5,\\
+\left(\dfrac{1}{2(1 - r)}\right)^{1/16} & \text{otherwise,}
+\end{cases}
+\qquad
+c_{1,2} = \frac{(1 \pm \beta)\  u_1 + (1 \mp \beta)\  u_2}{2},
+$$
+
+clipped to $[0, 1]$ and swapped with probability $0.5$. Close parents give close children, so the search narrows
+as the population converges.
+
+## Mutation
+
+Each child mutates with probability `prob_mutation`: one gene (`'single-gene'`, default) or between 1 and $n - 1$
+genes (`'multiple-genes'`). A categorical or list gene takes a different value. A numeric gene gets Deb's bounded
+**polynomial mutation** ($\eta = 20$): mostly small steps, sometimes a large jump. With $u$ the gene's unit value:
+
+$$
+\delta =
+\begin{cases}
+\left(2r + (1 - 2r)(1 - u)^{\eta + 1}\right)^{\frac{1}{\eta + 1}} - 1 & \text{if } r < 0.5,\\
+1 - \left(2(1 - r) + 2\left(r - 0.5\right) u^{\eta + 1}\right)^{\frac{1}{\eta + 1}} & \text{otherwise,}
+\end{cases}
+$$
+
+and the new value is $u + \delta$, clipped to $[0, 1]$. An integer that would not change moves to a neighbour.
+
+## Evaluation
+
+The objective is usually the expensive part, so a genome is never evaluated twice:
+
+- The elite keeps its score, and duplicates within a generation are evaluated once.
+- The last `cache_size` genomes (default 100 000) are cached. `cache_size=0` disables the cache, for noisy
+  objectives.
+- With `max_evaluations`, a generation with nothing new to evaluate stops the run (`NO NEW SOLUTIONS TO EVALUATE`),
+  usually because a small search space is exhausted.
+- `n_jobs > 1` evaluates in parallel with one process pool per `optimize()` call.
+
+## Memory
+
+Nothing grows without a bound, so the memory stays constant over millions of generations:
+
+| Structure | Bound |
+|---|---|
+| Cache | `cache_size` genomes and 2 000 000 genes (about 80 MB). |
+| History tables | 10 000 generations and 1 000 000 genes. When full, every other generation is dropped (first and last kept). |
+| `top_solutions_dataframe` | The 100 best distinct solutions. |
+| `genealogy` | Ancestors of living and reported individuals only, up to 100 000 individuals; the oldest are dropped first. |
+| Pareto archive | At most twice the population size. |
+
+## Several objectives
+
+Sorting and survival use Pareto dominance: see [multi-objective optimization](multi-objective.md).
+
+The defaults (SBX, polynomial mutation, `prob_mutation=0.1`) were chosen with the [benchmark](../benchmark/index.md).

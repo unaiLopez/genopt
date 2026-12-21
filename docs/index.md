@@ -1,0 +1,29 @@
+# genopt
+
+Optimization with genetic algorithms: describe what can change and what to optimize, and genopt evolves the
+solutions.
+
+- Any objective (a Python function) and any search space (floats, integers, categories, log scales, lists).
+- One or [several objectives](guides/multi-objective.md), with Pareto fronts.
+- Reproducible, parallel, with an evaluation budget and bounded memory.
+- Interactive [figures](guides/visualization.md) and a [benchmark](benchmark/index.md) that scores every change.
+
+```bash
+pip install genopt
+pip install "genopt[plot]"   # optional: interactive figures
+```
+
+```python
+from genopt import GeneticOptimizer, Parameters
+
+params = {'x': Parameters.suggest_float(-10, 10), 'y': Parameters.suggest_int(-10, 10)}
+
+def objective(solution):
+    return (solution['x'] - 3) ** 2 + (solution['y'] + 2) ** 2
+
+results = GeneticOptimizer(params, random_state=42).optimize(objective, 'minimize', num_generations=30)
+print(results.best_individual)   # {'x': 3.0..., 'y': -2}
+```
+
+Next: [getting started](getting-started.md), [how it works](guides/how-it-works.md), the
+[API reference](reference/api.md) and the [example notebooks](https://github.com/unaiLopez/genopt/tree/master/examples).

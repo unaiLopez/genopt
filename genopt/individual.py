@@ -1,26 +1,33 @@
-from typing import Callable
+import numpy as np
 
+from typing import Tuple
 from genopt.search_space import random_gene
+
+UNREGISTERED = -1  # The id of an individual that has not been added to a Genealogy yet.
 
 
 class Individual:
-    """A candidate solution: one gene (value) per param."""
+    """
+    A candidate solution: one gene (value) per param. Its family data are `id` (set by the Genealogy), `parents`
+    (ids of the individuals it was bred from), `origin` ('random', 'crossover' or 'mutation') and `generation` (when it was born).
+    """
 
-    def __init__(self, params: dict, objective: Callable, genome: list):
+    def __init__(self, params: dict, genome: list, *, parents: Tuple[int, ...] = (), origin: str = 'random', generation: int = 0):
         self.params = params
-        self.objective = objective
         self.genome = genome
         self.fitness = None
+        self.id = UNREGISTERED
+        self.parents = parents
+        self.origin = origin
+        self.generation = generation
 
     @classmethod
-    def random(cls, params: dict, objective: Callable) -> 'Individual':
-        return cls(params, objective, [random_gene(space) for space in params.values()])
+    def random(cls, params: dict, rng: np.random.Generator) -> 'Individual':
+        return cls(params, [random_gene(space, rng) for space in params.values()])
 
     def __len__(self) -> int:
         return len(self.genome)
 
-    def get_name_genome_genes(self) -> dict:
+    def as_dict(self) -> dict:
+        """The genes by param name: what the objective receives."""
         return dict(zip(self.params, self.genome))
-
-    def calculate_fitness(self) -> None:
-        self.fitness = self.objective(self.get_name_genome_genes())

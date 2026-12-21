@@ -1,121 +1,84 @@
 # Getting started
 
-This guide walks through a complete optimization: define what can change, define what to optimize, run the
-search and read the results.
+## Search space
 
-## 1. Install
-
-```bash
-pip install genopt
-```
-
-## 2. Define the search space
-
-The search space is a dictionary with one entry per param. There are two kinds of search spaces, and a search
-space uses only one kind.
-
-**Fixed search space**: a list (or numpy array) of the values each param can take. Values can have any type,
-mixed types included.
+A dictionary with one entry per parameter, either **ranges**:
 
 ```python
+from genopt import Parameters
+
 params = {
-    'max_depth': [None, 3, 5, 10],
-    'criterion': ['gini', 'entropy'],
-    'min_samples_leaf': np.arange(1, 20),
+    'learning_rate': Parameters.suggest_float(1e-5, 1.0, log=True),   # floats, log scale
+    'num_leaves': Parameters.suggest_int(2, 256),                     # integers, both bounds included
+    'objective': Parameters.suggest_categorical(['regression', 'huber']),
 }
 ```
 
-**Flexible search space**: ranges created with `Parameters`.
+or **lists** of allowed values, of any type:
 
 ```python
-from genopt.parameters import Parameters
-
-params = {
-    'learning_rate': Parameters.suggest_float(0.0005, 0.1),            # any float in [low, high]
-    'num_leaves': Parameters.suggest_int(2, 256),                      # any integer in [low, high]
-    'objective': Parameters.suggest_categorical(['regression', 'huber']),  # one of the choices
-}
+params = {'max_depth': [None, 3, 5, 10], 'criterion': ['gini', 'entropy']}
 ```
 
-## 3. Define the objective
+Ranges and lists cannot be mixed. Use `log=True` (with `low > 0`) when the good values span orders of magnitude,
+such as learning rates or regularization.
 
-The objective receives a dictionary with one value per param and returns a score. For several objectives, it
-returns one score per objective (a tuple or a list).
+## Objective
+
+A function that receives a solution, `{name: value}`, and returns a number. For several objectives it returns one
+number per objective. `NaN` counts as the worst score.
 
 ```python
-def objective(individual):
-    model = LGBMRegressor(**individual)
+def objective(solution):
+    model = HistGradientBoostingRegressor(**solution)
     return -cross_val_score(model, X, y, scoring='neg_mean_absolute_error').mean()
 ```
 
-## 4. Optimize
+## Optimize
 
 ```python
-from genopt.environment import Environment
+from genopt import GeneticOptimizer
 
 if __name__ == '__main__':
-    environment = Environment(params=params, num_population=50, random_state=42)
-    results = environment.optimize(objective=objective, direction='minimize', num_generations=30, n_jobs=-1)
+    optimizer = GeneticOptimizer(params, num_population=50, random_state=42)
+    results = optimizer.optimize(objective, direction='minimize', max_evaluations=1000, n_jobs=-1)
 ```
 
-- `direction` is `'minimize'` or `'maximize'`.
-- At least one stop criterion is required: `num_generations`, `timeout` (seconds) and/or `stop_score`. The first one
-  satisfied stops the optimization.
-- `n_jobs=-1` evaluates individuals on every CPU core. The objective must then be defined at module level and the
-  optimization started inside `if __name__ == '__main__':`.
-- `random_state` makes the optimization reproducible.
+- **Stop criteria** (at least one, the first met stops): `num_generations`, `max_evaluations`, `timeout` (seconds),
+  `stop_score`.
+- **Parallelism**: `n_jobs=-1` uses every core. On macOS and Windows the objective must be a module-level function
+  and the run must start under `if __name__ == '__main__':`.
+- **Cache**: a solution is evaluated once. For noisy objectives use `GeneticOptimizer(..., cache_size=0)`.
+- **Reproducibility**: an integer `random_state` repeats the same run.
+- **Logging**: `verbose=0` silent, `1` best solution per generation (default), `2` every step. The messages go to
+  the `genopt` logger.
 
-## 5. Read the results
+## Results
 
 ```python
-results.best_score                              # best score found
-results.best_individual                         # its params, e.g. {'learning_rate': 0.04, 'num_leaves': 104, ...}
-results.execution_time                          # e.g. '0 hours 01 minutes 12.304512 seconds'
-results.best_per_generation_dataframe           # best solution of every generation, from best to worst
-results.last_generation_individuals_dataframe   # every individual of the last generation, from best to worst
+results.best_score, results.best_individual   # the best solution
+results.num_evaluations                       # calls to the objective
+results.best_per_generation_dataframe         # best solution of each generation
+results.history_dataframe                     # per generation: best score and population quantiles
+results.top_solutions_dataframe               # single objective: the best distinct solutions
+results.genealogy.ancestors(results.best_id)  # lineage of the best solution
 ```
 
-Every dataframe has a `generation` column, one column per score and one column per param. Give the scores a
-meaningful name with `score_names`, e.g. `score_names='mae'`.
+Tables have a `generation` column, one column per score (name them with `score_names`) and one per parameter.
 
 ![Best score per generation](images/convergence.png)
 
-*A typical run: the best score improves quickly in the first generations and then refines. Generated with
-[`docs/scripts/make_figures.py`](scripts/make_figures.py).*
-
-## 6. Optimize several objectives
-
-Pass one direction per objective. The result is the set of best trade-offs, the
-[Pareto front](multi-objective.md), plus the best compromise according to `weights`.
+## Several objectives
 
 ```python
-def objective(individual):
-    accuracy, number_of_features = evaluate(individual)
-    return accuracy, number_of_features
-
-results = environment.optimize(
-    objective=objective,
+results = optimizer.optimize(
+    objective,                                # returns (accuracy, number_of_features)
     direction=['maximize', 'minimize'],
-    weights=[0.8, 0.2],                       # what the best compromise favors (they must sum up to 1)
-    score_names=['accuracy', 'number_of_features'],
+    weights=[0.8, 0.2],                       # priorities for the best compromise (sum 1)
+    score_names=['accuracy', 'n_features'],
     num_generations=30,
 )
 results.pareto_front_dataframe                # every best trade-off found
 ```
 
-## Logging
-
-With `verbose=1` (default) genopt logs the best solution of every generation, `verbose=2` also logs every step and
-`verbose=0` is silent. Messages go to the `genopt` logger, so they can also be configured with Python's `logging`:
-
-```python
-import logging
-logging.getLogger('genopt').setLevel(logging.WARNING)
-```
-
-## Next steps
-
-- [How it works](how-it-works.md): the genetic algorithm and its operators.
-- [Multi-objective optimization](multi-objective.md): Pareto fronts and how the best compromise is chosen.
-- [API reference](api-reference.md): every argument and result.
-- [Examples](../examples): equation solving, hyperparameter tuning and feature selection.
+See [multi-objective optimization](guides/multi-objective.md).

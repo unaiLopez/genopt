@@ -90,6 +90,8 @@ class ParetoArchive:
 
     It keeps up to max_size solutions: when it is full, the most crowded solutions are removed so the front stays
     well spread. Solutions with the same scores are stored once (the first one found).
+    Protected solutions can make it grow beyond max_size, but never beyond 2 * max_size: past it
+    only the current best solution stays protected.
 
     Solutions returned by best() are protected: they are never removed for crowding and, when a new solution
     dominates them, the new solution inherits the protection. So every best solution reported is either in the
@@ -100,8 +102,10 @@ class ParetoArchive:
         self.direction = direction
         self.max_size = max_size
         self.solutions: List[Tuple[int, Dict, Tuple]] = list()
+        self.ids: List[int] = list()  # The id of the individual of each solution.
         self.scores = np.empty((0, len(direction)))
         self.protected = np.empty(0, dtype=bool)
+        self._is_best = np.empty(0, dtype=bool)  # The solution returned by the last call of best().
 
     def __len__(self) -> int:
         return len(self.solutions)
@@ -121,35 +125,53 @@ class ParetoArchive:
         dominated = dominance_matrix(scores[candidates], self.scores)
         inherits_protection = dominated[:, self.protected].any(axis=1)
         self._keep(~dominated.any(axis=0))
-        self.solutions += [(generation, individuals[i].get_name_genome_genes(), tuple(individuals[i].fitness)) for i in candidates]
+        self.ids += [individuals[i].id for i in candidates]
+        self.solutions += [(generation, individuals[i].as_dict(), tuple(individuals[i].fitness)) for i in candidates]
         self.scores = np.vstack([self.scores, scores[candidates]])
         self.protected = np.concatenate([self.protected, inherits_protection])
+        self._is_best = np.concatenate([self._is_best, np.zeros(len(candidates), dtype=bool)])
         self._truncate()
 
     def best(self, weights: List[float]) -> Tuple[Dict, Tuple]:
         """Genes and fitness of the best compromise according to the weights. The solution becomes protected."""
         best_index = int(np.argmax(self.weighted_scores(self.scores, weights)))
         self.protected[best_index] = True
+        self._is_best = np.arange(len(self)) == best_index
         _, genes, fitness = self.solutions[best_index]
         return genes, fitness
+
+    @property
+    def best_id(self) -> int:
+        """Id of the solution returned by the last call of best(). Raises if best() was not called since the last update."""
+        if not self._is_best.any():
+            raise RuntimeError('best() must be called before best_id: no best solution is selected.')
+        return self.ids[int(np.argmax(self._is_best))]
 
     def weighted_scores(self, scores: np.ndarray, weights: List[float]) -> np.ndarray:
         """Weighted sum scores (higher is better) using the archive as reference, so any solutions are comparable."""
         return weighted_sum_scores(scores, weights, self.scores.min(axis=0), self.scores.max(axis=0))
 
     def _truncate(self) -> None:
-        excess = len(self) - self.max_size
+        # Extreme and protected solutions are kept, so max_size is a soft limit...
+        self._remove_most_crowded(len(self) - self.max_size, protected=self.protected, keep_extremes=True)
+        # ...but twice max_size is not: past it only the current best solution is protected.
+        self._remove_most_crowded(len(self) - 2 * self.max_size, protected=self._is_best, keep_extremes=False)
+
+    def _remove_most_crowded(self, excess: int, protected: np.ndarray, keep_extremes: bool) -> None:
         if excess <= 0:
             return
         distances = crowding_distance(self.scores)
-        distances[self.protected] = np.inf
+        if not keep_extremes:
+            distances = np.nan_to_num(distances, posinf=np.finfo(float).max)
+        distances[protected] = np.inf
         most_crowded = np.argsort(distances, kind='stable')[:excess]
-        # Extreme and protected solutions (infinite distance) are always kept, so max_size is a soft limit.
         keep = np.ones(len(self), dtype=bool)
         keep[most_crowded[np.isfinite(distances[most_crowded])]] = False
         self._keep(keep)
 
     def _keep(self, mask: np.ndarray) -> None:
         self.solutions = [solution for solution, keep in zip(self.solutions, mask) if keep]
+        self.ids = [individual_id for individual_id, keep in zip(self.ids, mask) if keep]
         self.scores = self.scores[mask]
         self.protected = self.protected[mask]
+        self._is_best = self._is_best[mask]

@@ -7,120 +7,103 @@
 [![pypi](https://img.shields.io/pypi/v/genopt.svg)](https://pypi.python.org/pypi/genopt)
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
 
-Genopt finds the best inputs for any function you can write in Python: model hyperparameters, feature subsets,
-equation variables, designs... You describe what can change and what to optimize, genopt evolves the solutions.
+Genopt finds the best inputs for any Python function: hyperparameters, feature subsets, designs, equation
+variables. You describe what can change and what to optimize; genopt evolves the solutions.
 
-- **Any objective**: no gradients or special structure needed, just a Python function that returns a score.
-- **Any search space**: integers, floats and categories, or explicit lists of values of any type.
-- **Multi-objective**: optimize competing goals at once and get the whole [Pareto front](docs/multi-objective.md) of
-  best trade-offs, plus the best compromise for your priorities.
-- **Practical**: parallel evaluation, reproducible runs, and stop criteria by generations, time or score.
-- **Results as dataframes**: the best solution, its evolution and the last population, ready to analyze.
+- **Any objective**: a Python function that returns a score. No gradients needed.
+- **Any search space**: floats, integers (both optionally in log scale), categories or lists of values.
+- **Several objectives**: the whole [Pareto front](docs/guides/multi-objective.md) of best trade-offs.
+- **Efficient**: the same solution is never evaluated twice, runs are reproducible and parallel, memory is bounded.
+- **Measured**: a [benchmark](docs/benchmark/index.md) of 103 problems runs in CI and blocks any regression.
 
 ## Installation
 
 ```bash
 pip install genopt
+pip install "genopt[plot]"   # optional: interactive figures
 ```
 
 ## Quickstart
 
 ```python
-from genopt.environment import Environment
-from genopt.parameters import Parameters
+from genopt import GeneticOptimizer, Parameters
 
-# 1. What can change: the search space.
+# 1. What can change.
 params = {
     'x': Parameters.suggest_float(-10, 10),
     'y': Parameters.suggest_int(-10, 10),
     'kernel': Parameters.suggest_categorical(['linear', 'poly', 'rbf']),
 }
 
-# 2. What to optimize: a function that receives the params and returns a score.
-def objective(individual):
-    penalty = 0 if individual['kernel'] == 'rbf' else 5
-    return (individual['x'] - 3) ** 2 + (individual['y'] + 2) ** 2 + penalty
+# 2. What to optimize.
+def objective(solution):
+    penalty = 0 if solution['kernel'] == 'rbf' else 5
+    return (solution['x'] - 3) ** 2 + (solution['y'] + 2) ** 2 + penalty
 
-# 3. Evolve the solutions.
+# 3. Optimize.
 if __name__ == '__main__':
-    environment = Environment(params=params, num_population=50, random_state=42)
-    results = environment.optimize(objective=objective, direction='minimize', num_generations=30)
+    optimizer = GeneticOptimizer(params, num_population=50, random_state=42)
+    results = optimizer.optimize(objective, direction='minimize', num_generations=30)
 
-    print(results.best_score)       # 4.24e-05 (the optimum is 0)
-    print(results.best_individual)  # {'x': 3.0065..., 'y': -2, 'kernel': 'rbf'}
+    print(results.best_score)       # 4.03e-06 (the optimum is 0)
+    print(results.best_individual)  # {'x': 2.9979..., 'y': -2, 'kernel': 'rbf'}
 ```
 
-The search space can also be a list of values per param, of any type:
+`results` also holds pandas tables: the best solution of each generation, the last population and, with several
+objectives, the Pareto front. For several objectives, return one score per objective and pass one direction per
+objective, e.g. `direction=['maximize', 'minimize']`.
+
+## Visualization
 
 ```python
-params = {
-    'max_depth': [None, 3, 5, 10],
-    'criterion': ['gini', 'entropy'],
-}
+from genopt.visualization import Visualizer
+
+Visualizer(results).report('report.html')   # convergence, Pareto front, parameters, evolution tree
 ```
 
-## Results
-
-```python
-results.best_score                              # best score found
-results.best_individual                         # params of the best solution
-results.execution_time                          # '0 hours 00 minutes 00.015321 seconds'
-results.best_per_generation_dataframe           # best solution of every generation, from best to worst
-results.last_generation_individuals_dataframe   # last population, from best to worst
-results.pareto_front_dataframe                  # multi-objective only: every best trade-off found
-```
-
-## Multi-objective optimization
-
-Return one score per objective and pass one direction per objective:
-
-```python
-def objective(individual):
-    accuracy, number_of_features = evaluate(individual)
-    return accuracy, number_of_features
-
-results = environment.optimize(
-    objective=objective,
-    direction=['maximize', 'minimize'],
-    weights=[0.8, 0.2],          # priorities used to pick the best compromise of the Pareto front
-    score_names=['accuracy', 'number_of_features'],
-    num_generations=30,
-)
-```
-
-Genopt ranks solutions by Pareto dominance (as in NSGA-II), so the scale of each objective does not matter and the
-whole front is explored, concave parts included:
-
-![Pareto fronts found by genopt](https://raw.githubusercontent.com/unaiLopez/genopt/master/docs/images/pareto_fronts.png)
-
-## Documentation
-
-- [Getting started](docs/getting-started.md): search spaces, objectives, stop criteria, parallelism and results.
-- [How it works](docs/how-it-works.md): the genetic algorithm, selection, crossover and mutation.
-- [Multi-objective optimization](docs/multi-objective.md): Pareto fronts and the best compromise.
-- [API reference](docs/api-reference.md): every argument and result.
+![Evolution tree of the best solution](https://raw.githubusercontent.com/unaiLopez/genopt/master/docs/images/evolution_tree.png)
 
 ## Examples
 
-| Example | Shows |
-|---|---|
-| [Equation solving](examples/equation_solving/equation_solving.py) | Single objective, flexible search space, timeout. |
-| [Multi-objective equation solving](examples/equation_solving/equation_solving_multiobjective.py) | Several objectives, weights and score names. |
-| [Feature selection](examples/feature_selection/feature_selection.py) | Multi-objective: accuracy vs number of features (scikit-learn). |
-| [LightGBM hyperparameter tuning](examples/model_hyperparameter_tuning/lighgbm_cv_hyperparameter_tuning.py) | Cross-validated tuning in parallel (LightGBM, scikit-learn). |
+Notebooks saved with their outputs, using synthetic or built-in data:
 
-See also the [benchmark against Optuna](benchmark/README.md).
+| Notebook | Shows |
+|---|---|
+| [1. First optimization](examples/01_first_optimization.ipynb) | Search space, objective, stop criteria, results. |
+| [2. Search spaces](examples/02_search_spaces.ipynb) | Types, log scale, lists and constraints. |
+| [3. Multi-objective](examples/03_multi_objective.ipynb) | Pareto front and the best compromise. |
+| [4. Hyperparameter tuning](examples/04_hyperparameter_tuning.ipynb) | A scikit-learn model with a budget of trainings. |
+| [5. Feature selection](examples/05_feature_selection.ipynb) | Accuracy versus number of features. |
+| [6. Knapsack](examples/06_knapsack.ipynb) | A combinatorial problem against its exact optimum. |
+| [7. Neural network](examples/07_neural_network.ipynb) | Train the weights of a small network for handwritten digits, without gradients. |
+
+## Benchmark
+
+`python -m genopt.benchmark` scores the default optimizer on 103 problems from 0 (a random point) to 100
+(solved); each $+12.5$ points means $10\times$ less error. This version scores **45.1** (95 % interval [44.0, 46.3]),
+against 17.3 for random search with the same budget.
+
+![genopt benchmark score per category](https://raw.githubusercontent.com/unaiLopez/genopt/master/docs/images/benchmark.png)
+
+Method, speed and per-problem results: [benchmark](docs/benchmark/index.md).
+
+## Documentation
+
+<https://unailopez.github.io/genopt/>: [getting started](docs/getting-started.md),
+[how it works](docs/guides/how-it-works.md), [multi-objective](docs/guides/multi-objective.md),
+[visualization](docs/guides/visualization.md) and the [API reference](docs/reference/api.md).
 
 ## Development
 
 ```bash
-pip install -r requirements.txt
-python -m pytest tests          # or: sh tests/run_tests.sh
-python docs/scripts/make_figures.py   # regenerates the documentation figures (needs matplotlib)
+pip install -e ".[dev]"
+python -m pytest tests
+mkdocs serve                     # documentation preview (pip install -e ".[docs]")
+python scripts/make_figures.py   # documentation figures
+python scripts/run_notebooks.py  # rerun the example notebooks
 ```
 
-Every pull request is tested on Python 3.10 to 3.14. Merging to `master` publishes the new version to PyPI: see
-[Releasing](docs/releasing.md).
+CI tests Python 3.10 to 3.14. Publishing to PyPI on merge is paused for now ([releasing](docs/development/releasing.md)).
 
 ## License
 
