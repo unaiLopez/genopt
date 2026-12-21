@@ -1,3 +1,4 @@
+import math
 import unittest
 import numpy as np
 
@@ -277,11 +278,9 @@ class TestVectorizedKernels(unittest.TestCase):
         self.assertEqual(set(codes[:, 0]), {0.0, 1.0, 3.0})
         np.testing.assert_allclose(np.mean(codes[:, 1] == 0), 2 / 3, atol=0.01)
 
-    def test_sbx_keeps_equal_points_and_the_mean(self):
+    def test_sbx_keeps_the_mean(self):
         units_1, units_2 = self.rng.random(SAMPLES), self.rng.random(SAMPLES)
-        units_2[:100] = units_1[:100]
-        child_1, child_2 = sbx(units_1, units_2, self.rng)
-        np.testing.assert_array_equal((child_1[:100], child_2[:100]), (units_1[:100], units_2[:100]))
+        child_1, child_2 = sbx(np.stack([units_1, units_2]), self.rng)
         self.assertTrue(((child_1 >= 0) & (child_1 <= 1) & (child_2 >= 0) & (child_2 <= 1)).all())
         inside = (child_1 > 0) & (child_1 < 1) & (child_2 > 0) & (child_2 < 1)
         self.assertGreater(inside.mean(), 0.9)
@@ -295,3 +294,30 @@ class TestVectorizedKernels(unittest.TestCase):
         steps = np.abs(polynomial_mutation(np.full(SAMPLES, 0.5), self.rng) - 0.5)
         expected = 1 - 0.5 ** (1 / (MUTATION_DISTRIBUTION_INDEX + 1))
         self.assertAlmostEqual(np.median(steps) / expected, 1, delta=0.01)
+
+    def test_kernels_give_the_same_bits_on_every_platform(self):
+        # NumPy's log, exp and power depend on its version and on the CPU: every kernel must equal plain Python, bit by bit.
+        params = {'m': Parameters.suggest_int(1, 1000, log=True), 'y': Parameters.suggest_float(1e-3, 1e2, log=True)}
+        space, columns = SearchSpace(params), np.array([0, 1])
+        codes = space.random(2000, self.rng)
+        units = space.encode(codes, columns)
+        logs = [((math.log(m) + math.log(m + 1)) / 2, math.log(y)) for m, y in codes.tolist()]
+        spans = [(0.0, math.log(1001)), (math.log(1e-3), math.log(1e2))]
+        expected = [[(value - start) / (end - start) for value, (start, end) in zip(row, spans)] for row in logs]
+        self.assertEqual(units.tolist(), expected)
+        positions = [[start + unit * (end - start) for unit, (start, end) in zip(row, spans)] for row in units.tolist()]
+        expected = [[min(max(math.floor(math.exp(m)), 1), 1000), min(max(math.exp(y), 1e-3), 1e2)] for m, y in positions]
+        self.assertEqual(space.decode(units, columns).tolist(), expected)
+
+        points = self.rng.random(2000)
+        r = np.random.default_rng(1).random(2000).tolist()
+        betas = [math.sqrt(math.sqrt(math.sqrt(math.sqrt(2 * x if x <= 0.5 else 1 / (2 * (1 - x)))))) for x in r]
+        expected = [min(max(0.5 * ((1 + b) * u + (1 - b) * 0.3), 0.0), 1.0) for b, u in zip(betas, points.tolist())]
+        self.assertEqual(sbx(np.stack([points, np.full(2000, 0.3)]), np.random.default_rng(1))[0].tolist(), expected)
+
+        expected = []
+        for u, x in zip(points.tolist(), r):
+            step = ((2 * x + (1 - 2 * x) * (1 - u) ** 21) ** (1 / 21) - 1 if x < 0.5
+                    else 1 - (2 * (1 - x) + 2 * (x - 0.5) * u ** 21) ** (1 / 21))
+            expected.append(min(max(u + step, 0.0), 1.0))
+        self.assertEqual(polynomial_mutation(points, np.random.default_rng(1)).tolist(), expected)

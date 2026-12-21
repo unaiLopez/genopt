@@ -156,7 +156,7 @@ class GeneticOptimizer:
         """Two children per pair of selected parents, bred by crossover then mutated."""
         pairs = self.selection.select(len(population), number_of_pairs, rng)
         codes = np.array([individual.codes for individual in population])
-        children = self.crossover.crossover(codes[pairs[:, 0]], codes[pairs[:, 1]], self.space, rng)
+        children = self.crossover.crossover(codes[pairs.T], self.space, rng)
         children, mutated = self.mutation.mutate(children, rng)
         parents = [(population[i].id, population[j].id) for i, j in pairs.tolist()]
         return [Individual(self.space, row, parents=parents[k // 2], origin='mutation' if mutated[k] else 'crossover')

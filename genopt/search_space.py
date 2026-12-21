@@ -6,7 +6,7 @@ import math
 
 import numpy as np
 
-from typing import Hashable, List, Tuple
+from typing import Callable, Hashable, List, Tuple
 
 from genopt.utils import random_choice
 
@@ -104,6 +104,10 @@ class SearchSpace:
             self._codes_of_index[row, :len(codes)] = codes
         self.numeric_columns = np.flatnonzero(self.kinds != CHOICE)
         self._span = self.unit_end - self.unit_start
+        # Per column, so `encode` is one expression: 0.5 for an int, and the 0 / 1 + 0.5 of a single point range.
+        self._int_middle = np.where(self.kinds == INT, 0.5, 0.0)
+        self._divisor = np.where(self._span == 0, 1.0, self._span)
+        self._single_point = np.where(self._span == 0, 0.5, 0.0)
         self._has_log = bool(self.log.any())
         self._int_columns = np.flatnonzero(self.kinds == INT).tolist()
         self._choice_columns = np.flatnonzero(self.kinds == CHOICE).tolist()
@@ -142,22 +146,23 @@ class SearchSpace:
         Values of numeric columns to points of [0, 1], element by element (`columns` gives the column of each value, by
         broadcasting). Ints map to the middle of their interval, a single point range to 0.5.
         """
-        is_int, log = self.kinds[columns] == INT, self.log[columns]
-        positions = np.where(is_int, values + 0.5, values)
+        positions = values + self._int_middle[columns]
         if self._has_log:
-            safe = np.where(log, values, 1.0)  # No log of the values of linear columns, which can be negative.
-            positions = np.where(log, np.where(is_int, (np.log(safe) + np.log(safe + 1)) / 2, np.log(safe)), positions)
-        span = self._span[columns]
-        return np.where(span == 0, 0.5, (positions - self.unit_start[columns]) / np.where(span == 0, 1.0, span))
+            log = np.broadcast_to(self.log[columns], values.shape)
+            is_int = np.broadcast_to(self.kinds[columns] == INT, values.shape)[log]
+            logs = _apply(math.log, values[log])
+            positions[log] = np.where(is_int, (logs + _apply(math.log, values[log] + 1)) / 2, logs)
+        return (positions - self.unit_start[columns]) / self._divisor[columns] + self._single_point[columns]
 
     def decode(self, units: np.ndarray, columns: np.ndarray) -> np.ndarray:
         """Inverse of `encode`: points of [0, 1] to values of numeric columns (linear or log scale), element by element."""
         positions = self.unit_start[columns] + np.minimum(np.maximum(units, 0.0), 1.0) * self._span[columns]
         if self._has_log:
-            log = self.log[columns]
-            positions = np.where(log, np.exp(np.where(log, positions, 0.0)), positions)
-        values = np.where(self.kinds[columns] == INT, np.floor(positions), positions)
-        return np.minimum(np.maximum(values, self.low[columns]), self.high[columns])
+            log = np.broadcast_to(self.log[columns], units.shape)
+            positions[log] = _apply(math.exp, positions[log])
+        if self._int_columns:
+            positions = np.where(self.kinds[columns] == INT, np.floor(positions), positions)
+        return np.minimum(np.maximum(positions, self.low[columns]), self.high[columns])
 
     def random(self, count: int, rng: np.random.Generator) -> np.ndarray:
         """`count` random genomes, one per row: uniform in the unit space, then uniform indexes of the choice lists."""
@@ -168,22 +173,38 @@ class SearchSpace:
         codes[:, self._choice_columns] = self._codes_of_index[np.arange(len(self._lengths)), indexes]
         return codes
 
-def sbx(units_1: np.ndarray, units_2: np.ndarray, rng: np.random.Generator,
-        eta: int = SBX_DISTRIBUTION_INDEX) -> Tuple[np.ndarray, np.ndarray]:
-    """Simulated binary crossover of points of [0, 1], element by element. Equal points stay unchanged."""
-    r = rng.random(np.shape(units_1))
-    beta = np.where(r <= 0.5, 2 * r, 1 / (2 * (1 - r))) ** (1 / (eta + 1))
-    child_1 = np.minimum(np.maximum(0.5 * ((1 + beta) * units_1 + (1 - beta) * units_2), 0.0), 1.0)
-    child_2 = np.minimum(np.maximum(0.5 * ((1 - beta) * units_1 + (1 + beta) * units_2), 0.0), 1.0)
-    equal = units_1 == units_2
-    return np.where(equal, units_1, child_1), np.where(equal, units_2, child_2)
+# NumPy's log, exp and power are SIMD code whose last bits depend on its version and on the CPU, so the same seed would
+# give different results on different machines. Python's math and square roots (exactly rounded) do not.
+def _apply(function: Callable[[float], float], values: np.ndarray) -> np.ndarray:
+    return np.array([function(value) for value in values.ravel().tolist()], dtype=float).reshape(values.shape)
+
+
+def _power(base: np.ndarray, exponent: float) -> np.ndarray:
+    return _apply(lambda value: value ** exponent, base)
+
+
+def _root(values: np.ndarray, degree: int) -> np.ndarray:
+    """values ** (1 / degree): by repeated square roots when the degree is a power of 2."""
+    if degree & (degree - 1):
+        return _power(values, 1 / degree)
+    for _ in range(degree.bit_length() - 1):
+        values = np.sqrt(values)
+    return values
+
+
+def sbx(parents: np.ndarray, rng: np.random.Generator, eta: int = SBX_DISTRIBUTION_INDEX) -> np.ndarray:
+    """Simulated binary crossover of points of [0, 1]: `parents[0]` with `parents[1]`, element by element."""
+    r = rng.random(parents.shape[1:])
+    beta = _root(np.where(r <= 0.5, 2 * r, 1 / (2 * (1 - r))), eta + 1)
+    children = 0.5 * ((1 + beta) * parents + (1 - beta) * parents[::-1])
+    return np.minimum(np.maximum(children, 0.0), 1.0)
 
 
 def polynomial_mutation(units: np.ndarray, rng: np.random.Generator, eta: int = MUTATION_DISTRIBUTION_INDEX) -> np.ndarray:
     """Bounded polynomial mutation (Deb) of points of [0, 1], element by element: mostly small steps, sometimes large ones."""
     r, exponent = rng.random(np.shape(units)), 1 / (eta + 1)
-    down = (2 * r + (1 - 2 * r) * (1 - units) ** (eta + 1)) ** exponent - 1
-    up = 1 - (2 * (1 - r) + 2 * (r - 0.5) * units ** (eta + 1)) ** exponent
+    down = _power(2 * r + (1 - 2 * r) * _power(1 - units, eta + 1), exponent) - 1
+    up = 1 - _power(2 * (1 - r) + 2 * (r - 0.5) * _power(units, eta + 1), exponent)
     return np.minimum(np.maximum(units + np.where(r < 0.5, down, up), 0.0), 1.0)
 
 

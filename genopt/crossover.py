@@ -1,6 +1,5 @@
 import numpy as np
 
-from typing import Tuple
 from genopt.search_space import SearchSpace, sbx
 
 CROSSOVER_POINTS = {'one-point': 1, 'two-point': 2, 'three-point': 3, 'uniform': 0, 'sbx': 0}
@@ -19,35 +18,30 @@ class Crossover:
     def min_genes(self) -> int:
         return self.number_of_points + 1
 
-    def crossover(self, codes_1: np.ndarray, codes_2: np.ndarray, space: SearchSpace, rng: np.random.Generator) -> np.ndarray:
-        """Row k of `codes_1` and of `codes_2` are the parents of pair k, whose children are rows 2k and 2k + 1."""
+    def crossover(self, parents: np.ndarray, space: SearchSpace, rng: np.random.Generator) -> np.ndarray:
+        """`parents` has shape (2, pairs, genes). The children of pair k are the rows 2k and 2k + 1 of the result."""
         if self.crossover_type == 'sbx':
-            child_1, child_2 = _sbx(space, codes_1, codes_2, rng)
+            children = _sbx(space, parents, rng)
         elif self.crossover_type == 'uniform':
-            # Every gene comes from a random parent.
-            child_1, child_2 = (np.where(rng.random(codes_1.shape) < 0.5, codes_1, codes_2) for _ in range(2))
+            children = np.where(rng.random(parents.shape) < 0.5, parents[0], parents[1])  # Every gene comes from a random parent.
         else:
-            child_1, child_2 = self._n_point(codes_1, codes_2, rng)
-        return np.stack([child_1, child_2], axis=1).reshape(-1, codes_1.shape[1])
+            children = self._n_point(parents, rng)
+        return children.swapaxes(0, 1).reshape(-1, len(space))
 
-    def _n_point(self, codes_1: np.ndarray, codes_2: np.ndarray, rng: np.random.Generator) -> Tuple[np.ndarray, np.ndarray]:
+    def _n_point(self, parents: np.ndarray, rng: np.random.Generator) -> np.ndarray:
         # Distinct cut points in 1..n-1 (the smallest of random keys), so every segment has at least one gene.
         # Segments alternate parents.
-        pairs, genes = codes_1.shape
+        _, pairs, genes = parents.shape
         points = np.argpartition(rng.random((pairs, genes - 1)), self.number_of_points - 1, axis=1)[:, :self.number_of_points] + 1
         cuts = np.zeros((pairs, genes), dtype=np.int8)
         np.put_along_axis(cuts, points, 1, axis=1)
-        swap = np.cumsum(cuts, axis=1) % 2 == 1
-        return np.where(swap, codes_2, codes_1), np.where(swap, codes_1, codes_2)
+        return np.where(np.cumsum(cuts, axis=1) % 2 == 1, parents[::-1], parents)
 
 
-def _sbx(space: SearchSpace, codes_1: np.ndarray, codes_2: np.ndarray, rng: np.random.Generator) -> Tuple[np.ndarray, np.ndarray]:
+def _sbx(space: SearchSpace, parents: np.ndarray, rng: np.random.Generator) -> np.ndarray:
     """Numeric genes: simulated binary crossover in the unit space. Then every gene is swapped with probability 0.5."""
     columns = space.numeric_columns
-    child_1, child_2 = codes_1.copy(), codes_2.copy()
-    units_1, units_2 = sbx(space.encode(codes_1[:, columns], columns), space.encode(codes_2[:, columns], columns), rng)
-    child_1[:, columns], child_2[:, columns] = space.decode(units_1, columns), space.decode(units_2, columns)
-    equal = codes_1 == codes_2  # Equal genes stay unchanged (no encode/decode drift).
-    child_1[equal], child_2[equal] = codes_1[equal], codes_2[equal]
-    swap = rng.random(codes_1.shape) < 0.5
-    return np.where(swap, child_2, child_1), np.where(swap, child_1, child_2)
+    children = parents.copy()
+    children[..., columns] = space.decode(sbx(space.encode(parents[..., columns], columns), rng), columns)
+    children = np.where(parents[0] == parents[1], parents, children)  # Equal genes stay unchanged (no encode/decode drift).
+    return np.where(rng.random(parents.shape[1:]) < 0.5, children[::-1], children)

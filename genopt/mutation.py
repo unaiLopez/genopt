@@ -21,12 +21,13 @@ class Mutation:
     def mutate(self, codes: np.ndarray, rng: np.random.Generator) -> Tuple[np.ndarray, np.ndarray]:
         """Mutates the genomes (rows) in place. Also returns which rows changed: a mutation can keep a gene."""
         rows = np.flatnonzero(rng.random(len(codes)) < self.prob_mutation)
-        rows, columns = self._genes_to_mutate(rows, codes.shape[1], rng)
-        old = codes[rows, columns]
-        new = self._mutate_genes(old, columns, rng)
-        codes[rows, columns] = new
         changed = np.zeros(len(codes), dtype=bool)
-        changed[rows[new != old]] = True
+        if len(rows) > 0:
+            rows, columns = self._genes_to_mutate(rows, codes.shape[1], rng)
+            old = codes[rows, columns]
+            new = self._mutate_genes(old, columns, rng)
+            codes[rows, columns] = new
+            changed[rows[new != old]] = True
         return codes, changed
 
     def _genes_to_mutate(self, rows: np.ndarray, number_of_genes: int, rng: np.random.Generator) -> Tuple[np.ndarray, np.ndarray]:

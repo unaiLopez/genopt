@@ -17,7 +17,7 @@ def parents(genome_1, genome_2, fitnesses=(None, None)):
 
 def cross(crossover_type, parent_1, parent_2, rng):
     # A batch of one pair.
-    children = Crossover(crossover_type).crossover(parent_1.codes[None], parent_2.codes[None], parent_1.space, rng)
+    children = Crossover(crossover_type).crossover(np.stack([parent_1.codes, parent_2.codes])[:, None], parent_1.space, rng)
     return [Individual(parent_1.space, codes) for codes in children]
 
 
@@ -115,7 +115,7 @@ class TestCrossover(unittest.TestCase):
     def test_every_pair_of_a_batch_gets_its_own_cut_points(self):
         space = SearchSpace({f'x{i}': Parameters.suggest_int(0, 1) for i in range(8)})
         zeros, ones = np.zeros((500, 8)), np.ones((500, 8))
-        children = Crossover('three-point').crossover(zeros, ones, space, self.rng)
+        children = Crossover('three-point').crossover(np.stack([zeros, ones]), space, self.rng)
         self.assertEqual(children.shape, (1000, 8))
         np.testing.assert_array_equal(children[0::2] + children[1::2], ones)  # Rows 2k and 2k + 1: the children of pair k.
         switches = np.abs(np.diff(children[0::2], axis=1)).sum(axis=1)
