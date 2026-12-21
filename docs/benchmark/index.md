@@ -81,16 +81,18 @@ $$
 \text{overhead} = \frac{t_{\text{wall}} - t_{\text{objective}}}{n_{\text{evals}}}.
 $$
 
-Seven cases (`float-10d`, `float-30d`, `float-1000d`, `fixed-lists-50`, `mixed`, `multi-objective-2`,
-`multi-objective-3`) run sequentially with a trivial objective, best of 3; the suite value is their geometric mean.
+Nine cases run sequentially with a trivial objective, best of 3; the suite value is their geometric mean:
+`float-10d`, `float-30d`, `float-1000d`, `fixed-lists-50`, `mixed`, `multi-objective-2`, `multi-objective-3`, and two
+scale checks. `float-10000d` has a genome of 10 000 genes; `long-run`, a population of 10, runs tens of thousands
+of generations, past the history size.
 To compare machines, each value is also divided by the time of a fixed calibration workload
 (`relative`). CI fails when the relative geometric mean is more than 50 % above the baseline
 (`--speed-tolerance`, default 0.5), loose for noisy runners but enough to catch an accidental $O(n^2)$.
 
 ![Overhead of genopt per evaluation](../images/benchmark_speed.png)
 
-The axis is logarithmic. A geometric mean of $76\ \mu\text{s}$ adds about 8 % to an objective that takes
-$1\ \text{ms}$.
+The axis is logarithmic. With 10 float params genopt adds $27\ \mu\text{s}$ per evaluation, about 3 % of an objective
+that takes $1\ \text{ms}$.
 
 ## Memory
 

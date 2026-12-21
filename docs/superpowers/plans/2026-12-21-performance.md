@@ -30,6 +30,10 @@ The stage table is reproduced by `scripts/profile_speed.py` (Task 4); the others
 | multi-objective-2 / -3 | 48 / 46 | 10 % / 11 % |
 | geometric mean | 75 | 9 % |
 
+Scale cases (Task 3; Python 3.12, `docs/benchmark/baseline.json`): `float-10000d` 18 032 µs per evaluation and a peak
+of 228 MB; `long-run` (population 10, 200 000 evaluations, 23 595 generations) 38.7 µs and 91 MB. On the same run
+`float-10d` takes 27.4 µs and 7.9 MB, `float-1000d` 1 756 µs and 98 MB.
+
 **Where the overhead goes** (cProfile, share of genopt time excluding the objective):
 
 | Stage | float-10d | float-1000d | fixed-lists-50 | multi-objective-2 |

@@ -74,6 +74,15 @@ def test_speed_figure_one_point_per_case_sorted_with_and_without_baseline():
     assert '+100 %' in texts(with_baseline)
 
 
+def test_speed_figure_axis_covers_every_case():
+    data = results()
+    data['speed']['cases']['float-10d']['overhead_us'] = 18_000.0  # e.g. a genome of 10 000 genes.
+    fig = speed_figure(data)
+    low, high = fig.layout.xaxis.range
+    assert all(low <= x <= high for x in fig.data[0].x)
+    assert 10 ** high >= 18_000 * 1.4  # Room for the value label.
+
+
 def test_speed_figure_requires_speed_data():
     data = results()
     del data['speed']

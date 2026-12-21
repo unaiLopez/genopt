@@ -29,6 +29,7 @@ class SpeedCase:
     objective: Callable
     max_evaluations: Optional[int] = None  # None: the `max_evaluations` given to `measure`.
     description: str = ''  # Plain-language label used by the charts.
+    num_population: int = 100
 
 
 def _total(genes: dict) -> float:
@@ -57,6 +58,11 @@ SPEED_CASES = [
               description='2 objectives'),
     SpeedCase('multi-objective-3', _float_params(10), ['minimize'] * 3,
               lambda genes: [_sum_of_squares(genes), _total(genes), -_total(genes)], description='3 objectives'),
+    SpeedCase('float-10000d', _float_params(10_000), 'minimize', _sum_of_squares, max_evaluations=1_000,
+              description='10 000 float params'),
+    # A small population makes tens of thousands of generations, past the history size (memory.HISTORY_SIZE).
+    SpeedCase('long-run', _float_params(10), 'minimize', _sum_of_squares, max_evaluations=200_000, num_population=10,
+              description='population of 10, 200 000 evaluations'),
 ]
 
 
@@ -95,9 +101,10 @@ class _TimedObjective:
         return value
 
 
-def _run(case: SpeedCase, default_evaluations: int, objective: Callable):
+def run_case(case: SpeedCase, default_evaluations: int, objective: Callable):
+    """One run of the case with seed 0; `default_evaluations` applies when the case has no budget of its own."""
     weights = [1 / len(case.direction)] * len(case.direction) if isinstance(case.direction, list) else None
-    optimizer = GeneticOptimizer(case.params, verbose=0, random_state=0)
+    optimizer = GeneticOptimizer(case.params, num_population=case.num_population, verbose=0, random_state=0)
     return optimizer.optimize(objective, case.direction, weights=weights, max_evaluations=case.max_evaluations or default_evaluations)
 
 
@@ -105,7 +112,7 @@ def _overhead_us(case: SpeedCase, default_evaluations: int) -> float:
     """Microseconds per evaluation that genopt spends outside of the objective in one run."""
     timed = _TimedObjective(case.objective)
     start = time.perf_counter()
-    results = _run(case, default_evaluations, timed)
+    results = run_case(case, default_evaluations, timed)
     wall = time.perf_counter() - start
     return (wall - timed.seconds) / results.num_evaluations * 1e6
 
@@ -114,7 +121,7 @@ def _peak_mb(case: SpeedCase, default_evaluations: int) -> float:
     """Peak memory allocated during one run, in MB (tracemalloc). A separate run: tracing slows the timed ones."""
     tracemalloc.start()
     try:
-        _run(case, default_evaluations, case.objective)
+        run_case(case, default_evaluations, case.objective)
         return tracemalloc.get_traced_memory()[1] / 1e6
     finally:
         tracemalloc.stop()

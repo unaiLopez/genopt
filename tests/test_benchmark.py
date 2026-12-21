@@ -153,7 +153,7 @@ def test_cli_exit_code_follows_the_comparison(results, tmp_path, monkeypatch):
     baseline.write_text(json.dumps(better))
     assert cli.main(arguments) == 1
     assert 'FAIL' in markdown.read_text()
-    assert cli.main(arguments[:2] + ['--compare', str(baseline), '--tolerance', '3']) == 0
+    assert cli.main(arguments[:2] + ['--compare', str(baseline), '--tolerance', '3', '--no-speed']) == 0
     assert cli.main(['--suite', 'full', '--compare', str(baseline)]) == 2
 
 

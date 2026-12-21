@@ -2,7 +2,7 @@
 
 **Score: 45.1 / 100** [44.0, 46.3] — random search 17.3
 
-Anytime score 30.1. 0 = no better than a random point, every $+12.5$ points is an error $10\times$ smaller, 100 = solved. Brackets: 95 % bootstrap interval over the seeds.
+Anytime score 30.1. $0$ = no better than a random point, every $+12.5$ points is an error $10\times$ smaller, $100$ = solved. Brackets: 95 % bootstrap interval over the seeds.
 
 ```text
 unimodal          ███████████████████████████░░░░░░░░░░░░░  67.2 [66.6, 67.8]   (random search 40.7)
@@ -172,11 +172,30 @@ Time genopt spends per evaluation without the objective. `relative` is the overh
 
 | Case | overhead µs / evaluation | relative |
 |---|---:|---:|
-| fixed-lists-50 | 74.5 | 1195 |
-| float-1000d | 1570.5 | 25189 |
-| float-10d | 30.0 | 482 |
-| float-30d | 58.4 | 936 |
-| mixed | 34.0 | 546 |
-| multi-objective-2 | 45.7 | 733 |
-| multi-objective-3 | 45.3 | 727 |
-| geometric mean | 75.9 | 1217 |
+| float-10d | 27.4 | 577 |
+| float-30d | 61.7 | 1302 |
+| float-1000d | 1756.3 | 37028 |
+| fixed-lists-50 | 57.8 | 1219 |
+| mixed | 31.1 | 656 |
+| multi-objective-2 | 39.7 | 837 |
+| multi-objective-3 | 42.4 | 895 |
+| float-10000d | 18031.8 | 380159 |
+| long-run | 38.7 | 816 |
+| geometric mean | 122.7 | 2586 |
+
+## Memory
+
+Peak memory allocated during one run of each speed case (`tracemalloc`).
+
+| Case | peak MB |
+|---|---:|
+| float-10d | 7.9 |
+| float-30d | 16.5 |
+| float-1000d | 98.4 |
+| fixed-lists-50 | 13.4 |
+| mixed | 8.8 |
+| multi-objective-2 | 8.7 |
+| multi-objective-3 | 9.0 |
+| float-10000d | 228.2 |
+| long-run | 91.1 |
+| geometric mean | 23.8 |

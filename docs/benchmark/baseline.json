@@ -3168,39 +3168,57 @@
   "random_search_score": 1.385611,
   "score": 3.611969,
   "speed": {
-    "calibration_seconds": 0.062348,
+    "calibration_seconds": 0.047432,
     "cases": {
       "fixed-lists-50": {
-        "overhead_us": 74.486014,
-        "relative": 1194.683464
+        "overhead_us": 57.821288,
+        "peak_mb": 13.396969,
+        "relative": 1219.027556
+      },
+      "float-10000d": {
+        "overhead_us": 18031.801414,
+        "peak_mb": 228.207346,
+        "relative": 380158.649979
       },
       "float-1000d": {
-        "overhead_us": 1570.470409,
-        "relative": 25188.823245
+        "overhead_us": 1756.313357,
+        "peak_mb": 98.370038,
+        "relative": 37027.787702
       },
       "float-10d": {
-        "overhead_us": 30.026555,
-        "relative": 481.596841
+        "overhead_us": 27.384693,
+        "peak_mb": 7.931699,
+        "relative": 577.342638
       },
       "float-30d": {
-        "overhead_us": 58.36817,
-        "relative": 936.168873
+        "overhead_us": 61.74214,
+        "peak_mb": 16.461665,
+        "relative": 1301.689619
+      },
+      "long-run": {
+        "overhead_us": 38.71828,
+        "peak_mb": 91.125114,
+        "relative": 816.284996
       },
       "mixed": {
-        "overhead_us": 34.021789,
-        "relative": 545.676524
+        "overhead_us": 31.137379,
+        "peak_mb": 8.75669,
+        "relative": 656.45931
       },
       "multi-objective-2": {
-        "overhead_us": 45.71917,
-        "relative": 733.291173
+        "overhead_us": 39.687346,
+        "peak_mb": 8.66953,
+        "relative": 836.715501
       },
       "multi-objective-3": {
-        "overhead_us": 45.2971,
-        "relative": 726.521582
+        "overhead_us": 42.435926,
+        "peak_mb": 9.028644,
+        "relative": 894.662929
       }
     },
-    "overhead_us": 75.85057,
-    "relative": 1216.569634
+    "overhead_us": 122.662373,
+    "peak_mb": 23.802695,
+    "relative": 2586.051233
   },
   "suite": "full",
   "version": "0.11.0"

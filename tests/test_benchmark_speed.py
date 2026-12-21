@@ -1,3 +1,4 @@
+import dataclasses
 import json
 import math
 import time
@@ -18,7 +19,15 @@ def small_cases():
 
 def test_speed_cases_cover_the_search_spaces():
     assert [case.name for case in speed.SPEED_CASES] == [
-        'float-10d', 'float-30d', 'float-1000d', 'fixed-lists-50', 'mixed', 'multi-objective-2', 'multi-objective-3']
+        'float-10d', 'float-30d', 'float-1000d', 'fixed-lists-50', 'mixed', 'multi-objective-2', 'multi-objective-3',
+        'float-10000d', 'long-run']
+
+
+def test_the_long_run_case_uses_its_own_population():
+    cases = {case.name: case for case in speed.SPEED_CASES}
+    assert cases['long-run'].num_population == 10 and cases['float-10d'].num_population == 100
+    results = speed.run_case(cases['long-run'], 100, cases['long-run'].objective)
+    assert len(results.last_generation_individuals_dataframe) == 10
 
 
 def test_the_1000_dimensional_case_has_its_own_evaluation_count():
@@ -32,7 +41,8 @@ def test_calibration_is_a_positive_duration():
 
 
 def test_measure_returns_positive_finite_numbers_for_every_case():
-    result = speed.measure(repeats=1, cases=speed.SPEED_CASES, max_evaluations=300)
+    cases = [dataclasses.replace(case, max_evaluations=None) for case in speed.SPEED_CASES]  # 300 evaluations each.
+    result = speed.measure(repeats=1, cases=cases, max_evaluations=300)
     assert set(result['cases']) == {case.name for case in speed.SPEED_CASES}
     for numbers in [*result['cases'].values(), result]:
         assert all(math.isfinite(numbers[key]) and numbers[key] > 0 for key in ('overhead_us', 'relative'))

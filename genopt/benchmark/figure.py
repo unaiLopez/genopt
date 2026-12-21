@@ -208,13 +208,15 @@ def speed_figure(report: dict, baseline: Optional[dict] = None):
     olds = [old_cases[name]['overhead_us'] if name in old_cases else None for name in cases]
     geo = speed['overhead_us']
     calibration_ms = speed['calibration_seconds'] * 1000
-    ticks = [10, 20, 50, 100, 200, 500, 1000, 2000]
+    # The axis reaches 1.5 times the slowest case (room for its label), at least 2 600 µs.
+    high = math.log10(max(2600, 1.5 * max(values + [old for old in olds if old is not None])))
+    ticks = [mantissa * 10 ** exponent for exponent in range(1, 8) for mantissa in (1, 2, 5) if mantissa * 10 ** exponent <= 10 ** high]
     ticktext = ['<b>' + (descriptions.get(name) or name) + '</b><br>' + _muted(name) for name in cases]
 
     left, right, top, bottom = 320, 130, 130, 190
     plot_height = ROW_HEIGHT * (len(cases) + 1)
     frame = _Frame(WIDTH, plot_height, left, right)
-    low, high = math.log10(10), math.log10(2600)
+    low = math.log10(10)
     fig = go.Figure()
     # Cleveland guide lines: a faint line from the axis to every dot makes the row readable without drawing a bar from a log zero.
     for index, value in enumerate(values):
