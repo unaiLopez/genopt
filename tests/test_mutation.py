@@ -5,13 +5,15 @@ from genopt.mutation import Mutation
 from genopt.parameters import Parameters
 from genopt.search_space import SearchSpace
 
-from tests.individuals import genes, make_individual
+from tests.individuals import make_individual
 
 BINARY_PARAMS = SearchSpace({'a': [0, 1], 'b': [0, 1], 'c': [0, 1], 'd': [0, 1]})
 
 
 def mutate(mutation, space, genome, rng):
-    return genes(mutation.mutate(make_individual(space, genome), rng))
+    # A batch of one genome.
+    codes, _ = mutation.mutate(make_individual(space, genome).codes[None], rng)
+    return list(space.to_dict(codes[0]).values())
 
 
 class TestMutation(unittest.TestCase):
@@ -67,6 +69,14 @@ class TestMutation(unittest.TestCase):
         space = SearchSpace({'b': [0, False, 0.0, 1]})
         results = {repr(mutate(Mutation('single-gene', 1.0, space), space, [0], self.rng)[0]) for _ in range(50)}
         self.assertEqual(results, {'1'})
+
+    def test_changed_flags_the_rows_that_changed(self):
+        space = SearchSpace({'x': Parameters.suggest_int(0, 1), 'y': [5]})  # y cannot change.
+        for mutation_type in ('single-gene', 'multiple-genes'):
+            codes = np.zeros((2000, 2))
+            mutated, changed = Mutation(mutation_type, 0.5, space).mutate(codes.copy(), self.rng)
+            np.testing.assert_array_equal(changed, (mutated != codes).any(axis=1))
+            self.assertTrue(0.22 < changed.mean() < 0.28, changed.mean())  # Half the rows mutate one gene, x half the time.
 
     def test_unknown_mutation_type_fails(self):
         with self.assertRaises(ValueError):

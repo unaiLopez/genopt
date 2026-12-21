@@ -21,7 +21,8 @@ PARAMS = {'x': Parameters.suggest_float(0, 1), 'n': Parameters.suggest_int(1, 9)
 
 
 def run(objective, direction, generations=8, params=None, **kwargs):
-    optimizer = GeneticOptimizer(params or PARAMS, num_population=12, verbose=0, random_state=0)
+    # A seed whose best solutions have ancestors, so the evolution trees have edges and frames.
+    optimizer = GeneticOptimizer(params or PARAMS, num_population=12, verbose=0, random_state=2)
     return optimizer.optimize(objective, direction, num_generations=generations, **kwargs)
 
 

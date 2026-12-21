@@ -47,7 +47,7 @@ class Genealogy:
             return
         individual.id, self._next_id = self._next_id, self._next_id + 1
         self._nodes[individual.id] = Node(individual.id, individual.parents, individual.generation, individual.origin,
-                                          individual.fitness, individual.codes.copy(), individual.space)
+                                          individual.fitness, individual.codes, individual.space)
         self._children[individual.id] = 0
         self._changed.add(individual.id)
         for parent in individual.parents:

@@ -4,10 +4,8 @@ from unittest import mock
 import numpy as np
 
 from genopt import GeneticOptimizer, memory
-from genopt.crossover import Crossover
+from genopt.evaluation import EvaluationCache
 from genopt.genealogy import Genealogy
-from genopt.individual import Individual
-from genopt.mutation import Mutation
 from genopt.parameters import Parameters
 from genopt.search_space import SearchSpace
 
@@ -24,27 +22,34 @@ def registered(genealogy, generation, genes=(0.0, 0.0), parents=(), origin='rand
 
 
 class TestIndividualOrigin(unittest.TestCase):
+    def setUp(self):
+        self.rng = np.random.default_rng(0)
+        genealogy = Genealogy()
+        self.population = [registered(genealogy, 0, (float(i), -float(i))) for i in range(4)]
+
     def test_random_individuals_have_no_parents_and_origin_random(self):
-        individual = Individual.random(SPACE, np.random.default_rng(0))
-        self.assertEqual((individual.parents, individual.origin, individual.generation), ((), 'random', 0))
+        for individual in GeneticOptimizer(PARAMS)._random_individuals(5, self.rng, EvaluationCache(0)):
+            self.assertEqual((individual.parents, individual.origin, individual.generation), ((), 'random', 0))
 
     def test_crossover_children_record_their_parents(self):
-        genealogy = Genealogy()
-        parent_1, parent_2 = registered(genealogy, 0, (1.0, 2.0)), registered(genealogy, 0, (3.0, 4.0))
+        ids = {individual.id for individual in self.population}
         for crossover_type in ('sbx', 'uniform', 'one-point'):
-            for child in Crossover(crossover_type).crossover(parent_1, parent_2, np.random.default_rng(0)):
-                self.assertEqual((child.parents, child.origin), ((parent_1.id, parent_2.id), 'crossover'))
+            optimizer = GeneticOptimizer(PARAMS, crossover_type=crossover_type, prob_mutation=0.0)
+            children = optimizer._children(self.population, 3, self.rng)
+            self.assertEqual(len(children), 6)
+            for child in children:
+                self.assertEqual(child.origin, 'crossover')
+                self.assertEqual(len(child.parents), 2)
+                self.assertTrue(set(child.parents) <= ids)
+            self.assertEqual([child.parents for child in children[0::2]], [child.parents for child in children[1::2]])
 
     def test_mutation_marks_only_children_that_changed(self):
-        rng = np.random.default_rng(0)
-        mutation = Mutation('single-gene', 1.0, SPACE)
-        child = make_individual(SPACE, [1.0, 2.0], origin='crossover')
-        self.assertEqual(mutation.mutate(child, rng).origin, 'mutation')
-        never = Mutation('single-gene', 0.0, SPACE)
-        self.assertEqual(never.mutate(make_individual(SPACE, [1.0, 2.0], origin='crossover'), rng).origin, 'crossover')
-        fixed = SearchSpace({'k': [7]})  # Only one possible value: the gene cannot change.
-        unchanged = Mutation('single-gene', 1.0, fixed).mutate(make_individual(fixed, [7], origin='crossover'), rng)
-        self.assertEqual(unchanged.origin, 'crossover')
+        children = GeneticOptimizer(PARAMS, prob_mutation=1.0)._children(self.population, 20, self.rng)
+        self.assertGreater(sum(child.origin == 'mutation' for child in children), 30)
+        fixed = {'k': [7]}  # Only one possible value: the gene cannot change.
+        population = [make_individual(fixed, [7]) for _ in range(4)]
+        children = GeneticOptimizer(fixed, crossover_type='uniform', prob_mutation=1.0)._children(population, 5, self.rng)
+        self.assertEqual({child.origin for child in children}, {'crossover'})
 
 
 class TestGenealogy(unittest.TestCase):

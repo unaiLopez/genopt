@@ -23,16 +23,12 @@ class Individual:
         self.origin = origin
         self.generation = generation
 
-    @classmethod
-    def random(cls, space: SearchSpace, rng: np.random.Generator) -> 'Individual':
-        return cls(space, space.random_row(rng))
-
     def __len__(self) -> int:
         return len(self.codes)
 
     @property
     def key(self) -> bytes:
-        """Equal genomes have equal keys. Computed on demand, as mutation changes the codes in place."""
+        """Equal genomes have equal keys."""
         return self.space.key(self.codes)
 
     def as_dict(self) -> dict:

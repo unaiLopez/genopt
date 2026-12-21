@@ -49,16 +49,6 @@ def decode(unit: float, space: dict):
     return float(min(max(value, space['low']), space['high']))
 
 
-def encode(gene, space: dict) -> float:
-    """Inverse of `decode`: ints map to the middle of their interval. A single point range maps to 0.5."""
-    start, end = _unit_bounds(space)
-    if space['type'] == 'int':
-        position = (math.log(gene) + math.log(gene + 1)) / 2 if space.get('log', False) else gene + 0.5
-    else:
-        position = math.log(gene) if space.get('log', False) else gene
-    return 0.5 if end == start else (position - start) / (end - start)
-
-
 def random_gene(space, rng: np.random.Generator):
     if is_numeric(space):
         return decode(rng.random(), space)
@@ -67,28 +57,6 @@ def random_gene(space, rng: np.random.Generator):
 
 def is_numeric(space) -> bool:
     return isinstance(space, dict) and space['type'] != 'categorical'
-
-
-def _polynomial_mutation(unit: float, rng: np.random.Generator, eta: int = MUTATION_DISTRIBUTION_INDEX) -> float:
-    """Bounded polynomial mutation (Deb) of a point of [0, 1]: mostly small steps, sometimes large ones."""
-    r, exponent = rng.random(), 1 / (eta + 1)
-    if r < 0.5:
-        delta = (2 * r + (1 - 2 * r) * (1 - unit) ** (eta + 1)) ** exponent - 1
-    else:
-        delta = 1 - (2 * (1 - r) + 2 * (r - 0.5) * unit ** (eta + 1)) ** exponent
-    return min(max(unit + delta, 0.0), 1.0)
-
-
-def mutate_gene(gene, space: dict, rng: np.random.Generator):
-    """
-    Polynomial mutation of a numeric gene in the unit space: an int that would not change moves to a random
-    neighbour, and stays only if it is the only value. A float at a bound may stay unchanged.
-    """
-    new_gene = decode(_polynomial_mutation(encode(gene, space), rng), space)
-    if space['type'] == 'int' and new_gene == gene:
-        neighbours = [value for value in (gene - 1, gene + 1) if space['low'] <= value <= space['high']]
-        return int(neighbours[rng.integers(len(neighbours))]) if neighbours else gene
-    return new_gene
 
 
 def _value_key(value) -> Hashable:
@@ -111,7 +79,6 @@ class SearchSpace:
 
     def __init__(self, params: dict):
         self.names = tuple(params)
-        self.spaces = list(params.values())
         kinds, bounds, units, log, self.choices = [], [], [], [], ()
         for space in params.values():
             numeric = is_numeric(space)
@@ -140,9 +107,6 @@ class SearchSpace:
         self._has_log = bool(self.log.any())
         self._int_columns = np.flatnonzero(self.kinds == INT).tolist()
         self._choice_columns = np.flatnonzero(self.kinds == CHOICE).tolist()
-        self._log_columns = np.flatnonzero(self.log).tolist()
-        canonical = iter(self.canonical)
-        self._draws = [(space, None if is_numeric(space) else next(canonical)) for space in self.spaces]
 
     def __len__(self) -> int:
         return len(self.names)
@@ -161,17 +125,11 @@ class SearchSpace:
         """Hashable identity of a genome. Adding 0.0 turns -0.0 into 0.0, as equal floats are the same gene."""
         return (codes + 0.0).tobytes()
 
-    def random_row(self, rng: np.random.Generator) -> np.ndarray:
-        """A random genome, drawn gene by gene in the order of the params (numbers in [0, 1), then indexes)."""
-        if not self._choice_columns:
-            return self._decode(rng.random(len(self)))
-        if len(self._choice_columns) == len(self):
-            return self._canonical_codes(rng.integers(0, self._lengths))
-        return np.array([decode(rng.random(), space) if canonical is None else canonical[rng.integers(len(canonical))]
-                         for space, canonical in self._draws], dtype=float)
-
     def encode(self, values: np.ndarray, columns: np.ndarray) -> np.ndarray:
-        """`encode` element by element: `columns` (numeric only) gives the column of each value, by broadcasting."""
+        """
+        Values of numeric columns to points of [0, 1], element by element (`columns` gives the column of each value, by
+        broadcasting). Ints map to the middle of their interval, a single point range to 0.5.
+        """
         is_int, log = self.kinds[columns] == INT, self.log[columns]
         positions = np.where(is_int, values + 0.5, values)
         if self._has_log:
@@ -181,7 +139,7 @@ class SearchSpace:
         return np.where(span == 0, 0.5, (positions - self.unit_start[columns]) / np.where(span == 0, 1.0, span))
 
     def decode(self, units: np.ndarray, columns: np.ndarray) -> np.ndarray:
-        """`decode` element by element: `columns` (numeric only) gives the column of each point, by broadcasting."""
+        """Inverse of `encode`: points of [0, 1] to values of numeric columns (linear or log scale), element by element."""
         positions = self.unit_start[columns] + np.clip(units, 0.0, 1.0) * self._span[columns]
         if self._has_log:
             log = self.log[columns]
@@ -197,20 +155,6 @@ class SearchSpace:
         indexes = rng.integers(0, self._lengths, (count, len(self._lengths)))
         codes[:, self._choice_columns] = self._codes_of_index[np.arange(len(self._lengths)), indexes]
         return codes
-
-    def _decode(self, units: np.ndarray) -> np.ndarray:
-        """Same arithmetic as `decode`, gene by gene for log columns (NumPy's exp differs from math.exp in the last bits)."""
-        positions = self.unit_start + units * (self.unit_end - self.unit_start)
-        values = positions.copy()
-        for column in self._log_columns:
-            values[column] = math.exp(positions[column])
-        is_int = self.kinds == INT
-        values[is_int] = np.floor(values[is_int])
-        return np.minimum(np.maximum(values, self.low), self.high)
-
-    def _canonical_codes(self, indexes: np.ndarray) -> np.ndarray:
-        return np.array([canonical[index] for canonical, index in zip(self.canonical, indexes.tolist())], dtype=float)
-
 
 def sbx(units_1: np.ndarray, units_2: np.ndarray, rng: np.random.Generator,
         eta: int = SBX_DISTRIBUTION_INDEX) -> Tuple[np.ndarray, np.ndarray]:

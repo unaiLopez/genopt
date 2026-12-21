@@ -1,13 +1,29 @@
 import unittest
 import numpy as np
 
-from genopt.individual import Individual
+from genopt.mutation import Mutation
 from genopt.parameters import Parameters
-from genopt.search_space import (MUTATION_DISTRIBUTION_INDEX, SearchSpace, decode, encode, mutate_gene, polynomial_mutation,
-                                 random_gene, sbx, validate_params)
+from genopt.search_space import MUTATION_DISTRIBUTION_INDEX, SearchSpace, polynomial_mutation, random_gene, sbx, validate_params
 from genopt.utils import format_duration, random_choice, resolve_weights
 
-from tests.individuals import genes, make_individual
+from tests.individuals import make_individual
+
+
+# One gene at a time, through the arrays the optimizer uses.
+def encode(gene, param) -> float:
+    space = SearchSpace({'g': param})
+    return float(space.encode(np.array([gene], dtype=float), space.numeric_columns)[0])
+
+
+def decode(unit: float, param):
+    space = SearchSpace({'g': param})
+    return space.to_dict(space.decode(np.array([unit]), space.numeric_columns))['g']
+
+
+def mutate_gene(gene, param, rng):
+    space = SearchSpace({'g': param})
+    codes, _ = Mutation('single-gene', 1.0, space).mutate(np.array([[gene]], dtype=float), rng)
+    return space.to_dict(codes[0])['g']
 
 
 class TestValidateParams(unittest.TestCase):
@@ -147,13 +163,12 @@ class TestIndividual(unittest.TestCase):
         self.rng = np.random.default_rng(0)
         self.params = {'x': [0, 1, 2, 3, 5], 'y': [11, 12, 13]}
 
-    def test_random_individual(self):
-        for _ in range(50):
-            individual = Individual.random(SearchSpace(self.params), self.rng)
-            self.assertEqual(len(individual), 2)
-            self.assertIn(genes(individual)[0], self.params['x'])
-            self.assertIn(genes(individual)[1], self.params['y'])
-            self.assertIsNone(individual.fitness)
+    def test_random_genomes(self):
+        space = SearchSpace(self.params)
+        for codes in space.random(50, self.rng):
+            x, y = space.to_dict(codes).values()
+            self.assertIn(x, self.params['x'])
+            self.assertIn(y, self.params['y'])
 
     def test_as_dict(self):
         self.assertEqual(make_individual(self.params, [1, 12]).as_dict(), {'x': 1, 'y': 12})
@@ -221,20 +236,6 @@ class TestSearchSpace(unittest.TestCase):
         self.assertEqual(gene, -1)
         self.assertIsInstance(gene, np.int64)
 
-    def test_random_row_matches_random_gene(self):
-        for params in [{f'x{i}': Parameters.suggest_float(-5, 5) for i in range(4)},
-                       {f'n{i}': Parameters.suggest_int(1, 1000, log=True) for i in range(4)},
-                       {f'x{i}': Parameters.suggest_float(1e-3, 1e2, log=True) for i in range(4)},
-                       {f'c{i}': Parameters.suggest_categorical(['a', 'bb', 'ccc'][:i + 1]) for i in range(3)},
-                       {'b': [0, False, 0.0], 'd': [1, 1, 2], 'v': [[1], None]},
-                       self.MIXED]:
-            space = SearchSpace(params)
-            rng_1, rng_2 = np.random.default_rng(3), np.random.default_rng(3)
-            for _ in range(200):
-                expected = {name: random_gene(param, rng_1) for name, param in params.items()}
-                genes = space.to_dict(space.random_row(rng_2))
-                self.assertEqual([(type(value), value) for value in genes.values()], [(type(value), value) for value in expected.values()], msg=str(params))
-            self.assertEqual(rng_1.random(), rng_2.random())
 
 
 SAMPLES = 100_000

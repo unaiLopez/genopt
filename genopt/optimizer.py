@@ -141,13 +141,7 @@ class GeneticOptimizer:
         number_of_pairs = int(len(population) * (1 - self.elite_rate) * self.selection_rate // 2)
         if self.verbose > 1:
             logger.info('Selecting parents and creating children...')
-        children = list()
-        for parent_1, parent_2 in self.selection.select(population, number_of_pairs, rng):
-            for child in self.crossover.crossover(parent_1, parent_2, rng):
-                child = self.mutation.mutate(child, rng)
-                children.append(child)
-
-        new_population = children + elite
+        new_population = self._children(population, number_of_pairs, rng) + elite
         new_population += self._random_individuals(self.num_population - len(new_population), rng, evaluator.cache)
         if self.verbose > 1:
             logger.info('Calculating population fitness...')
@@ -158,18 +152,29 @@ class GeneticOptimizer:
             new_population = list({individual.key: individual for individual in population + new_population}.values())
         return self._sort(new_population, direction)[:self.num_population]
 
+    def _children(self, population: List[Individual], number_of_pairs: int, rng: np.random.Generator) -> List[Individual]:
+        """Two children per pair of selected parents, bred by crossover then mutated."""
+        pairs = self.selection.select(len(population), number_of_pairs, rng)
+        codes = np.stack([individual.codes for individual in population])
+        children = self.crossover.crossover(codes[pairs[:, 0]], codes[pairs[:, 1]], self.space, rng)
+        children, mutated = self.mutation.mutate(children, rng)
+        parents = [(population[i].id, population[j].id) for i, j in pairs.tolist()]
+        return [Individual(self.space, row, parents=parents[k // 2], origin='mutation' if mutated[k] else 'crossover')
+                for k, row in enumerate(_own_rows(children))]
+
     def _random_individuals(self, count: int, rng: np.random.Generator, cache: EvaluationCache) -> List[Individual]:
         """Random individuals avoiding evaluated genomes (a few attempts, so small search spaces still work)."""
-        individuals, keys = list(), set()
-        for _ in range(count):
-            for _ in range(MAX_ATTEMPTS_PER_INDIVIDUAL):
-                individual = Individual.random(self.space, rng)
-                key = individual.key
-                if key not in cache and key not in keys:
-                    break
-            keys.add(key)
-            individuals.append(individual)
-        return individuals
+        codes = self.space.random(count, rng)
+        for _ in range(MAX_ATTEMPTS_PER_INDIVIDUAL - 1):
+            seen, duplicated = set(), list()
+            for row, key in enumerate(map(SearchSpace.key, codes)):
+                if key in cache or key in seen:
+                    duplicated.append(row)
+                seen.add(key)
+            if not duplicated:
+                break
+            codes[duplicated] = self.space.random(len(duplicated), rng)
+        return [Individual(self.space, row) for row in _own_rows(codes)]
 
     @staticmethod
     def _sort(population: List[Individual], direction: Direction) -> List[Individual]:
@@ -186,6 +191,11 @@ class GeneticOptimizer:
         if scores.shape[1] == 1:
             return [population[i] for i in np.argsort(scores[:, 0], kind='stable')]
         return [population[i] for i in pareto_order(scores)]
+
+
+def _own_rows(codes: np.ndarray) -> List[np.ndarray]:
+    """One array per row: a row view would keep the whole matrix alive as long as the solution is stored."""
+    return [row.copy() for row in codes]
 
 
 def _register(individuals: List[Individual], generation: int, genealogy: Genealogy) -> None:
