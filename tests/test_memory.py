@@ -4,17 +4,18 @@ from unittest import mock
 import numpy as np
 
 from genopt import memory
-from genopt.individual import Individual
 from genopt.memory import ThinnedHistory, TopSolutions
 from genopt.optimizer import GeneticOptimizer
 from genopt.parameters import Parameters
+
+from tests.individuals import make_individual
 
 PARAMS = {'x': Parameters.suggest_float(-5, 5), 'y': Parameters.suggest_float(-5, 5)}
 
 
 def individual(x, y, fitness):
-    ind = Individual(PARAMS, [x, y])
-    ind.fitness, ind.id = fitness, int(x)
+    ind = make_individual(PARAMS, [x, y], fitness)
+    ind.id = int(x)
     return ind
 
 

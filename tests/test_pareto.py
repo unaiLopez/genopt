@@ -1,15 +1,23 @@
 import unittest
 import numpy as np
 
-from genopt.individual import Individual
+from genopt.parameters import Parameters
 from genopt.pareto import (ParetoArchive, crowding_distance, dominance_matrix, non_dominated_sort, pareto_order,
                            to_minimization_space, weighted_sum_scores)
+from genopt.search_space import SearchSpace
+
+from tests.individuals import make_individual as individual_from_genes
+
+
+SPACE = SearchSpace({'x': Parameters.suggest_float(-1e9, 1e9)})
 
 
 def make_individual(x, fitness):
-    individual = Individual({'x': None}, [x])
-    individual.fitness = fitness
-    return individual
+    return individual_from_genes(SPACE, [x], fitness)
+
+
+def decoded(archive):
+    return [(generation, SPACE.to_dict(codes), fitness) for generation, codes, fitness in archive.solutions]
 
 
 class TestParetoFunctions(unittest.TestCase):
@@ -102,23 +110,23 @@ class TestParetoArchive(unittest.TestCase):
         self.archive.update([make_individual(0, (5, 1)), make_individual(1, (1, -5))], 0)
         self.archive.update([make_individual(2, (4, 2))], 1)
         self.assertEqual(self._fitnesses(), [(1, -5), (4, 2)])
-        self.assertIn((1, {'x': 2}, (4, 2)), self.archive.solutions)
+        self.assertIn((1, {'x': 2}, (4, 2)), decoded(self.archive))
 
     def test_equal_scores_are_stored_once(self):
         self.archive.update([make_individual(0, (1, 1)), make_individual(1, (1, 1))], 0)
         self.archive.update([make_individual(2, (1, 1))], 1)
         self.assertEqual(len(self.archive), 1)
-        self.assertEqual(self.archive.solutions, [(0, {'x': 0}, (1, 1))])
+        self.assertEqual(decoded(self.archive), [(0, {'x': 0}, (1, 1))])
 
     def test_nan_objectives_are_the_worst(self):
         self.archive.update([make_individual(0, (float('nan'), 5)), make_individual(1, (1, 5))], 0)
-        self.assertEqual(self.archive.solutions, [(0, {'x': 1}, (1, 5))])
+        self.assertEqual(decoded(self.archive), [(0, {'x': 1}, (1, 5))])
 
     def test_best_uses_the_weights(self):
         self.archive.update([make_individual(i, fitness) for i, fitness in enumerate([(0, 0), (10, 10), (5, 6)])], 0)
-        self.assertEqual(self.archive.best([1.0, 0.0])[1], (0, 0))
-        self.assertEqual(self.archive.best([0.0, 1.0])[1], (10, 10))
-        self.assertEqual(self.archive.best([0.5, 0.5])[1], (5, 6))
+        self.assertEqual(self.archive.best([1.0, 0.0]).fitness, (0, 0))
+        self.assertEqual(self.archive.best([0.0, 1.0]).fitness, (10, 10))
+        self.assertEqual(self.archive.best([0.5, 0.5]).fitness, (5, 6))
 
     def test_truncation_keeps_extremes_and_removes_the_most_crowded(self):
         archive = ParetoArchive(['minimize', 'minimize'], max_size=3)
@@ -130,14 +138,14 @@ class TestParetoArchive(unittest.TestCase):
     def test_protected_solutions_are_never_truncated(self):
         archive = ParetoArchive(['minimize', 'minimize'], max_size=3)
         archive.update([make_individual(i, fitness) for i, fitness in enumerate([(0, 10), (3.9, 4.1), (10, 0)])], 0)
-        self.assertEqual(archive.best([0.5, 0.5])[1], (3.9, 4.1))
+        self.assertEqual(archive.best([0.5, 0.5]).fitness, (3.9, 4.1))
         archive.update([make_individual(3, (4.1, 3.9)), make_individual(4, (2, 8))], 1)
         self.assertEqual(sorted(fitnesses(archive)), [(0, 10), (3.9, 4.1), (10, 0)])
 
     def test_protection_is_inherited_by_dominating_solutions(self):
         archive = ParetoArchive(['minimize', 'minimize'], max_size=3)
         archive.update([make_individual(i, fitness) for i, fitness in enumerate([(0, 10), (4, 4), (10, 0)])], 0)
-        self.assertEqual(archive.best([0.5, 0.5])[1], (4, 4))
+        self.assertEqual(archive.best([0.5, 0.5]).fitness, (4, 4))
         archive.update([make_individual(3, (3.9, 3.9))], 1)
         archive.update([make_individual(4, (3.8, 4.2)), make_individual(5, (4.2, 3.8))], 2)
         self.assertEqual(sorted(fitnesses(archive)), [(0, 10), (3.9, 3.9), (10, 0)])
@@ -155,16 +163,9 @@ class TestParetoArchive(unittest.TestCase):
             individual.id = 100 + i
         archive.update(individuals, 0)
         self.assertEqual(sorted(archive.ids), [100, 101, 102])
-        archive.best([0.5, 0.5])
-        self.assertEqual(archive.best_id, 101)
+        self.assertEqual(archive.best([0.5, 0.5]).id, 101)
         archive.update([make_individual(9, (4, 4))], 1)
         self.assertEqual(len(archive.ids), len(archive))
-
-    def test_best_id_requires_a_call_to_best(self):
-        archive = ParetoArchive(['minimize', 'minimize'], max_size=10)
-        archive.update([make_individual(0, (1, 1))], 0)
-        with self.assertRaises(RuntimeError):
-            archive.best_id
 
     def test_twice_max_size_drops_protection_except_for_the_current_best(self):
         archive = ParetoArchive(['minimize', 'minimize'], max_size=2)
@@ -173,7 +174,7 @@ class TestParetoArchive(unittest.TestCase):
             archive.update([make_individual(i, (i / 40, 1 / (i / 40 + 0.1)))], i)
             self.assertLessEqual(len(archive), 4)
             best = archive.best([0.5, 0.5])
-            self.assertIn(best[1], fitnesses(archive))
+            self.assertIn(best.fitness, fitnesses(archive))
 
 
 if __name__ == '__main__':

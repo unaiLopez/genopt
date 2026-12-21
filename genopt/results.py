@@ -2,12 +2,13 @@ import numpy as np
 import pandas as pd
 
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional, Tuple, Union
+from typing import Any, List, Optional, Tuple, Union
 from genopt.genealogy import Genealogy
 from genopt.pareto import ParetoArchive, to_minimization_space
+from genopt.search_space import SearchSpace
 
-# A solution of the optimization: (generation, genes, fitness).
-Solution = Tuple[int, Dict, Any]
+# A solution of the optimization: (generation, codes of the genome, fitness).
+Solution = Tuple[int, np.ndarray, Any]
 
 
 @dataclass
@@ -38,28 +39,28 @@ class Results:
     log_params: List[str] = field(default_factory=list)
 
 
-def build_results(best_per_generation: List[Solution], last_generation: List[Solution], direction: Union[str, List[str]],
-                  score_names: Union[str, List[str], None], execution_time: str,
+def build_results(space: SearchSpace, best_per_generation: List[Solution], last_generation: List[Solution],
+                  direction: Union[str, List[str]], score_names: Union[str, List[str], None], execution_time: str,
                   archive: Optional[ParetoArchive] = None, weights: Optional[List[float]] = None,
                   num_evaluations: int = 0, top_solutions: Optional[List[Solution]] = None) -> Results:
     """
     The best solution is the best one of the last generation. Tables are sorted from best to worst solution.
     For multiple objectives they are ranked with the archive as reference, so their first rows are the best solution.
     """
-    _, best_individual, best_score = best_per_generation[-1]
-    results = Results(best_score, best_individual, execution_time, num_evaluations=num_evaluations, direction=direction,
+    _, best_codes, best_score = best_per_generation[-1]
+    results = Results(best_score, space.to_dict(best_codes), execution_time, num_evaluations=num_evaluations, direction=direction,
                       score_names=score_columns(direction, score_names))
     if top_solutions is not None:
-        results.top_solutions_dataframe = to_dataframe(top_solutions, direction, score_names)
-    results.last_generation_individuals_dataframe = to_dataframe(last_generation, direction, score_names)
-    best_per_generation_dataframe = to_dataframe(best_per_generation, direction, score_names)
+        results.top_solutions_dataframe = to_dataframe(top_solutions, space, direction, score_names)
+    results.last_generation_individuals_dataframe = to_dataframe(last_generation, space, direction, score_names)
+    best_per_generation_dataframe = to_dataframe(best_per_generation, space, direction, score_names)
 
     if archive is None:
         score_name = score_columns(direction, score_names)[0]
         results.best_per_generation_dataframe = best_per_generation_dataframe.sort_values(score_name, ascending=direction == 'minimize', kind='stable')
     else:
         results.best_per_generation_dataframe = best_per_generation_dataframe.iloc[_ranking(best_per_generation, archive, weights)]
-        pareto_front_dataframe = to_dataframe(archive.solutions, direction, score_names)
+        pareto_front_dataframe = to_dataframe(archive.solutions, space, direction, score_names)
         results.pareto_front_dataframe = pareto_front_dataframe.iloc[_ranking(archive.solutions, archive, weights)].reset_index(drop=True)
 
     return results
@@ -71,14 +72,20 @@ def score_columns(direction: Union[str, List[str]], score_names: Union[str, List
     return score_names or [f'best_score_{i}' for i in range(len(direction))]
 
 
-def to_dataframe(solutions: List[Solution], direction: Union[str, List[str]], score_names: Union[str, List[str], None]) -> pd.DataFrame:
-    """One row per solution with the columns: generation, one column per score and one column per param."""
-    names = score_columns(direction, score_names)
-    records = list()
-    for generation, genes, fitness in solutions:
-        scores = [fitness] if isinstance(direction, str) else fitness
-        records.append({'generation': generation, **dict(zip(names, scores)), **genes})
-    return pd.DataFrame(records)
+def to_dataframe(solutions: List[Solution], space: SearchSpace, direction: Union[str, List[str]],
+                 score_names: Union[str, List[str], None]) -> pd.DataFrame:
+    """
+    One row per solution with the columns: generation, one column per score and one column per param. Built column
+    by column from the codes, so no genome becomes a dict of Python numbers.
+    """
+    if not solutions:
+        return pd.DataFrame()
+    generations, codes, fitnesses = zip(*solutions)
+    scores = [[fitness] if isinstance(direction, str) else list(fitness) for fitness in fitnesses]
+    columns = {'generation': list(generations)}
+    columns.update((name, [row[k] for row in scores]) for k, name in enumerate(score_columns(direction, score_names)))
+    columns.update(space.columns(np.array(codes).reshape(len(codes), len(space))))
+    return pd.DataFrame(columns)
 
 
 def _ranking(solutions: List[Solution], archive: ParetoArchive, weights: List[float]) -> np.ndarray:

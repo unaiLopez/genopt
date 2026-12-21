@@ -5,7 +5,7 @@ import numpy as np
 
 from typing import Callable, List, Optional, Tuple, Union
 from genopt.crossover import Crossover
-from genopt.evaluation import EvaluationCache, Evaluator, genome_key
+from genopt.evaluation import EvaluationCache, Evaluator, cache_capacity
 from genopt import memory
 from genopt.genealogy import Genealogy
 from genopt.history import history_dataframe, record_generation
@@ -14,7 +14,7 @@ from genopt.memory import ThinnedHistory, TopSolutions
 from genopt.mutation import Mutation
 from genopt.pareto import ParetoArchive, pareto_order, to_minimization_space
 from genopt.results import Results, build_results
-from genopt.search_space import validate_params
+from genopt.search_space import SearchSpace, validate_params
 from genopt.selection import Selection
 from genopt.utils import format_duration, get_logger, resolve_weights
 
@@ -42,13 +42,14 @@ class GeneticOptimizer:
 
         validate_params(params)
         self.params = params
+        self.space = SearchSpace(params)
         self.num_population = num_population
         self.selection_rate = selection_rate
         self.elite_rate = elite_rate
         self.verbose = verbose
         self.selection = Selection(selection_type, tournament_size)
         self.crossover = Crossover(crossover_type)
-        self.mutation = Mutation(mutation_type, prob_mutation, params)
+        self.mutation = Mutation(mutation_type, prob_mutation, self.space)
         if len(params) < self.crossover.min_genes:
             raise ValueError(f'Crossover {crossover_type} needs at least {self.crossover.min_genes} params. '
                              f'Got {len(params)}. Try a crossover with less points.')
@@ -80,7 +81,7 @@ class GeneticOptimizer:
         genealogy = Genealogy(memory.genealogy_size(len(self.params)))
         top_solutions = None if multiple_objectives else TopSolutions(memory.TOP_SOLUTIONS_SIZE, direction)
 
-        with Evaluator(objective, n_jobs, EvaluationCache(self.cache_size)) as evaluator:
+        with Evaluator(objective, n_jobs, EvaluationCache(cache_capacity(self.cache_size, len(self.space)))) as evaluator:
             # Generation 0 is the initial random population.
             generation = 0
             evaluations_before = 0
@@ -89,18 +90,20 @@ class GeneticOptimizer:
             population = self._sort(population, direction)
             while True:
                 if archive is None:
-                    best_individual, best_score, best_id = population[0].as_dict(), population[0].fitness, population[0].id
+                    best = population[0]
+                    best_score = best.fitness
                 else:
                     archive.update(population, generation)
-                    best_individual, best_score = archive.best(weights)
-                    best_id = archive.best_id
-                history.append(record_generation(generation, evaluator.num_evaluations, best_individual, best_score, population))
+                    best = archive.best(weights)
+                    best_score = tuple(best.fitness)
+                best_id = best.id
+                history.append(record_generation(generation, evaluator.num_evaluations, best.codes, best_score, population))
                 if top_solutions is not None:
                     top_solutions.update(population, generation)
                 solution_ids = archive.ids if archive is not None else top_solutions.ids()
                 genealogy.prune([individual.id for individual in population] + solution_ids + [best_id])
                 if self.verbose >= 1:
-                    logger.info(f'THE BEST SOLUTION IN GENERATION {generation} IS {best_individual} WITH A SCORE OF {best_score}')
+                    logger.info(f'THE BEST SOLUTION IN GENERATION {generation} IS {best.as_dict()} WITH A SCORE OF {best_score}')
 
                 stop_reasons = [reason for reason, is_satisfied in [
                     ('TIMEOUT STOP CRITERIA SATISFIED.', timeout is not None and time.time() - start_time >= timeout),
@@ -120,10 +123,10 @@ class GeneticOptimizer:
                 evaluations_before = evaluator.num_evaluations
                 population = self._next_generation(population, direction, evaluator, rng, generation, genealogy)
 
-        last_generation = [(generation, individual.as_dict(), individual.fitness) for individual in population]
+        last_generation = [(generation, individual.codes, individual.fitness) for individual in population]
         records = history.items()
-        best_per_generation = [(record.generation, record.genes, record.fitness) for record in records]
-        results = build_results(best_per_generation, last_generation, direction, score_names,
+        best_per_generation = [(record.generation, record.codes, record.fitness) for record in records]
+        results = build_results(self.space, best_per_generation, last_generation, direction, score_names,
                                      format_duration(time.time() - start_time), archive, weights, evaluator.num_evaluations,
                                      None if top_solutions is None else top_solutions.solutions())
         results.history_dataframe = history_dataframe(records, direction, score_names)
@@ -138,13 +141,7 @@ class GeneticOptimizer:
         number_of_pairs = int(len(population) * (1 - self.elite_rate) * self.selection_rate // 2)
         if self.verbose > 1:
             logger.info('Selecting parents and creating children...')
-        children = list()
-        for parent_1, parent_2 in self.selection.select(population, number_of_pairs, rng):
-            for child in self.crossover.crossover(parent_1, parent_2, rng):
-                child = self.mutation.mutate(child, rng)
-                children.append(child)
-
-        new_population = children + elite
+        new_population = self._children(population, number_of_pairs, rng) + elite
         new_population += self._random_individuals(self.num_population - len(new_population), rng, evaluator.cache)
         if self.verbose > 1:
             logger.info('Calculating population fitness...')
@@ -152,20 +149,34 @@ class GeneticOptimizer:
         _register(new_population, generation, genealogy)
         if isinstance(direction, list):
             # NSGA-II survival: the best individuals of the previous and the new population survive.
-            new_population = list({genome_key(individual.genome): individual for individual in population + new_population}.values())
+            new_population = list({individual.key: individual for individual in population + new_population}.values())
         return self._sort(new_population, direction)[:self.num_population]
+
+    def _children(self, population: List[Individual], number_of_pairs: int, rng: np.random.Generator) -> List[Individual]:
+        """Two children per pair of selected parents, bred by crossover then mutated."""
+        if number_of_pairs == 0:
+            return []
+        pairs = self.selection.select(len(population), number_of_pairs, rng)
+        codes = np.array([individual.codes for individual in population])
+        children = self.crossover.crossover(codes[pairs.T], self.space, rng)
+        children, mutated = self.mutation.mutate(children, rng)
+        parents = [(population[i].id, population[j].id) for i, j in pairs.tolist()]
+        return [Individual(self.space, row, parents=parents[k // 2], origin='mutation' if mutated[k] else 'crossover')
+                for k, row in enumerate(children)]
 
     def _random_individuals(self, count: int, rng: np.random.Generator, cache: EvaluationCache) -> List[Individual]:
         """Random individuals avoiding evaluated genomes (a few attempts, so small search spaces still work)."""
-        individuals, keys = list(), set()
-        for _ in range(count):
-            for _ in range(MAX_ATTEMPTS_PER_INDIVIDUAL):
-                individual = Individual.random(self.params, rng)
-                key = genome_key(individual.genome)
-                if key not in cache and key not in keys:
-                    break
-            keys.add(key)
-            individuals.append(individual)
+        individuals = [Individual(self.space, codes) for codes in self.space.random(count, rng)]
+        for _ in range(MAX_ATTEMPTS_PER_INDIVIDUAL - 1):
+            seen, duplicated = set(), list()
+            for index, individual in enumerate(individuals):
+                if individual.key in cache or individual.key in seen:
+                    duplicated.append(index)
+                seen.add(individual.key)
+            if not duplicated:
+                break
+            for index, codes in zip(duplicated, self.space.random(len(duplicated), rng)):
+                individuals[index] = Individual(self.space, codes)
         return individuals
 
     @staticmethod

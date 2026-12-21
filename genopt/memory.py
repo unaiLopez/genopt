@@ -4,13 +4,14 @@ Fixed-size structures for long runs: nothing that grows with the number of gener
 import heapq
 import itertools
 
+import numpy as np
+
 from typing import Any, List, Tuple
 
-from genopt.evaluation import genome_key
 
 HISTORY_SIZE = 10_000  # Maximum number of generations kept in the history.
 TOP_SOLUTIONS_SIZE = 100  # Number of best distinct solutions kept (single objective).
-# Upper bound of the genes stored in the history and in the genealogy (each), whatever the dimension of the problem (about 100 MB worst case).
+# Upper bound of the genes stored in the history and in the genealogy (each), whatever the dimension of the problem (the genealogy, the larger one, takes at most about 62 MB).
 MAX_STORED_GENES = 1_000_000
 GENEALOGY_SIZE = 100_000  # Maximum number of individuals kept in the genealogy.
 
@@ -57,12 +58,12 @@ class ThinnedHistory:
 
 
 class TopSolutions:
-    """The best distinct genomes ever seen for a single objective, as (generation, genes, fitness) solutions."""
+    """The best distinct genomes ever seen for a single objective, as (generation, codes, fitness) solutions."""
 
     def __init__(self, max_size: int, direction: str):
         self.max_size = max_size
         self._sign = 1.0 if direction == 'minimize' else -1.0
-        self._heap: List[Tuple] = list()  # The worst kept solution first: entries are (-score, number, key, id, solution).
+        self._heap: List[Tuple] = list()  # The worst kept solution first: entries are (-score, number, key, generation, individual).
         self._keys = set()
         self._worst = float('inf')  # Score of the worst kept solution once the heap is full.
         self._numbers = itertools.count()
@@ -73,10 +74,10 @@ class TopSolutions:
             score = sign * individual.fitness
             if score != score or score >= self._worst:  # NaN or not better than the worst kept solution.
                 continue
-            key = genome_key(individual.genome)
+            key = individual.key
             if key in self._keys:
                 continue
-            entry = (-score, next(self._numbers), key, individual.id, (generation, individual.as_dict(), individual.fitness))
+            entry = (-score, next(self._numbers), key, generation, individual)
             if len(heap) == self.max_size:
                 self._keys.discard(heapq.heapreplace(heap, entry)[2])
             else:
@@ -85,13 +86,13 @@ class TopSolutions:
             if len(heap) == self.max_size:
                 self._worst = -heap[0][0]
 
-    def solutions(self) -> List[Tuple[int, dict, Any]]:
+    def solutions(self) -> List[Tuple[int, np.ndarray, Any]]:
         """From the best to the worst."""
-        return [entry[4] for entry in self._sorted()]
+        return [(generation, individual.codes, individual.fitness) for _, _, _, generation, individual in self._sorted()]
 
     def ids(self) -> List[int]:
         """The ids of the solutions, in no particular order."""
-        return [entry[3] for entry in self._heap]
+        return [entry[4].id for entry in self._heap]
 
     def _sorted(self) -> List[Tuple]:
         return sorted(self._heap, key=lambda entry: (-entry[0], entry[1]))

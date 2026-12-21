@@ -12,8 +12,10 @@ from genopt.benchmark.functions_discrete import Knapsack, MaxCut, NKLandscape
 from genopt.benchmark.functions_multi_objective import BiObjectiveKnapsack
 from genopt.benchmark.confidence import bootstrap_scores
 from genopt.benchmark.metrics import hypervolume, non_dominated, quality, to_score
+from genopt.benchmark.problem import Problem
 from genopt.benchmark.report import DEFAULT_TOLERANCE, build_report, passes, render_markdown, to_json
-from genopt.benchmark.runner import run
+from genopt.benchmark.runner import run, run_random_search
+from genopt.parameters import Parameters
 from genopt.pareto import to_minimization_space
 
 PROBLEMS = {problem.name: problem for problem in all_problems()}
@@ -114,6 +116,19 @@ def test_runner_is_deterministic_and_reports_every_metric():
     assert np.mean(seeds['final']) == pytest.approx(first['problems']['sphere-2d']['final'])
 
 
+def test_random_search_uses_the_budget():
+    calls = []
+
+    def objective(genes):
+        calls.append(genes)
+        return genes['x'] ** 2
+    problem = Problem('parabola', 'unimodal', {'x': Parameters.suggest_float(-1, 1)}, objective, 'minimize', 1500, optimum=0.0)
+    calls.clear()  # The reference samples of the problem.
+    assert run_random_search(problem, 3) == run_random_search(problem, 3)
+    assert len(calls) == 2 * problem.budget
+    assert calls[:problem.budget] == calls[problem.budget:]
+
+
 def test_runner_in_several_processes_gives_the_same_results():
     assert run('quick', 2, tiny_problems(), seeds=[0, 1]) == run('quick', 1, tiny_problems(), seeds=[0, 1])
 
@@ -153,7 +168,7 @@ def test_cli_exit_code_follows_the_comparison(results, tmp_path, monkeypatch):
     baseline.write_text(json.dumps(better))
     assert cli.main(arguments) == 1
     assert 'FAIL' in markdown.read_text()
-    assert cli.main(arguments[:2] + ['--compare', str(baseline), '--tolerance', '3']) == 0
+    assert cli.main(arguments[:2] + ['--compare', str(baseline), '--tolerance', '3', '--no-speed']) == 0
     assert cli.main(['--suite', 'full', '--compare', str(baseline)]) == 2
 
 

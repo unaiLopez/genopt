@@ -16,12 +16,6 @@ def get_logger(name: str) -> logging.Logger:
     return logger
 
 
-
-def random_choice(values: Sequence, rng: np.random.Generator):
-    """Random element of values. Unlike rng.choice it keeps mixed types: [3, 'auto'] does not become ['3', 'auto']."""
-    return values[rng.integers(len(values))]
-
-
 def resolve_weights(weights: Optional[Sequence[float]], number_of_objectives: int) -> List[float]:
     """Validates the weights of a multiple objective optimization. Without weights every objective weighs the same."""
     if weights is None:
