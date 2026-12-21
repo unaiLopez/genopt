@@ -3,6 +3,10 @@
 The [CI/CD workflow](https://github.com/unaiLopez/genopt/blob/master/.github/workflows/ci-cd.yml) publishes
 releases.
 
+!!! warning "Publishing is paused"
+    The `publish` job is disabled (`if: false && ...` in `ci-cd.yml`) until the PyPI account is fixed. Merging to
+    `master` runs every check and deploys the docs, but publishes nothing. To resume, remove `false &&`.
+
 ```mermaid
 flowchart LR
     A[Pull request] --> B[lint, tests on Python 3.10-3.14,<br/>examples, benchmark, docs, build]

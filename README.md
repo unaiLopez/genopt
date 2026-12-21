@@ -103,7 +103,7 @@ python scripts/make_figures.py   # documentation figures
 python scripts/run_notebooks.py  # rerun the example notebooks
 ```
 
-CI tests Python 3.10 to 3.14. Merging to `master` publishes to PyPI ([releasing](docs/development/releasing.md)).
+CI tests Python 3.10 to 3.14. Publishing to PyPI on merge is paused for now ([releasing](docs/development/releasing.md)).
 
 ## License
 

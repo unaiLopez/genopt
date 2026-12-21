@@ -1,5 +1,6 @@
 # Checks every pull request to master. When master changes (a merge), the same checks run and, if they all pass
-# and the version in genopt/__init__.py is not on PyPI yet, the package is published to PyPI. See docs/development/releasing.md.
+# and the version in genopt/__init__.py is not on PyPI yet, the package is published to PyPI. Publishing is paused for now
+# (the publish job is disabled). See docs/development/releasing.md.
 name: CI/CD
 
 on:
@@ -152,7 +153,8 @@ jobs:
           path: dist/
 
   publish:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/master' && needs.build.outputs.published == 'false'
+    # Paused until the PyPI account is fixed. To resume, remove `false &&`.
+    if: false && github.event_name == 'push' && github.ref == 'refs/heads/master' && needs.build.outputs.published == 'false'
     runs-on: ubuntu-latest
     needs: build
     environment:
