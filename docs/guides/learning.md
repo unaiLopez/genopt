@@ -100,7 +100,7 @@ flowchart LR
 - **Many deep optima.** It doesn't help: the median error is 0.020 with local search and 0.008 without it. Each search
   falls into the nearest optimum, and those evaluations are lost for the rest of the algorithm.
 
-Over the whole benchmark the gain is clear: [65.6 to 73.6](../benchmark/index.md#version-014-against-013).
+Over the whole benchmark the gain is clear: [65.6 to 73.6](../versions.md#014).
 
 *The figures come from real runs
 ([`scripts/explanation_figures.py`](https://github.com/unaiLopez/genopt/blob/master/scripts/explanation_figures.py)).*

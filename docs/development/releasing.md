@@ -17,7 +17,8 @@ flowchart LR
 ```
 
 1. Bump `__version__` in `genopt/__init__.py` following [semantic versioning](https://semver.org): patch for fixes,
-   minor for features or behaviour changes, major for breaking changes.
+   minor for features or behaviour changes, major for breaking changes. Add the version to
+   [what's new](../versions.md).
 2. Open the pull request. If the version is already on PyPI, the build job warns that merging publishes nothing.
 3. Merge. If every check passes on `master` and the version is new, the package goes to
    [PyPI](https://pypi.org/project/genopt/).

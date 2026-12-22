@@ -27,6 +27,9 @@ results = GeneticOptimizer(params, random_state=42).optimize(objective, 'minimiz
 print(results.best_individual)   # {'x': 3.0, 'y': -2}
 ```
 
-Next: [getting started](getting-started.md), [how it works](guides/how-it-works.md),
-[priors and local search, explained](guides/learning.md), the [API reference](reference/api.md) and the
-[example notebooks](https://github.com/unaiLopez/genopt/tree/master/examples).
+Next:
+
+- [Getting started](getting-started.md) and [practical tips](guides/tips.md).
+- [Priors and local search, explained](guides/learning.md), and all the details of [how it works](guides/how-it-works.md).
+- [API reference](reference/api.md) and [example notebooks](https://github.com/unaiLopez/genopt/tree/master/examples).
+- [What's new](versions.md) in each version.

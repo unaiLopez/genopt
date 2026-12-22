@@ -9,7 +9,7 @@ from genopt.visualization import Visualizer   # pip install "genopt[plot]"
 
 | Argument | Default | Description |
 |---|---|---|
-| `params` | required | `{name: list of values}` or `{name: Parameters range}`. See [search space](../getting-started.md#search-space). |
+| `params` | required | `{name: list of values}` or `{name: Parameters range}`; names are strings or integers. See [search space](../getting-started.md#search-space). |
 | `num_population` | `100` | Individuals per generation. |
 | `selection_rate` | `0.5` | Share of the non-elite evaluations spent on children, in $[0, 1]$. The rest go to [exploration](../guides/how-it-works.md#exploration). |
 | `tournament_size` | `5` | Contestants per tournament, at least 2 ([selection](../guides/how-it-works.md#selection)). |

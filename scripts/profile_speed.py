@@ -18,6 +18,8 @@ STAGES = {
     ('priors.py', 'choose'): 'method priors',
     ('breeding.py', 'learn'): 'method priors',
     ('exploration.py', 'random_individuals'): 'random individuals',
+    ('local_search.py', 'bfgs'): 'local searches',
+    ('local_search.py', 'ma_es'): 'local searches',
     ('selection.py', 'select'): 'selection',
     ('evaluation.py', 'evaluate'): 'evaluation (without the objective)',
     ('optimizer.py', '_sort'): 'sort / NSGA-II',

@@ -88,7 +88,7 @@ Notebooks saved with their outputs, using synthetic or built-in data:
 `python -m genopt.benchmark` scores the default optimizer on 103 problems from 0 (a random point) to 100
 (solved); each $+12.5$ points means $10\times$ less error. This version scores **73.6** (95 % interval [72.1, 75.1]),
 against 17.3 for random search with the same budget and
-[65.6 for version 0.13](docs/benchmark/index.md#version-014-against-013).
+[65.6 for version 0.13](docs/versions.md#014).
 
 ![genopt benchmark score per category](https://raw.githubusercontent.com/unaiLopez/genopt/master/docs/images/benchmark.png)
 
@@ -103,22 +103,13 @@ Method, memory and per-problem results: [benchmark](docs/benchmark/index.md).
 
 ## Documentation
 
-<https://unailopez.github.io/genopt/>: [getting started](docs/getting-started.md),
-[how it works](docs/guides/how-it-works.md),
-[priors and local search, explained](docs/guides/learning.md), [multi-objective](docs/guides/multi-objective.md),
-[visualization](docs/guides/visualization.md) and the [API reference](docs/reference/api.md).
+<https://unailopez.github.io/genopt/>:
 
-## Development
-
-```bash
-pip install -e ".[dev]"
-python -m pytest tests
-mkdocs serve                     # documentation preview (pip install -e ".[docs]")
-python scripts/make_figures.py   # documentation figures
-python scripts/run_notebooks.py  # rerun the example notebooks
-```
-
-CI tests Python 3.10 to 3.14. Publishing to PyPI on merge is paused for now ([releasing](docs/development/releasing.md)).
+- [Getting started](docs/getting-started.md), [practical tips](docs/guides/tips.md) and the
+  [API reference](docs/reference/api.md).
+- [Priors and local search, explained](docs/guides/learning.md), and [how it works](docs/guides/how-it-works.md) in detail.
+- [Multi-objective optimization](docs/guides/multi-objective.md) and [visualization](docs/guides/visualization.md).
+- [What's new](docs/versions.md) in each version and [how to contribute](docs/development/contributing.md).
 
 ## License
 

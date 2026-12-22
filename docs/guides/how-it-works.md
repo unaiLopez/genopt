@@ -175,4 +175,4 @@ Nothing grows without a bound, so the memory stays constant over millions of gen
 
 Sorting and survival use Pareto dominance: see [multi-objective optimization](multi-objective.md).
 
-The methods and the defaults were chosen with the [benchmark](../benchmark/index.md#version-014-against-013).
+The methods and the defaults were chosen with the [benchmark](../versions.md#014).

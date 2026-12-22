@@ -11,5 +11,5 @@ description: Run the genopt benchmark and regenerate its baseline when a change 
   python -m genopt.benchmark --suite full --jobs 4 --output docs/benchmark/baseline.json --markdown docs/benchmark/results.md
   python scripts/make_figures.py --benchmark
   ```
-  then update the scores in `README.md` and `docs/benchmark/index.md`.
+  then update the scores in `README.md` and `docs/versions.md`.
 - Speed depends on the machine; CI allows +50 % (`--speed-tolerance`). Never tune the benchmark to raise the score.

@@ -1,5 +1,14 @@
 # Getting started
 
+## Install
+
+Python 3.10 or later:
+
+```bash
+pip install genopt
+pip install "genopt[plot]"   # optional: interactive figures
+```
+
 ## Search space
 
 A dictionary with one entry per parameter, either **ranges**:
@@ -85,16 +94,4 @@ results.pareto_front_dataframe                # every best trade-off found
 
 See [multi-objective optimization](guides/multi-objective.md).
 
-## Upgrading from 0.13
-
-The arguments are the same. The same `random_state` gives a different run, and `genealogy` has a new `origin`,
-`'local search'`. The score improves, but genopt itself takes
-[about 1.6 times longer per evaluation](benchmark/index.md#version-014-against-013).
-
-## Upgrading from 0.12
-
-- Remove `selection_type`, `crossover_type` and `mutation_type` from `GeneticOptimizer(...)`: they now raise
-  `TypeError`. The other arguments are the same; pass them by name, because their positions have changed.
-- The same `random_state` gives a different run than in 0.12.
-- A generation can need fewer evaluations, because the children repeat known solutions more often. To compare runs, use
-  `max_evaluations` instead of `num_generations`.
+Next: [practical tips](guides/tips.md) and [what's new in each version](versions.md).

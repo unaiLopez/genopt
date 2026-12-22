@@ -70,11 +70,6 @@ optimizer.optimize(objective, direction=['maximize', 'minimize'], stop_score=[0.
 
 ## Results
 
-| Attribute | Content |
-|---|---|
-| `best_score`, `best_individual` | The best compromise: one score per objective, and its parameters. |
-| `pareto_front_dataframe` | The front, best compromise first. |
-| `best_per_generation_dataframe` | The best compromise of each generation. |
-| `last_generation_individuals_dataframe` | The last population, by front and crowding distance. |
-
-Score columns are named after `score_names` (default `best_score_0`, `best_score_1`...).
+`pareto_front_dataframe` holds the front, best compromise first, and `best_score` is a tuple with one score per objective.
+The score columns are named after `score_names` (default `best_score_0`, `best_score_1`...). See every table in the
+[API reference](../reference/api.md#results).
