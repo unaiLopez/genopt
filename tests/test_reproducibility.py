@@ -28,13 +28,15 @@ def _floats(dims, log=False):
 MIXED = {'x': Parameters.suggest_float(-5.0, 5.0), 'n': Parameters.suggest_int(-10, 10),
          'c': Parameters.suggest_categorical(['a', 'bb', 'ccc'])}
 
+LETTERS = Parameters.suggest_categorical(['a', 'bb', 'ccc', 'dddd'])
+
 # name -> (params, optimizer arguments, direction)
 CONFIGURATIONS = {
     'float': (_floats(10), {}, 'minimize'),
     'one-param': (_floats(1), {}, 'minimize'),
     'int-log': ({f'n{i}': Parameters.suggest_int(1, 1000, log=True) for i in range(5)}, {}, 'minimize'),
     'float-log': (_floats(3, log=True), {}, 'minimize'),
-    'categorical': ({f'c{i}': Parameters.suggest_categorical(['a', 'bb', 'ccc', 'dddd']) for i in range(6)}, {}, 'maximize'),
+    'categorical': (dict.fromkeys(['c0', 'c1', 'c2', 'c3', 'c4', 'c5'], LETTERS), {}, 'maximize'),
     'list-equal-values': ({f'b{i}': [0, False, 0.0] for i in range(3)}, {}, 'minimize'),
     'list-duplicates': ({f'b{i}': [1, 1, 2] for i in range(3)}, {}, 'minimize'),
     'mixed': (MIXED, {}, 'minimize'),
@@ -56,7 +58,10 @@ def _objective(genes: dict) -> float:
 
 def _objectives(genes: dict) -> tuple:
     values = [_number(value) for value in genes.values()]
-    return math.fsum(v ** 2 for v in values), math.fsum((v - 2.0) ** 2 for v in values), math.fsum(abs(v) for v in values)
+    squares = math.fsum(value ** 2 for value in values)
+    shifted_squares = math.fsum((value - 2.0) ** 2 for value in values)
+    absolutes = math.fsum(abs(value) for value in values)
+    return squares, shifted_squares, absolutes
 
 
 def run(name: str, n_jobs: int = 1):
@@ -84,6 +89,10 @@ def _normalized(value):
     return repr(value)
 
 
+def _table_values(table) -> dict:
+    return {'columns': list(table.columns), 'index': list(table.index), 'data': table.values.tolist()}
+
+
 def fingerprint(results) -> str:
     """SHA-256 of everything a run returns: scores, tables and the lineage of the best solution."""
     tables = [results.history_dataframe, results.top_solutions_dataframe, results.last_generation_individuals_dataframe,
@@ -92,7 +101,7 @@ def fingerprint(results) -> str:
                for node in results.genealogy.ancestors(results.best_id)]
     content = {'best_score': results.best_score, 'best_individual': results.best_individual,
                'num_evaluations': results.num_evaluations, 'lineage': lineage,
-               'tables': [{'columns': list(table.columns), 'index': list(table.index), 'data': table.values.tolist()} for table in tables]}
+               'tables': [_table_values(table) for table in tables]}
     return hashlib.sha256(json.dumps(_normalized(content), sort_keys=True).encode()).hexdigest()
 
 

@@ -6,9 +6,9 @@ is the origin are shifted by a fixed vector so that the optimum is not at the ce
 import numpy as np
 
 from dataclasses import dataclass
-from typing import Callable, List
+from typing import Callable, List, Optional
 
-from genopt.benchmark.problem import Problem, VectorObjective, default_budget, float_params
+from genopt.benchmark.problem import DEFAULT_SEEDS, Problem, VectorObjective, default_budget, float_params
 
 DIMENSIONS = (2, 10, 30)
 
@@ -20,7 +20,8 @@ def sphere(x):
 
 def ellipsoid(x):
     """sum 10^(6 i / (d - 1)) x_i^2: condition number 1e6. Minimum 0 at the origin."""
-    return np.sum(10.0 ** (6 * np.arange(len(x)) / max(len(x) - 1, 1)) * x ** 2)
+    exponents = 6 * np.arange(len(x)) / max(len(x) - 1, 1)
+    return np.sum(10.0 ** exponents * x ** 2)
 
 
 def rosenbrock(x):
@@ -46,12 +47,14 @@ def discus(x):
 
 def dixon_price(x):
     """(x_0 - 1)^2 + sum_{i>=1} (i + 1) (2 x_i^2 - x_{i-1})^2. Minimum 0 at x_i = 2^(-(2^(i+1) - 2) / 2^(i+1))."""
-    return (x[0] - 1) ** 2 + np.sum(np.arange(2, len(x) + 1) * (2 * x[1:] ** 2 - x[:-1]) ** 2)
+    weights = np.arange(2, len(x) + 1)
+    return (x[0] - 1) ** 2 + np.sum(weights * (2 * x[1:] ** 2 - x[:-1]) ** 2)
 
 
 def sum_of_different_powers(x):
     """sum |x_i|^(i + 2). Minimum 0 at the origin."""
-    return np.sum(np.abs(x) ** (np.arange(len(x)) + 2))
+    exponents = np.arange(len(x)) + 2
+    return np.sum(np.abs(x) ** exponents)
 
 
 def step(x):
@@ -66,12 +69,16 @@ def rastrigin(x):
 
 def ackley(x):
     """-20 exp(-0.2 sqrt(mean x^2)) - exp(mean cos(2 pi x)) + 20 + e. Minimum 0 at the origin."""
-    return -20 * np.exp(-0.2 * np.sqrt(np.mean(x ** 2))) - np.exp(np.mean(np.cos(2 * np.pi * x))) + 20 + np.e
+    funnel = -20 * np.exp(-0.2 * np.sqrt(np.mean(x ** 2)))
+    waves = np.exp(np.mean(np.cos(2 * np.pi * x)))
+    return funnel - waves + 20 + np.e
 
 
 def griewank(x):
     """1 + sum x_i^2 / 4000 - prod cos(x_i / sqrt(i + 1)). Minimum 0 at the origin."""
-    return 1 + np.sum(x ** 2) / 4000 - np.prod(np.cos(x / np.sqrt(np.arange(1, len(x) + 1))))
+    i = np.arange(1, len(x) + 1)
+    waves = np.prod(np.cos(x / np.sqrt(i)))
+    return 1 + np.sum(x ** 2) / 4000 - waves
 
 
 def schwefel(x):
@@ -80,10 +87,14 @@ def schwefel(x):
 
 
 def levy(x):
-    """With w = 1 + (x - 1) / 4: sin^2(pi w_0) + sum (w_i - 1)^2 (1 + 10 sin^2(pi w_i + 1)) + last term. Minimum 0 at ones."""
+    """
+    With w = 1 + (x - 1) / 4: sin^2(pi w_0) + sum (w_i - 1)^2 (1 + 10 sin^2(pi w_i + 1)) + last term. Minimum 0 at ones.
+    """
     w = 1 + (x - 1) / 4
-    return (np.sin(np.pi * w[0]) ** 2 + np.sum((w[:-1] - 1) ** 2 * (1 + 10 * np.sin(np.pi * w[:-1] + 1) ** 2))
-            + (w[-1] - 1) ** 2 * (1 + np.sin(2 * np.pi * w[-1]) ** 2))
+    first = np.sin(np.pi * w[0]) ** 2
+    middle = np.sum((w[:-1] - 1) ** 2 * (1 + 10 * np.sin(np.pi * w[:-1] + 1) ** 2))
+    last = (w[-1] - 1) ** 2 * (1 + np.sin(2 * np.pi * w[-1]) ** 2)
+    return first + middle + last
 
 
 def styblinski_tang(x):
@@ -95,9 +106,25 @@ def _ones(dims: int) -> np.ndarray:
     return np.ones(dims)
 
 
+def _zero(dims: int) -> float:
+    return 0.0
+
+
 def _dixon_price_optimum(dims: int) -> np.ndarray:
     i = np.arange(1, dims + 1)
     return 2.0 ** (-(2.0 ** i - 2) / 2.0 ** i)
+
+
+def _schwefel_optimum(dims: int) -> np.ndarray:
+    return np.full(dims, 420.968746)
+
+
+def _styblinski_tang_minimum(dims: int) -> float:
+    return -39.16616570377142 * dims
+
+
+def _styblinski_tang_optimum(dims: int) -> np.ndarray:
+    return np.full(dims, -2.903534)
 
 
 @dataclass(frozen=True)
@@ -108,8 +135,8 @@ class ContinuousFunction:
     low: float
     high: float
     # Value of the optimum for d dimensions, and its location when it is not the (shifted) origin.
-    optimum: Callable[[int], float] = lambda dims: 0.0
-    optimum_point: Callable[[int], np.ndarray] = None  # None: the optimum is the origin, moved by the shift.
+    optimum: Callable[[int], float] = _zero
+    optimum_point: Optional[Callable[[int], np.ndarray]] = None  # None: the optimum is the origin, moved by the shift.
 
 
 FUNCTIONS: List[ContinuousFunction] = [
@@ -125,27 +152,36 @@ FUNCTIONS: List[ContinuousFunction] = [
     ContinuousFunction('rastrigin', 'multimodal', rastrigin, -5.12, 5.12),
     ContinuousFunction('ackley', 'multimodal', ackley, -32.768, 32.768),
     ContinuousFunction('griewank', 'multimodal', griewank, -600, 600),
-    ContinuousFunction('schwefel', 'multimodal', schwefel, -500, 500, optimum_point=lambda dims: np.full(dims, 420.968746)),
+    ContinuousFunction('schwefel', 'multimodal', schwefel, -500, 500, optimum_point=_schwefel_optimum),
     ContinuousFunction('levy', 'multimodal', levy, -10, 10, optimum_point=_ones),
     ContinuousFunction('styblinski-tang', 'multimodal', styblinski_tang, -5, 5,
-                       optimum=lambda dims: -39.16616570377142 * dims, optimum_point=lambda dims: np.full(dims, -2.903534)),
+                       optimum=_styblinski_tang_minimum, optimum_point=_styblinski_tang_optimum),
 ]
 
 
 def shift_vector(dims: int, low: float, high: float) -> np.ndarray:
     """Deterministic shift inside the middle 40 % of the range, different for every coordinate."""
-    return ((np.arange(dims) * 0.618034) % 1 - 0.5) * 0.4 * (high - low)
+    fractions = (np.arange(dims) * 0.618034) % 1
+    return (fractions - 0.5) * 0.4 * (high - low)
+
+
+def continuous_problem(spec: ContinuousFunction, dims: int, category: str, budget: int,
+                       seeds: int = DEFAULT_SEEDS) -> Problem:
+    if spec.optimum_point is None:
+        shift = shift_vector(dims, spec.low, spec.high)
+        point = shift
+    else:
+        shift = None
+        point = spec.optimum_point(dims)
+    objective = VectorObjective(spec.function, dims, shift)
+    params = float_params(dims, spec.low, spec.high)
+    return Problem(f'{spec.name}-{dims}d', category, params, objective, 'minimize', budget, optimum=spec.optimum(dims),
+                   optimum_genes=objective.genes(point), seeds=seeds)
 
 
 def continuous_problems() -> List[Problem]:
     problems = []
     for spec in FUNCTIONS:
         for dims in DIMENSIONS:
-            at_origin = spec.optimum_point is None
-            shift = shift_vector(dims, spec.low, spec.high) if at_origin else None
-            objective = VectorObjective(spec.function, dims, shift)
-            point = shift if at_origin else spec.optimum_point(dims)
-            problems.append(Problem(f'{spec.name}-{dims}d', spec.category, float_params(dims, spec.low, spec.high), objective,
-                                    'minimize', default_budget(dims), optimum=spec.optimum(dims),
-                                    optimum_genes=objective.genes(point)))
+            problems.append(continuous_problem(spec, dims, spec.category, default_budget(dims)))
     return problems

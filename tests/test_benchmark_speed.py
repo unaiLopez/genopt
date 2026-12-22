@@ -67,14 +67,17 @@ def test_measure_reports_the_peak_memory_of_every_case():
 
 
 def fake_speed(relative, peak_mb=None):
-    memory = {} if peak_mb is None else {'peak_mb': peak_mb}
-    return {'cases': {'a': {'overhead_us': relative, 'relative': relative, **memory}}, 'overhead_us': relative, 'relative': relative, **memory}
+    numbers = {'overhead_us': relative, 'relative': relative}
+    if peak_mb is not None:
+        numbers['peak_mb'] = peak_mb
+    return {'cases': {'a': numbers}, **numbers}
 
 
 def test_memory_gate_allows_the_tolerance_and_passes_without_a_memory_baseline():
     results = {'speed': fake_speed(1.0, peak_mb=1.09)}
     assert memory_passes(results, {'speed': fake_speed(1.0, peak_mb=1.0)}, tolerance=0.10)
-    assert not memory_passes({'speed': fake_speed(1.0, peak_mb=1.11)}, {'speed': fake_speed(1.0, peak_mb=1.0)}, tolerance=0.10)
+    baseline = {'speed': fake_speed(1.0, peak_mb=1.0)}
+    assert not memory_passes({'speed': fake_speed(1.0, peak_mb=1.11)}, baseline, tolerance=0.10)
     assert memory_passes(results, {'speed': fake_speed(1.0)}, tolerance=0.10)
 
 
@@ -101,7 +104,8 @@ def test_markdown_has_a_speed_table_with_the_change_against_the_baseline():
 
 
 def test_accuracy_is_identical_between_runs_while_speed_differs():
-    first, second = run('quick', 1, tiny_problems(), seeds=[0]), run('quick', 1, tiny_problems(), seeds=[0])
+    first = run('quick', 1, tiny_problems(), seeds=[0])
+    second = run('quick', 1, tiny_problems(), seeds=[0])
     first['speed'] = speed.measure(repeats=1, cases=small_cases(), max_evaluations=200)
     second['speed'] = speed.measure(repeats=1, cases=small_cases(), max_evaluations=200)
     without_speed = lambda results: to_json({key: value for key, value in results.items() if key != 'speed'})

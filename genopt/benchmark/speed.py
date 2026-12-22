@@ -33,7 +33,8 @@ class SpeedCase:
 
 
 def _total(genes: dict) -> float:
-    return float(sum(value if isinstance(value, (int, float)) else len(str(value)) for value in genes.values()))
+    numbers = [value if isinstance(value, (int, float)) else len(str(value)) for value in genes.values()]
+    return float(sum(numbers))
 
 
 def _sum_of_squares(genes: dict) -> float:
@@ -44,20 +45,31 @@ def _float_params(dims: int) -> dict:
     return {f'x{i}': Parameters.suggest_float(-5.0, 5.0) for i in range(dims)}
 
 
-_MIXED = {**{f'x{i}': Parameters.suggest_float(-5.0, 5.0) for i in range(5)},
-          **{f'n{i}': Parameters.suggest_int(-10, 10) for i in range(5)},
-          **{f'c{i}': Parameters.suggest_categorical(['a', 'bb', 'ccc']) for i in range(5)}}
+def _mixed_params() -> dict:
+    params = _float_params(5)
+    params.update({f'n{i}': Parameters.suggest_int(-10, 10) for i in range(5)})
+    params.update({f'c{i}': Parameters.suggest_categorical(['a', 'bb', 'ccc']) for i in range(5)})
+    return params
+
+
+def _two_objectives(genes: dict) -> List[float]:
+    return [_sum_of_squares(genes), _total(genes)]
+
+
+def _three_objectives(genes: dict) -> List[float]:
+    return [_sum_of_squares(genes), _total(genes), -_total(genes)]
+
 
 SPEED_CASES = [
     SpeedCase('float-10d', _float_params(10), 'minimize', _sum_of_squares, description='10 float params'),
     SpeedCase('float-30d', _float_params(30), 'minimize', _sum_of_squares, description='30 float params'),
-    SpeedCase('float-1000d', _float_params(1000), 'minimize', _sum_of_squares, max_evaluations=2_000, description='1 000 float params'),
-    SpeedCase('fixed-lists-50', {f'b{i}': [0, 1] for i in range(50)}, 'maximize', _total, description='50 value-list params'),
-    SpeedCase('mixed', _MIXED, 'minimize', _total, description='mixed floats, integers and categories'),
-    SpeedCase('multi-objective-2', _float_params(10), ['minimize'] * 2, lambda genes: [_sum_of_squares(genes), _total(genes)],
-              description='2 objectives'),
-    SpeedCase('multi-objective-3', _float_params(10), ['minimize'] * 3,
-              lambda genes: [_sum_of_squares(genes), _total(genes), -_total(genes)], description='3 objectives'),
+    SpeedCase('float-1000d', _float_params(1000), 'minimize', _sum_of_squares, max_evaluations=2_000,
+              description='1 000 float params'),
+    SpeedCase('fixed-lists-50', {f'b{i}': [0, 1] for i in range(50)}, 'maximize', _total,
+              description='50 value-list params'),
+    SpeedCase('mixed', _mixed_params(), 'minimize', _total, description='mixed floats, integers and categories'),
+    SpeedCase('multi-objective-2', _float_params(10), ['minimize'] * 2, _two_objectives, description='2 objectives'),
+    SpeedCase('multi-objective-3', _float_params(10), ['minimize'] * 3, _three_objectives, description='3 objectives'),
     SpeedCase('float-10000d', _float_params(10_000), 'minimize', _sum_of_squares, max_evaluations=1_000,
               description='10 000 float params'),
     # A small population makes tens of thousands of generations, past the history size (memory.HISTORY_SIZE).
@@ -103,9 +115,8 @@ class _TimedObjective:
 
 def run_case(case: SpeedCase, default_evaluations: int, objective: Callable):
     """One run of the case with seed 0; `default_evaluations` applies when the case has no budget of its own."""
-    weights = [1 / len(case.direction)] * len(case.direction) if isinstance(case.direction, list) else None
     optimizer = GeneticOptimizer(case.params, num_population=case.num_population, verbose=0, random_state=0)
-    return optimizer.optimize(objective, case.direction, weights=weights, max_evaluations=case.max_evaluations or default_evaluations)
+    return optimizer.optimize(objective, case.direction, max_evaluations=case.max_evaluations or default_evaluations)
 
 
 def _overhead_us(case: SpeedCase, default_evaluations: int) -> float:
@@ -122,16 +133,19 @@ def _peak_mb(case: SpeedCase, default_evaluations: int) -> float:
     tracemalloc.start()
     try:
         run_case(case, default_evaluations, case.objective)
-        return tracemalloc.get_traced_memory()[1] / 1e6
+        _, peak = tracemalloc.get_traced_memory()
+        return peak / 1e6
     finally:
         tracemalloc.stop()
 
 
 def _geometric_mean(values: Sequence[float]) -> float:
-    return math.exp(sum(math.log(value) for value in values) / len(values))
+    mean_log = sum(math.log(value) for value in values) / len(values)
+    return math.exp(mean_log)
 
 
-def measure(repeats: int = 3, cases: Optional[Sequence[SpeedCase]] = None, max_evaluations: int = MAX_EVALUATIONS) -> dict:
+def measure(repeats: int = 3, cases: Optional[Sequence[SpeedCase]] = None,
+            max_evaluations: int = MAX_EVALUATIONS) -> dict:
     """
     Overhead per evaluation of every case (best of `repeats`), in microseconds and `relative` to the calibration
     workload (overhead in microseconds divided by the calibration time in seconds), its peak memory `peak_mb`, plus
@@ -139,10 +153,14 @@ def measure(repeats: int = 3, cases: Optional[Sequence[SpeedCase]] = None, max_e
     """
     cases = SPEED_CASES if cases is None else cases
     calibration = calibration_seconds()
-    overheads = {case.name: min(_overhead_us(case, max_evaluations) for _ in range(repeats)) for case in cases}
-    peaks = {case.name: _peak_mb(case, max_evaluations) for case in cases}
-    per_case: Dict[str, Dict[str, float]] = {name: {'overhead_us': us, 'relative': us / calibration, 'peak_mb': peaks[name]}
-                                             for name, us in overheads.items()}
-    mean = _geometric_mean(list(overheads.values()))
-    return {'cases': per_case, 'overhead_us': mean, 'relative': mean / calibration, 'calibration_seconds': calibration,
-            'peak_mb': _geometric_mean(list(peaks.values()))}
+    per_case: Dict[str, Dict[str, float]] = {}
+    for case in cases:
+        overhead = min(_overhead_us(case, max_evaluations) for _ in range(repeats))
+        per_case[case.name] = {'overhead_us': overhead, 'relative': overhead / calibration}
+    for case in cases:  # Afterwards, so tracing the memory never touches the timings.
+        per_case[case.name]['peak_mb'] = _peak_mb(case, max_evaluations)
+
+    mean_overhead = _geometric_mean([row['overhead_us'] for row in per_case.values()])
+    mean_peak = _geometric_mean([row['peak_mb'] for row in per_case.values()])
+    return {'cases': per_case, 'overhead_us': mean_overhead, 'relative': mean_overhead / calibration,
+            'calibration_seconds': calibration, 'peak_mb': mean_peak}

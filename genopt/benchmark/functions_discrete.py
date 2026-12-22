@@ -1,6 +1,7 @@
 """
 Integer, mixed (floats + integers + categoricals) and combinatorial problems. Combinatorial problems use fixed value
-lists as params. Their optima are exact: closed form, dynamic programming or exhaustive enumeration, computed once per process.
+lists as params. Their optima are exact: closed form, dynamic programming or exhaustive enumeration, computed once per
+process.
 """
 import numpy as np
 
@@ -8,29 +9,34 @@ from functools import lru_cache
 from typing import List
 
 from genopt.benchmark.functions_continuous import rastrigin, rosenbrock, sphere
-from genopt.benchmark.problem import (INSTANCE_SEED, Problem, VectorObjective, default_budget, gene_names, int_params,
-                                      list_params)
+from genopt.benchmark.problem import (INSTANCE_SEED, Problem, VectorObjective, default_budget, float_params, gene_names,
+                                      int_params, list_params)
 from genopt.parameters import Parameters
 
 LETTERS = list('abcdefghijklmnopqrstuvwxyz')
 
 
 def _int_shift(dims: int, spread: int) -> np.ndarray:
-    return np.array([(i * 37) % (2 * spread + 1) - spread for i in range(dims)], dtype=float)
+    values = np.arange(dims) * 37 % (2 * spread + 1)  # Pseudo-random, in [0, 2 * spread].
+    return (values - spread).astype(float)
+
+
+def _integer_problem(name: str, bound: int, objective: VectorObjective, optimum_point) -> Problem:
+    return Problem(name, 'integer', int_params(objective.dims, -bound, bound), objective, 'minimize',
+                   default_budget(objective.dims), optimum=0.0, optimum_genes=objective.genes(optimum_point))
 
 
 def integer_problems() -> List[Problem]:
     """Integer versions of classic functions; their optimum is an integer point."""
-    sphere_objective = VectorObjective(sphere, 10, _int_shift(10, 30))
-    rastrigin_objective = VectorObjective(rastrigin, 10, _int_shift(10, 3), scale=0.1)
+    sphere_shift = _int_shift(10, 30)
+    rastrigin_shift = _int_shift(10, 3)
+    sphere_objective = VectorObjective(sphere, 10, sphere_shift)
+    rastrigin_objective = VectorObjective(rastrigin, 10, rastrigin_shift, scale=0.1)
     rosenbrock_objective = VectorObjective(rosenbrock, 5)
     return [
-        Problem('integer-sphere-10d', 'integer', int_params(10, -100, 100), sphere_objective, 'minimize', default_budget(10),
-                optimum=0.0, optimum_genes=sphere_objective.genes(sphere_objective.shift.astype(int))),
-        Problem('integer-rastrigin-10d', 'integer', int_params(10, -50, 50), rastrigin_objective, 'minimize', default_budget(10),
-                optimum=0.0, optimum_genes=rastrigin_objective.genes(rastrigin_objective.shift.astype(int))),
-        Problem('integer-rosenbrock-5d', 'integer', int_params(5, -10, 10), rosenbrock_objective, 'minimize', default_budget(5),
-                optimum=0.0, optimum_genes=rosenbrock_objective.genes([1] * 5)),
+        _integer_problem('integer-sphere-10d', 100, sphere_objective, sphere_shift.astype(int)),
+        _integer_problem('integer-rastrigin-10d', 50, rastrigin_objective, rastrigin_shift.astype(int)),
+        _integer_problem('integer-rosenbrock-5d', 10, rosenbrock_objective, [1] * 5),
     ]
 
 
@@ -45,8 +51,10 @@ class ShiftedByCategory:
     PENALTY = {'a': 2.0, 'b': 0.0, 'c': 1.0, 'd': 3.0}
 
     def __call__(self, genes: dict) -> float:
-        floats = sum((genes[f'x{i}'] - 1 - self.FLOAT_SHIFT[genes['c0']]) ** 2 for i in range(3))
-        ints = sum((genes[f'n{i}'] - 3 + self.INT_SHIFT[genes['c1']]) ** 2 for i in range(3))
+        float_shift = self.FLOAT_SHIFT[genes['c0']]
+        int_shift = self.INT_SHIFT[genes['c1']]
+        floats = sum((genes[name] - 1 - float_shift) ** 2 for name in ('x0', 'x1', 'x2'))
+        ints = sum((genes[name] - 3 + int_shift) ** 2 for name in ('n0', 'n1', 'n2'))
         return floats + ints + self.PENALTY[genes['c0']] + self.PENALTY[genes['c1']]
 
 
@@ -61,27 +69,37 @@ class HyperparameterSurrogate:
     ACTIVATION_PENALTY = {'relu': 0.01, 'tanh': 0.04, 'gelu': 0.0}
 
     def __call__(self, genes: dict) -> float:
-        return (0.1 + 0.4 * ((genes['log_lr'] - self.BEST_LOG_LR[genes['optimizer']]) / 2.5) ** 2
-                + 0.002 * (genes['depth'] - 6) ** 2 + 0.5 * (genes['dropout'] - 0.2) ** 2
-                + 0.003 * (genes['batch_size_exponent'] - 6) ** 2
-                + self.OPTIMIZER_PENALTY[genes['optimizer']] + self.ACTIVATION_PENALTY[genes['activation']])
+        best_log_lr = self.BEST_LOG_LR[genes['optimizer']]
+        learning_rate = 0.4 * ((genes['log_lr'] - best_log_lr) / 2.5) ** 2
+        depth = 0.002 * (genes['depth'] - 6) ** 2
+        dropout = 0.5 * (genes['dropout'] - 0.2) ** 2
+        batch_size = 0.003 * (genes['batch_size_exponent'] - 6) ** 2
+        optimizer = self.OPTIMIZER_PENALTY[genes['optimizer']]
+        activation = self.ACTIVATION_PENALTY[genes['activation']]
+        return 0.1 + learning_rate + depth + dropout + batch_size + optimizer + activation
 
 
 def mixed_problems() -> List[Problem]:
     category = Parameters.suggest_categorical(['a', 'b', 'c', 'd'])
-    shifted_params = {**{f'x{i}': Parameters.suggest_float(-5, 5) for i in range(3)},
-                      **{f'n{i}': Parameters.suggest_int(-10, 10) for i in range(3)}, 'c0': category, 'c1': category}
-    surrogate_params = {'log_lr': Parameters.suggest_float(-5, 0), 'depth': Parameters.suggest_int(1, 12),
-                        'dropout': Parameters.suggest_float(0, 0.8), 'batch_size_exponent': Parameters.suggest_int(3, 9),
-                        'optimizer': Parameters.suggest_categorical(['sgd', 'adam', 'rmsprop']),
-                        'activation': Parameters.suggest_categorical(['relu', 'tanh', 'gelu'])}
+    shifted_params = float_params(3, -5, 5)
+    shifted_params.update({f'n{i}': Parameters.suggest_int(-10, 10) for i in range(3)})
+    shifted_params.update({'c0': category, 'c1': category})
+    shifted_optimum = {'x0': 2.5, 'x1': 2.5, 'x2': 2.5, 'n0': 1, 'n1': 1, 'n2': 1, 'c0': 'b', 'c1': 'b'}
+    surrogate_params = {
+        'log_lr': Parameters.suggest_float(-5, 0),
+        'depth': Parameters.suggest_int(1, 12),
+        'dropout': Parameters.suggest_float(0, 0.8),
+        'batch_size_exponent': Parameters.suggest_int(3, 9),
+        'optimizer': Parameters.suggest_categorical(['sgd', 'adam', 'rmsprop']),
+        'activation': Parameters.suggest_categorical(['relu', 'tanh', 'gelu']),
+    }
+    surrogate_optimum = {'log_lr': -3.0, 'depth': 6, 'dropout': 0.2, 'batch_size_exponent': 6, 'optimizer': 'adam',
+                         'activation': 'gelu'}
     return [
-        Problem('mixed-shifted-by-category', 'mixed', shifted_params, ShiftedByCategory(), 'minimize', default_budget(8), optimum=0.0,
-                optimum_genes={'x0': 2.5, 'x1': 2.5, 'x2': 2.5, 'n0': 1, 'n1': 1, 'n2': 1, 'c0': 'b', 'c1': 'b'}),
+        Problem('mixed-shifted-by-category', 'mixed', shifted_params, ShiftedByCategory(), 'minimize',
+                default_budget(8), optimum=0.0, optimum_genes=shifted_optimum),
         Problem('mixed-hyperparameter-surrogate', 'mixed', surrogate_params, HyperparameterSurrogate(), 'minimize',
-                default_budget(6), optimum=0.1,
-                optimum_genes={'log_lr': -3.0, 'depth': 6, 'dropout': 0.2, 'batch_size_exponent': 6, 'optimizer': 'adam',
-                               'activation': 'gelu'}),
+                default_budget(6), optimum=0.1, optimum_genes=surrogate_optimum),
     ]
 
 
@@ -104,7 +122,8 @@ def deceptive_trap(bits, block: int = 4):
     towards all zeros. Maximum: the number of bits.
     """
     ones = bits.reshape(-1, block).sum(axis=1)
-    return np.sum(np.where(ones == block, block, block - 1 - ones))
+    block_scores = np.where(ones == block, block, block - 1 - ones)
+    return np.sum(block_scores)
 
 
 class NKLandscape:
@@ -112,12 +131,18 @@ class NKLandscape:
 
     def __init__(self, n: int, k: int, seed: int):
         rng = np.random.default_rng(seed)
-        self.n, self.k = n, k
+        self.n = n
         self.tables = rng.random((n, 2 ** (k + 1)))
-        self.columns = [[i] + list(rng.choice([j for j in range(n) if j != i], size=k, replace=False)) for i in range(n)]
+        columns = []
+        for i in range(n):
+            others = [j for j in range(n) if j != i]
+            neighbours = rng.choice(others, size=k, replace=False)
+            columns.append([i, *neighbours])
+        self.columns = np.array(columns)
+        self.powers = 2 ** np.arange(k + 1)  # To read the bits of the columns as the index of a table.
 
     def __call__(self, bits):
-        indexes = [sum(int(bits[c]) << position for position, c in enumerate(columns)) for columns in self.columns]
+        indexes = (bits[self.columns].astype(int) * self.powers).sum(axis=1)
         return np.mean(self.tables[np.arange(self.n), indexes])
 
     def maximum(self) -> float:
@@ -125,7 +150,7 @@ class NKLandscape:
         codes = np.arange(2 ** self.n)
         fitness = np.zeros(len(codes))
         for i, columns in enumerate(self.columns):
-            index = sum(((codes >> c) & 1) << position for position, c in enumerate(columns))
+            index = sum(((codes >> column) & 1) * power for column, power in zip(columns, self.powers))
             fitness += self.tables[i][index]
         return float(fitness.max() / self.n)
 
@@ -135,18 +160,22 @@ class Knapsack:
 
     def __init__(self, n: int, seed: int):
         rng = np.random.default_rng(seed)
-        self.weights, self.values = rng.integers(5, 41, n), rng.integers(10, 101, n)
+        self.weights = rng.integers(5, 41, n)
+        self.values = rng.integers(10, 101, n)
         self.capacity = int(self.weights.sum() // 2)
 
     def __call__(self, bits):
         weight = int(self.weights @ bits)
-        return self.values @ bits if weight <= self.capacity else self.capacity - weight
+        if weight > self.capacity:
+            return self.capacity - weight
+        return self.values @ bits
 
     def maximum(self) -> float:
         """Dynamic programming over the capacity: best[w] is the best value with total weight at most w."""
         best = np.zeros(self.capacity + 1)
         for weight, value in zip(self.weights, self.values):
-            best[weight:] = np.maximum(best[weight:], best[:self.capacity + 1 - weight] + value)
+            with_item = best[:self.capacity + 1 - weight] + value
+            best[weight:] = np.maximum(best[weight:], with_item)
         return float(best[-1])
 
 
@@ -156,11 +185,14 @@ class MaxCut:
     def __init__(self, n: int, seed: int):
         rng = np.random.default_rng(seed)
         self.n = n
-        self.weights = np.triu(rng.integers(1, 11, (n, n)) * (rng.random((n, n)) < 0.5), 1).astype(float)
+        weights = rng.integers(1, 11, (n, n))
+        has_edge = rng.random((n, n)) < 0.5
+        self.weights = np.triu(weights * has_edge, 1).astype(float)
 
     def __call__(self, bits):
         bits = np.asarray(bits, dtype=float)
-        return float(np.sum(self.weights * np.abs(bits[:, None] - bits[None, :])))
+        is_cut = np.abs(bits[:, None] - bits[None, :])
+        return float(np.sum(self.weights * is_cut))
 
     def maximum(self) -> float:
         """Exhaustive enumeration of the 2^N partitions."""
@@ -186,7 +218,8 @@ class LetterObjective(VectorObjective):
     """Objective for letter genes: converts each letter to its index before calling the function."""
 
     def __call__(self, genes: dict):
-        return super().__call__({name: LETTERS.index(genes[name]) for name in self.names})
+        indexes = {name: LETTERS.index(genes[name]) for name in self.names}
+        return super().__call__(indexes)
 
 
 @lru_cache(maxsize=None)
@@ -212,7 +245,9 @@ def combinatorial_problems() -> List[Problem]:
     def all_ones(dims: int) -> dict:
         return dict.fromkeys(gene_names(dims), 1)
 
-    nk, knapsack, max_cut = _nk(), _knapsack(), _max_cut()
+    nk = _nk()
+    knapsack = _knapsack()
+    max_cut = _max_cut()
     problems = [
         bits_problem('onemax-50', 50, one_max, 50, all_ones(50)),
         bits_problem('onemax-100', 100, one_max, 100, all_ones(100)),
@@ -223,7 +258,8 @@ def combinatorial_problems() -> List[Problem]:
         bits_problem('max-cut-20', 20, max_cut, max_cut.maximum()),
     ]
     string = StringMatching(20, seed=INSTANCE_SEED)
+    target = [LETTERS[index] for index in string.target]
     problems.append(Problem('string-matching-20', 'combinatorial', list_params(20, LETTERS),
                             LetterObjective(string, 20), 'maximize', default_budget(20), optimum=20.0,
-                            optimum_genes={name: LETTERS[i] for name, i in zip(gene_names(20), string.target)}))
+                            optimum_genes=dict(zip(gene_names(20), target))))
     return problems

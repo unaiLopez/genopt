@@ -8,11 +8,10 @@ import numpy as np
 import pandas as pd
 
 from genopt import GeneticOptimizer
-from genopt.evaluation import EvaluationCache
 from genopt.parameters import Parameters
 from genopt.pareto import non_dominated_sort
 
-from tests.individuals import genes, make_individual
+from tests.individuals import make_individual
 
 
 FLEXIBLE_PARAMS = {
@@ -58,7 +57,8 @@ def zdt1(individual):
 
 def hypervolume_2d(points, reference):
     # Area dominated by the points (minimization) and bounded by the reference point.
-    area, best_f2 = 0.0, reference[1]
+    area = 0.0
+    best_f2 = reference[1]
     for f1, f2 in sorted(point for point in points if point[0] < reference[0] and point[1] < reference[1]):
         if f2 < best_f2:
             area += (reference[0] - f1) * (best_f2 - f2)
@@ -120,7 +120,8 @@ class TestGeneticOptimizer(unittest.TestCase):
 
     def test_population_size_is_kept(self):
         for elite_rate, selection_rate in [(0.0, 1.0), (0.05, 1.0), (1.0, 1.0), (0.3, 0.0), (0.15, 0.7)]:
-            optimizer = GeneticOptimizer(FLEXIBLE_PARAMS, num_population=10, elite_rate=elite_rate, selection_rate=selection_rate, verbose=0)
+            optimizer = GeneticOptimizer(FLEXIBLE_PARAMS, num_population=10, elite_rate=elite_rate,
+                                         selection_rate=selection_rate, verbose=0)
             results = optimizer.optimize(single_objective, 'minimize', num_generations=3)
             self.assertEqual(len(results.last_generation_individuals_dataframe), 10)
 
@@ -154,7 +155,8 @@ class TestGeneticOptimizer(unittest.TestCase):
         self.assertNotIn('best_score', results.last_generation_individuals_dataframe.columns)
 
     def test_multiple_objectives(self):
-        _, results = run(objective=multiple_objective, direction=['minimize', 'maximize'], weights=[0.5, 0.5], score_names=['a', 'b'])
+        _, results = run(objective=multiple_objective, direction=['minimize', 'maximize'], weights=[0.5, 0.5],
+                         score_names=['a', 'b'])
         for df in [results.best_per_generation_dataframe, results.last_generation_individuals_dataframe]:
             self.assertIn('a', df.columns)
             self.assertIn('b', df.columns)
@@ -164,12 +166,14 @@ class TestGeneticOptimizer(unittest.TestCase):
 
     def test_multiple_objectives_returned_as_list_or_numpy_array(self):
         for container in [list, np.array]:
-            _, results = run(objective=lambda individual: container(multiple_objective(individual)), direction=['minimize', 'maximize'], score_names=['a', 'b'])
+            _, results = run(objective=lambda individual: container(multiple_objective(individual)),
+                             direction=['minimize', 'maximize'], score_names=['a', 'b'])
             self.assertEqual(len(results.best_score), 2)
             self.assertIn('a', results.last_generation_individuals_dataframe.columns)
 
     def test_multiple_objectives_best_score_matches_tables(self):
-        _, results = run(objective=multiple_objective, direction=['minimize', 'maximize'], weights=[0.7, 0.3], score_names=['a', 'b'], num_generations=15)
+        _, results = run(objective=multiple_objective, direction=['minimize', 'maximize'], weights=[0.7, 0.3],
+                         score_names=['a', 'b'], num_generations=15)
         best_row = results.best_per_generation_dataframe.iloc[0]
         front_row = results.pareto_front_dataframe.iloc[0]
         self.assertEqual((best_row['a'], best_row['b']), tuple(results.best_score))
@@ -215,7 +219,8 @@ class TestGeneticOptimizer(unittest.TestCase):
     def test_multiple_objectives_best_compromise_is_not_lost(self):
         # Regression: with population relative normalization, a better compromise found in generation 0 could be
         # dropped because outliers of later populations changed the normalization.
-        _, results = run(objective=multiple_objective, direction=['minimize', 'maximize'], weights=[0.7, 0.3], num_generations=20)
+        _, results = run(objective=multiple_objective, direction=['minimize', 'maximize'], weights=[0.7, 0.3],
+                         num_generations=20)
         df = results.best_per_generation_dataframe.sort_values('generation')
         reference = results.pareto_front_dataframe
         ideal = np.array([reference['best_score_0'].min(), -reference['best_score_1'].max()])
@@ -260,11 +265,13 @@ class TestGeneticOptimizer(unittest.TestCase):
 
     def test_multiple_objectives_with_weights_that_have_float_rounding(self):
         three_objectives = lambda individual: (individual['x'] ** 2, individual['y'], individual['k'])
-        _, results = run(objective=three_objectives, direction=['minimize', 'maximize', 'minimize'], weights=[0.7, 0.2, 0.1])
+        _, results = run(objective=three_objectives, direction=['minimize', 'maximize', 'minimize'],
+                         weights=[0.7, 0.2, 0.1])
         self.assertEqual(len(results.best_score), 3)
 
     def test_multiple_objectives_with_a_constant_objective(self):
-        _, results = run(objective=lambda individual: (individual['x'] ** 2, 1.0), direction=['minimize', 'maximize'], weights=[0.5, 0.5], num_generations=10)
+        _, results = run(objective=lambda individual: (individual['x'] ** 2, 1.0), direction=['minimize', 'maximize'],
+                         weights=[0.5, 0.5], num_generations=10)
         scores = results.best_per_generation_dataframe.sort_values('generation')['best_score_0'].tolist()
         self.assertEqual(scores, sorted(scores, reverse=True))
 
@@ -304,7 +311,8 @@ class TestGeneticOptimizer(unittest.TestCase):
         self.assertEqual(len(results.best_per_generation_dataframe), 1)
 
     def test_stop_score_multiple_objectives(self):
-        _, results = run(objective=multiple_objective, direction=['minimize', 'maximize'], num_generations=None, stop_score=[10, 5])
+        _, results = run(objective=multiple_objective, direction=['minimize', 'maximize'], num_generations=None,
+                         stop_score=[10, 5])
         self.assertLessEqual(results.best_score[0], 10)
         self.assertGreaterEqual(results.best_score[1], 5)
 
@@ -350,19 +358,8 @@ class TestGeneticOptimizer(unittest.TestCase):
     def test_parallel_fitness_calculation(self):
         _, results_parallel = run(num_generations=3, n_jobs=2)
         _, results_sequential = run(num_generations=3, n_jobs=1)
-        pd.testing.assert_frame_equal(results_parallel.best_per_generation_dataframe, results_sequential.best_per_generation_dataframe)
-
-    def test_random_individuals_avoid_genomes_seen_before(self):
-        optimizer = GeneticOptimizer({'x': list(range(100)), 'y': list(range(100))}, verbose=0, random_state=0)
-        genomes = [tuple(genes(individual)) for individual in optimizer._random_individuals(100, np.random.default_rng(0), EvaluationCache(1000))]
-        # With 10000 possible genomes and 5 attempts per individual, duplicates are practically impossible.
-        self.assertEqual(len(set(genomes)), 100)
-
-    def test_random_individuals_accept_duplicates_when_search_space_is_exhausted(self):
-        optimizer = GeneticOptimizer({'x': [0, 1], 'y': [0, 1]}, verbose=0, random_state=0)
-        genomes = [tuple(genes(individual)) for individual in optimizer._random_individuals(10, np.random.default_rng(0), EvaluationCache(1000))]
-        self.assertEqual(len(genomes), 10)
-        self.assertEqual(set(genomes), {(0, 0), (0, 1), (1, 0), (1, 1)})
+        pd.testing.assert_frame_equal(results_parallel.best_per_generation_dataframe,
+                                      results_sequential.best_per_generation_dataframe)
 
     def test_two_params(self):
         params = {'x': Parameters.suggest_float(-10, 10), 'y': Parameters.suggest_float(-10, 10)}
@@ -417,10 +414,13 @@ class TestObjectiveValues(unittest.TestCase):
     PARAMS = {'x': Parameters.suggest_float(-10, 10)}
 
     def test_nan_is_the_worst_score_in_single_objective_runs(self):
+        def objective(individual):
+            return float('nan') if individual['x'] > 0 else individual['x']
+
         for direction in ('minimize', 'maximize'):
             # Half of the space returns NaN: it must never be reported as the best score.
-            results = GeneticOptimizer(self.PARAMS, num_population=20, random_state=0, verbose=0).optimize(
-                lambda individual: float('nan') if individual['x'] > 0 else individual['x'], direction, num_generations=5)
+            optimizer = GeneticOptimizer(self.PARAMS, num_population=20, random_state=0, verbose=0)
+            results = optimizer.optimize(objective, direction, num_generations=5)
             self.assertFalse(np.isnan(results.best_score))
             self.assertLessEqual(results.best_individual['x'], 0)
 

@@ -36,7 +36,9 @@ def run(path: Path, save: bool, timeout: int) -> None:
         startup.mkdir(parents=True)
         (startup / '00-figures.py').write_text(STATIC_FIGURES if save else NO_FIGURES)
         os.environ['IPYTHONDIR'] = ipython_dir
-        NotebookClient(notebook, timeout=timeout, kernel_name='python3', resources={'metadata': {'path': str(path.parent)}}).execute()
+        resources = {'metadata': {'path': str(path.parent)}}
+        client = NotebookClient(notebook, timeout=timeout, kernel_name='python3', resources=resources)
+        client.execute()
     if save:
         nbformat.write(notebook, path)
 
@@ -47,7 +49,8 @@ def main() -> int:
     parser.add_argument('--check', action='store_true', help='Run the notebooks without saving them.')
     parser.add_argument('--timeout', type=int, default=600, help='Maximum seconds per cell.')
     args = parser.parse_args()
-    for path in args.notebooks or sorted((ROOT / 'examples').glob('*.ipynb')):
+    notebooks = args.notebooks or sorted((ROOT / 'examples').glob('*.ipynb'))
+    for path in notebooks:
         print(f'running {path.name}', flush=True)
         run(path, save=not args.check, timeout=args.timeout)
     return 0

@@ -6,6 +6,7 @@ import numpy as np
 from genopt import GeneticOptimizer, memory
 from genopt.breeding import Breeder
 from genopt.evaluation import EvaluationCache
+from genopt.exploration import random_individuals
 from genopt.genealogy import Genealogy
 from genopt.parameters import Parameters
 from genopt.search_space import SearchSpace
@@ -29,14 +30,14 @@ class TestIndividualOrigin(unittest.TestCase):
         self.population = [registered(genealogy, 0, (float(i), -float(i))) for i in range(4)]
 
     def test_random_individuals_have_no_parents_and_origin_random(self):
-        for individual in GeneticOptimizer(PARAMS)._random_individuals(5, self.rng, EvaluationCache(0)):
+        for individual in random_individuals(SPACE, 5, self.rng, EvaluationCache(0)):
             self.assertEqual((individual.parents, individual.origin, individual.generation), ((), 'random', 0))
 
     def test_children_record_their_parents(self):
         brood = Breeder(SPACE, tournament_size=2, prob_mutation=0.0).breed(self.population, 30, self.rng)
         self.assertEqual({child.origin for child in brood.children}, {'crossover'})
-        self.assertEqual([child.parents for child in brood.children],
-                         [tuple(self.population[i].id for i in pair) for pair in brood.parents.tolist()])
+        for child, (first, second) in zip(brood.children, brood.parents):
+            self.assertEqual(child.parents, (self.population[first].id, self.population[second].id))
 
     def test_mutation_marks_only_children_that_changed(self):
         children = Breeder(SPACE, tournament_size=2, prob_mutation=1.0).breed(self.population, 20, self.rng).children
@@ -50,7 +51,8 @@ class TestIndividualOrigin(unittest.TestCase):
 class TestGenealogy(unittest.TestCase):
     def test_add_assigns_distinct_ids_and_ancestors_returns_the_lineage_oldest_first(self):
         genealogy = Genealogy()
-        a, b = registered(genealogy, 0), registered(genealogy, 0)
+        a = registered(genealogy, 0)
+        b = registered(genealogy, 0)
         child = registered(genealogy, 1, parents=(a.id, b.id), origin='crossover')
         grandchild = registered(genealogy, 2, parents=(child.id,), origin='mutation')
         self.assertEqual(len({a.id, b.id, child.id, grandchild.id}), 4)
@@ -70,7 +72,8 @@ class TestGenealogy(unittest.TestCase):
 
     def test_prune_drops_what_no_root_descends_from(self):
         genealogy = Genealogy()
-        a, b = registered(genealogy, 0), registered(genealogy, 0)
+        a = registered(genealogy, 0)
+        b = registered(genealogy, 0)
         child = registered(genealogy, 1, parents=(a.id, b.id), origin='crossover')
         orphan = registered(genealogy, 1, parents=(b.id,), origin='mutation')
         genealogy.prune([child.id])
@@ -100,7 +103,9 @@ class TestGenealogy(unittest.TestCase):
 class TestGenealogyInRuns(unittest.TestCase):
     def run_optimizer(self, direction='minimize', **kwargs):
         def objective(genes):
-            return genes['x'] ** 2 + genes['y'] ** 2 if direction == 'minimize' else (genes['x'] ** 2, (genes['x'] - 2) ** 2 + genes['y'] ** 2)
+            if direction == 'minimize':
+                return genes['x'] ** 2 + genes['y'] ** 2
+            return genes['x'] ** 2, (genes['x'] - 2) ** 2 + genes['y'] ** 2
         optimizer = GeneticOptimizer(PARAMS, num_population=20, random_state=3, verbose=0)
         return optimizer.optimize(objective, direction, num_generations=kwargs.get('num_generations', 15))
 
@@ -149,7 +154,8 @@ class TestGenealogyInRuns(unittest.TestCase):
     def test_genealogy_stays_bounded_in_a_long_run(self):
         optimizer = GeneticOptimizer(PARAMS, num_population=8, random_state=0, verbose=0)
         with mock.patch.object(memory, 'GENEALOGY_SIZE', 200):
-            results = optimizer.optimize(lambda genes: genes['x'] ** 2 + genes['y'] ** 2, 'minimize', num_generations=1500)
+            results = optimizer.optimize(lambda genes: genes['x'] ** 2 + genes['y'] ** 2, 'minimize',
+                                         num_generations=1500)
         self.assertLessEqual(len(results.genealogy), 200)
         self.assertTrue(results.genealogy.ancestors(results.best_id))
         self.assertEqual(results.genealogy.ancestors(results.best_id)[-1].fitness, results.best_score)

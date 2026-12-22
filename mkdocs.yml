@@ -7,6 +7,10 @@ edit_uri: edit/master/docs/
 exclude_docs: |
   benchmark/baseline.json
 
+validation:
+  links:
+    anchors: warn
+
 theme:
   name: material
   palette:
@@ -41,12 +45,16 @@ nav:
   - Getting started: getting-started.md
   - Guides:
       - How it works: guides/how-it-works.md
+      - Priors and local search: guides/learning.md
+      - Practical tips: guides/tips.md
       - Multi-objective optimization: guides/multi-objective.md
       - Visualization: guides/visualization.md
-  - Reference:
-      - API: reference/api.md
+  - Examples: https://github.com/unaiLopez/genopt/tree/master/examples
+  - API reference: reference/api.md
   - Benchmark:
       - Method and scores: benchmark/index.md
       - Latest results: benchmark/results.md
+  - What's new: versions.md
   - Development:
+      - Contributing: development/contributing.md
       - Releasing: development/releasing.md

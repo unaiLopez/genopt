@@ -38,11 +38,16 @@ class Visualizer:
         return not isinstance(self.results.direction, str)
 
     def convergence(self, x: str = 'generation', title: Optional[str] = None) -> go.Figure:
-        """Best score so far and the middle half of the population, per generation (x='generation') or evaluation (x='evaluations')."""
+        """
+        Best score so far and the middle half of the population, per generation (x='generation') or evaluation
+        (x='evaluations').
+        """
         return convergence(self.results, x, title)
 
     def pareto_front(self, title: Optional[str] = None) -> go.Figure:
-        """Non dominated solutions (multiple objective only): 2D or 3D scatter, parallel coordinates for more objectives."""
+        """
+        Non dominated solutions (multiple objective only): 2D or 3D scatter, parallel coordinates for more objectives.
+        """
         return pareto_front(self.results, title)
 
     def parameter_evolution(self, title: Optional[str] = None) -> go.Figure:
@@ -50,7 +55,9 @@ class Visualizer:
         return parameter_evolution(self.results, title)
 
     def evolution_tree(self, animate: bool = True, title: Optional[str] = None) -> go.Figure:
-        """Ancestry of the chosen solution. With `animate`, a play button and a slider reveal it generation by generation."""
+        """
+        Ancestry of the chosen solution. With `animate`, a play button and a slider reveal it generation by generation.
+        """
         return evolution_tree(self.results, animate, title)
 
     def report(self, path: str, plotlyjs: str = 'inline', title: Optional[str] = None) -> str:

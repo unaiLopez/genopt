@@ -17,10 +17,13 @@ def results(seeds_by_category=None):
             problems[f'{category}{index}'] = {
                 'category': category, 'final': 2.0 + index, 'anytime': 1.0, 'random_search': 1.0,
                 'seeds': {'final': [2.0 + index + 0.1 * k for k in range(seeds)], 'random_search': [1.0] * seeds}}
-    categories = {c: {'final': 3.0 if c == 'a' else 2.0, 'anytime': 1.0, 'random_search': 1.0} for c in seeds_by_category}
-    speed = {'calibration_seconds': 0.05, 'overhead_us': 76.0, 'relative': 1500.0,
-             'cases': {name: {'overhead_us': us, 'relative': us * 20} for name, us in
-                       [('float-30d', 60.0), ('float-10d', 28.0), ('float-1000d', 1600.0)]}}
+    categories = {}
+    for category in seeds_by_category:
+        final = 3.0 if category == 'a' else 2.0
+        categories[category] = {'final': final, 'anytime': 1.0, 'random_search': 1.0}
+    overheads = {'float-30d': 60.0, 'float-10d': 28.0, 'float-1000d': 1600.0}
+    cases = {name: {'overhead_us': overhead, 'relative': overhead * 20} for name, overhead in overheads.items()}
+    speed = {'calibration_seconds': 0.05, 'overhead_us': 76.0, 'relative': 1500.0, 'cases': cases}
     return {'suite': 'quick', 'version': '0', 'score': 2.5, 'anytime_score': 1.0, 'random_search_score': 1.0,
             'categories': categories, 'problems': problems, 'speed': speed}
 

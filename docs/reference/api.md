@@ -9,9 +9,9 @@ from genopt.visualization import Visualizer   # pip install "genopt[plot]"
 
 | Argument | Default | Description |
 |---|---|---|
-| `params` | required | `{name: list of values}` or `{name: Parameters range}`. See [search space](../getting-started.md#search-space). |
+| `params` | required | `{name: list of values}` or `{name: Parameters range}`; names are strings or integers. See [search space](../getting-started.md#search-space). |
 | `num_population` | `100` | Individuals per generation. |
-| `selection_rate` | `0.5` | Share of the non-elite population replaced by children, in $[0, 1]$. |
+| `selection_rate` | `0.5` | Share of the non-elite evaluations spent on children, in $[0, 1]$. The rest go to [exploration](../guides/how-it-works.md#exploration). |
 | `tournament_size` | `5` | Contestants per tournament, at least 2 ([selection](../guides/how-it-works.md#selection)). |
 | `prob_mutation` | `0.1` | Probability that a child mutates. |
 | `elite_rate` | `0.1` | Share of the best that survive unchanged. |
@@ -19,8 +19,8 @@ from genopt.visualization import Visualizer   # pip install "genopt[plot]"
 | `random_state` | `None` | An integer (each `optimize()` is reproducible) or a `numpy.random.Generator`. The global random state is never touched. |
 | `cache_size` | `100_000` | Keyword only. Genomes remembered to avoid re-evaluation; `0` for noisy objectives. |
 
-Invalid arguments raise `ValueError`. The selection, crossover and mutation methods are
-[learned during the run](../guides/how-it-works.md#choosing-the-methods).
+Invalid arguments raise `ValueError`. The selection, crossover, mutation and exploration methods
+are [learned during the run](../guides/how-it-works.md#choosing-the-methods).
 
 ## `optimize(objective, direction, ...)`
 
@@ -49,7 +49,7 @@ At least one stop criterion is required. Returns `Results`.
 | `history_dataframe` | Per generation: `num_evaluations`, best score, and population `_min`, `_q25`, `_median`, `_q75`, `_max` per objective. |
 | `top_solutions_dataframe` | One objective: the 100 best distinct solutions. |
 | `pareto_front_dataframe` | Several objectives: the front, best compromise first. |
-| `genealogy`, `best_id` | Family tree. `genealogy.ancestors(best_id)` lists `Node(id, parents, generation, origin, fitness, genes)`, oldest first; `origin` is `'random'`, `'crossover'` or `'mutation'`. |
+| `genealogy`, `best_id` | Family tree. `genealogy.ancestors(best_id)` lists `Node(id, parents, generation, origin, fitness, genes)`, oldest first; `origin` is `'random'`, `'crossover'`, `'mutation'` or `'local search'`. |
 | `direction`, `score_names`, `log_params` | What was optimized, the score column names and the log-scale parameters. |
 
 Long runs keep an evenly spread subset of the generations in the history tables ([memory](../guides/how-it-works.md#memory)).

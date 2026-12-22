@@ -17,14 +17,17 @@ def parents(genome_1, genome_2, fitnesses=(None, None)):
 
 def cross(crossover_type, parent_1, parent_2, rng):
     # A batch of one pair.
-    children = Crossover(crossover_type).crossover(np.stack([parent_1.codes, parent_2.codes]), np.array([[0, 1]]), parent_1.space, rng)
+    codes = np.stack([parent_1.codes, parent_2.codes])
+    children = Crossover(crossover_type).crossover(codes, np.array([[0, 1]]), parent_1.space, rng)
     return [Individual(parent_1.space, codes) for codes in children]
 
 
 class TestCrossover(unittest.TestCase):
     def setUp(self):
         self.rng = np.random.default_rng(0)
-        self.parent_1, self.parent_2 = parents(['a0', 'a1', 'a2', 'a3', 'a4', 'a5'], ['b0', 'b1', 'b2', 'b3', 'b4', 'b5'], (1, 2))
+        first = ['a0', 'a1', 'a2', 'a3', 'a4', 'a5']
+        second = ['b0', 'b1', 'b2', 'b3', 'b4', 'b5']
+        self.parent_1, self.parent_2 = parents(first, second, (1, 2))
 
     def _assert_n_point_childs(self, crossover_type, switches):
         for _ in range(100):
@@ -40,7 +43,8 @@ class TestCrossover(unittest.TestCase):
         params = {'x': Parameters.suggest_float(-5, 5), 'n': Parameters.suggest_int(1, 100, log=True),
                   'c': Parameters.suggest_categorical(['a', 'b', 'c']), 'f': [10, 20, 30]}
         space = SearchSpace(params)
-        parent_1, parent_2 = make_individual(space, [-4.0, 3, 'a', 10]), make_individual(space, [4.5, 80, 'b', 30])
+        parent_1 = make_individual(space, [-4.0, 3, 'a', 10])
+        parent_2 = make_individual(space, [4.5, 80, 'b', 30])
         seen = set()
         for _ in range(200):
             for child in cross('sbx', parent_1, parent_2, self.rng):
@@ -54,7 +58,8 @@ class TestCrossover(unittest.TestCase):
     def test_sbx_children_keep_the_mean_of_the_parents_in_unit_space(self):
         space = Parameters.suggest_float(0, 1)
         search_space = SearchSpace({'x': space, 'y': space})
-        parent_1, parent_2 = make_individual(search_space, [0.4, 0.45]), make_individual(search_space, [0.6, 0.55])
+        parent_1 = make_individual(search_space, [0.4, 0.45])
+        parent_2 = make_individual(search_space, [0.6, 0.55])
         checked = 0
         for _ in range(200):
             child_1, child_2 = cross('sbx', parent_1, parent_2, self.rng)
@@ -67,7 +72,8 @@ class TestCrossover(unittest.TestCase):
 
     def test_sbx_works_with_a_single_gene_and_does_not_modify_parents(self):
         space = SearchSpace({'x': Parameters.suggest_float(0, 1)})
-        parent_1, parent_2 = make_individual(space, [0.2]), make_individual(space, [0.8])
+        parent_1 = make_individual(space, [0.2])
+        parent_2 = make_individual(space, [0.8])
         children = cross('sbx', parent_1, parent_2, self.rng)
         self.assertEqual((genes(parent_1), genes(parent_2)), ([0.2], [0.8]))
         self.assertTrue(all(child.fitness is None and len(child) == 1 for child in children))
@@ -75,7 +81,8 @@ class TestCrossover(unittest.TestCase):
     def test_sbx_copies_equal_numeric_genes_unchanged(self):
         space = SearchSpace({'x': Parameters.suggest_float(1e-3, 1e3, log=True), 'n': Parameters.suggest_int(0, 10)})
         gene = 0.1234567891234
-        parent_1, parent_2 = make_individual(space, [gene, 3]), make_individual(space, [gene, 3])
+        parent_1 = make_individual(space, [gene, 3])
+        parent_2 = make_individual(space, [gene, 3])
         for _ in range(50):
             for child in cross('sbx', parent_1, parent_2, self.rng):
                 self.assertEqual(genes(child), [gene, 3])
@@ -90,7 +97,11 @@ class TestCrossover(unittest.TestCase):
         self._assert_n_point_childs('three-point', 3)
 
     def test_one_point_crossover_uses_every_cut_point(self):
-        points = {[gene[0] for gene in genes(cross('one-point', self.parent_1, self.parent_2, self.rng)[0])].index('b') for _ in range(300)}
+        points = set()
+        for _ in range(300):
+            child, _ = cross('one-point', self.parent_1, self.parent_2, self.rng)
+            origins = [gene[0] for gene in genes(child)]
+            points.add(origins.index('b'))
         self.assertEqual(points, {1, 2, 3, 4, 5})
 
     def test_one_point_crossover_with_two_genes(self):
@@ -117,19 +128,22 @@ class TestCrossover(unittest.TestCase):
         codes = np.stack([np.zeros(8), np.ones(8)])
         children = Crossover('three-point').crossover(codes, np.tile([0, 1], (500, 1)), space, self.rng)
         self.assertEqual(children.shape, (1000, 8))
-        np.testing.assert_array_equal(children[0::2] + children[1::2], np.ones((500, 8)))  # Rows 2k and 2k + 1: the children of pair k.
+        # Rows 2k and 2k + 1: the children of pair k.
+        np.testing.assert_array_equal(children[0::2] + children[1::2], np.ones((500, 8)))
         switches = np.abs(np.diff(children[0::2], axis=1)).sum(axis=1)
         self.assertTrue((switches == 3).all() and (children[0::2, 0] == 0).all())
         self.assertGreater(len({row.tobytes() for row in children[0::2]}), 30)  # C(7, 3) = 35 possible cuts.
 
     def test_minimum_genome_length(self):
-        for crossover_type, min_genes in [('one-point', 2), ('two-point', 3), ('three-point', 4), ('uniform', 1), ('gene-pool', 1)]:
+        expected = {'one-point': 2, 'two-point': 3, 'three-point': 4, 'uniform': 1, 'gene-pool': 1}
+        for crossover_type, min_genes in expected.items():
             self.assertEqual(Crossover(crossover_type).min_genes, min_genes)
             child_1, _ = cross(crossover_type, *parents(range(min_genes), range(min_genes)), self.rng)
             self.assertEqual(len(child_1), min_genes)
 
     def test_gene_pool_takes_the_genes_of_the_best_fifth_with_noise_on_the_numbers(self):
-        space = SearchSpace({'x': Parameters.suggest_float(0, 1), 'same': Parameters.suggest_float(0, 1), 'c': list(range(50))})
+        unit = Parameters.suggest_float(0, 1)
+        space = SearchSpace({'x': unit, 'same': unit, 'c': list(range(50))})
         codes = np.column_stack([np.linspace(0.4, 0.9, 50), np.full(50, 0.1234567891234), np.arange(50)])
         children = Crossover('gene-pool').crossover(codes, np.tile([40, 41], (5000, 1)), space, self.rng)
         self.assertEqual(children.shape, (10_000, 3))

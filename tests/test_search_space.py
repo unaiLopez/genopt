@@ -37,12 +37,15 @@ class TestValidateParams(unittest.TestCase):
 
     def test_valid_params(self):
         validate_params({'x': [1, 2, 3], 'y': ['a', 'b'], 'z': np.arange(5), 0: [0, 1]})
-        validate_params({'x': Parameters.suggest_int(1, 10), 'y': Parameters.suggest_categorical(['a']), 'z': Parameters.suggest_float(1, 2)})
+        validate_params({'x': Parameters.suggest_int(1, 10), 'y': Parameters.suggest_categorical(['a']),
+                         'z': Parameters.suggest_float(1, 2)})
 
     def test_invalid_params_fail(self):
         for params in [
             {}, [1, 2], {'x': (1, 2)}, {'x': 3}, {'x': 'abc'}, {'x': [1, 2], 'y': None}, {1.5: [1, 2]}, {'x': []},
-            {'x': {'type': 'bool'}}, {'x': [1, 2], 'y': Parameters.suggest_int(1, 3)}, {'x': Parameters.suggest_int(1, 3), 'y': [1, 2]},
+            {'x': {'type': 'bool'}},
+            {'x': [1, 2], 'y': Parameters.suggest_int(1, 3)},
+            {'x': Parameters.suggest_int(1, 3), 'y': [1, 2]},
         ]:
             with self.assertRaises(ValueError, msg=str(params)):
                 validate_params(params)
@@ -61,7 +64,8 @@ class TestRandomGenes(unittest.TestCase):
     def test_flexible_values_are_in_range(self):
         ints = set(random_genes(Parameters.suggest_int(-2, 2), 300, self.rng))
         self.assertEqual(ints, {-2, -1, 0, 1, 2})
-        self.assertTrue(all(0.5 <= gene <= 1.5 for gene in random_genes(Parameters.suggest_float(0.5, 1.5), 100, self.rng)))
+        values = random_genes(Parameters.suggest_float(0.5, 1.5), 100, self.rng)
+        self.assertTrue(all(0.5 <= value <= 1.5 for value in values))
         choices = set(random_genes(Parameters.suggest_categorical(['a', 'b']), 100, self.rng))
         self.assertEqual(choices, {'a', 'b'})
 
@@ -81,7 +85,8 @@ class TestEncodeDecode(unittest.TestCase):
                         self.assertEqual(decode(encode(value, space), space), value)
 
     def test_encoding_is_in_the_unit_interval(self):
-        for space in [Parameters.suggest_int(1, 1000, log=True), Parameters.suggest_float(1e-6, 1, log=True), Parameters.suggest_float(-2, 3)]:
+        for space in [Parameters.suggest_int(1, 1000, log=True), Parameters.suggest_float(1e-6, 1, log=True),
+                      Parameters.suggest_float(-2, 3)]:
             for unit in (0.0, 0.3, 0.999999, 1.0):
                 self.assertTrue(space['low'] <= decode(unit, space) <= space['high'])
 
@@ -121,7 +126,8 @@ class TestMutateGene(unittest.TestCase):
         self.rng = np.random.default_rng(0)
 
     def test_float_mutation_is_a_small_step_inside_the_bounds(self):
-        for space, gene in [(Parameters.suggest_float(-10, 20), 3.0), (Parameters.suggest_float(1e-6, 1, log=True), 1e-3),
+        for space, gene in [(Parameters.suggest_float(-10, 20), 3.0),
+                            (Parameters.suggest_float(1e-6, 1, log=True), 1e-3),
                             (Parameters.suggest_float(0, 1), 0.0), (Parameters.suggest_float(0, 1), 1.0)]:
             new_genes = np.array([mutate_gene(gene, space, self.rng) for _ in range(1000)])
             self.assertTrue(np.all((space['low'] <= new_genes) & (new_genes <= space['high'])))
@@ -133,7 +139,8 @@ class TestMutateGene(unittest.TestCase):
         new_genes = [mutate_gene(50, space, self.rng) for _ in range(500)]
         self.assertTrue(all(type(g) is int and g != 50 and 0 <= g <= 100 for g in new_genes))
         self.assertTrue(sum(abs(g - 50) == 1 for g in new_genes) > 100)
-        self.assertEqual({mutate_gene(0, Parameters.suggest_int(0, 100), self.rng) for _ in range(50)} - set(range(1, 101)), set())
+        values = {mutate_gene(0, Parameters.suggest_int(0, 100), self.rng) for _ in range(50)}
+        self.assertLessEqual(values, set(range(1, 101)))
 
     def test_int_mutation_with_two_values_flips_at_the_bounds(self):
         space = Parameters.suggest_int(5, 6)
@@ -162,7 +169,8 @@ class TestMutateGene(unittest.TestCase):
         self.assertEqual(mutate_gene(4, Parameters.suggest_int(4, 4), self.rng), 4)
 
     def test_float_is_in_range(self):
-        self.assertTrue(all(-10 <= mutate_gene(0.0, Parameters.suggest_float(-10, 20), self.rng) <= 20 for _ in range(100)))
+        values = [mutate_gene(0.0, Parameters.suggest_float(-10, 20), self.rng) for _ in range(100)]
+        self.assertTrue(all(-10 <= value <= 20 for value in values))
 
 
 class TestIndividual(unittest.TestCase):
@@ -204,7 +212,8 @@ if __name__ == '__main__':
 
 
 class TestSearchSpace(unittest.TestCase):
-    MIXED = {'x': Parameters.suggest_float(-5, 5), 'n': Parameters.suggest_int(-10, 10), 'c': Parameters.suggest_categorical(['a', 'bb'])}
+    MIXED = {'x': Parameters.suggest_float(-5, 5), 'n': Parameters.suggest_int(-10, 10),
+             'c': Parameters.suggest_categorical(['a', 'bb'])}
 
     def test_to_dict_restores_python_types(self):
         genes = SearchSpace(self.MIXED).to_dict(np.array([1.5, 3.0, 1.0]))
@@ -221,7 +230,8 @@ class TestSearchSpace(unittest.TestCase):
         space = SearchSpace({'b': [0, False, 0.0], 'd': [1, 1, 2]})
         self.assertEqual(space.canonical, ([0, 1, 2], [0, 0, 2]))
         self.assertEqual([space.other_codes(0, code) for code in (0.0, 1.0, 2.0)], [[], [], []])  # 0 == False == 0.0.
-        self.assertEqual([space.other_codes(1, code) for code in (0.0, 2.0)], [[2], [0, 0]])  # Duplicates are kept in order.
+        # Duplicates are kept in order.
+        self.assertEqual([space.other_codes(1, code) for code in (0.0, 2.0)], [[2], [0, 0]])
         genes = space.to_dict(np.array([1.0, 2.0]))
         self.assertIs(genes['b'], False)
         self.assertEqual(genes['d'], 2)
@@ -280,7 +290,8 @@ class TestVectorizedKernels(unittest.TestCase):
         np.testing.assert_allclose(np.mean(codes[:, 1] == 0), 2 / 3, atol=0.01)
 
     def test_sbx_keeps_the_mean(self):
-        units_1, units_2 = self.rng.random(SAMPLES), self.rng.random(SAMPLES)
+        units_1 = self.rng.random(SAMPLES)
+        units_2 = self.rng.random(SAMPLES)
         child_1, child_2 = sbx(np.stack([units_1, units_2]), self.rng)
         self.assertTrue(((child_1 >= 0) & (child_1 <= 1) & (child_2 >= 0) & (child_2 <= 1)).all())
         inside = (child_1 > 0) & (child_1 < 1) & (child_2 > 0) & (child_2 < 1)
@@ -291,7 +302,8 @@ class TestVectorizedKernels(unittest.TestCase):
         units = self.rng.random(SAMPLES)
         mutated = polynomial_mutation(units, self.rng)
         self.assertTrue(((mutated >= 0) & (mutated <= 1)).all())
-        # Far from the bounds, |step| = 1 - (2 r) ** (1 / (eta + 1)) with r uniform in [0, 0.5): its median is at 2 r = 0.5.
+        # Far from the bounds, |step| = 1 - (2 r) ** (1 / (eta + 1)) with r uniform in [0, 0.5): its median is at
+        # 2 r = 0.5.
         steps = np.abs(polynomial_mutation(np.full(SAMPLES, 0.5), self.rng) - 0.5)
         expected = 1 - 0.5 ** (1 / (MUTATION_DISTRIBUTION_INDEX + 1))
         self.assertAlmostEqual(np.median(steps) / expected, 1, delta=0.01)
@@ -299,26 +311,43 @@ class TestVectorizedKernels(unittest.TestCase):
     def test_kernels_give_the_same_bits_as_plain_python(self):
         # NumPy's log, exp and power depend on its version and on the CPU, so no kernel may use them.
         params = {'m': Parameters.suggest_int(1, 1000, log=True), 'y': Parameters.suggest_float(1e-3, 1e2, log=True)}
-        space, columns = SearchSpace(params), np.array([0, 1])
+        space = SearchSpace(params)
+        columns = np.array([0, 1])
         codes = space.random(2000, self.rng)
         units = space.encode(codes, columns)
         logs = [((math.log(m) + math.log(m + 1)) / 2, math.log(y)) for m, y in codes.tolist()]
         spans = [(0.0, math.log(1001)), (math.log(1e-3), math.log(1e2))]
-        expected = [[(value - start) / (end - start) for value, (start, end) in zip(row, spans)] for row in logs]
+        expected = []
+        for row in logs:
+            expected.append([(log - start) / (end - start) for log, (start, end) in zip(row, spans)])
         self.assertEqual(units.tolist(), expected)
-        positions = [[start + unit * (end - start) for unit, (start, end) in zip(row, spans)] for row in units.tolist()]
-        expected = [[min(max(math.floor(math.exp(m)), 1), 1000), min(max(math.exp(y), 1e-3), 1e2)] for m, y in positions]
+
+        expected = []
+        for row in units.tolist():
+            log_m, log_y = [start + unit * (end - start) for unit, (start, end) in zip(row, spans)]
+            m = math.floor(math.exp(log_m))
+            y = math.exp(log_y)
+            expected.append([min(max(m, 1), 1000), min(max(y, 1e-3), 1e2)])
         self.assertEqual(space.decode(units, columns).tolist(), expected)
 
         points = self.rng.random(2000)
         r = np.random.default_rng(1).random(2000).tolist()
-        betas = [math.sqrt(math.sqrt(math.sqrt(math.sqrt(2 * x if x <= 0.5 else 1 / (2 * (1 - x)))))) for x in r]
-        expected = [min(max(0.5 * ((1 + b) * u + (1 - b) * 0.3), 0.0), 1.0) for b, u in zip(betas, points.tolist())]
-        self.assertEqual(sbx(np.stack([points, np.full(2000, 0.3)]), np.random.default_rng(1))[0].tolist(), expected)
+        expected = []
+        for u, x in zip(points.tolist(), r):
+            beta = 2 * x if x <= 0.5 else 1 / (2 * (1 - x))
+            for _ in range(4):  # The 16th root.
+                beta = math.sqrt(beta)
+            child = 0.5 * ((1 + beta) * u + (1 - beta) * 0.3)
+            expected.append(min(max(child, 0.0), 1.0))
+        parents = np.stack([points, np.full(2000, 0.3)])
+        first_children, _ = sbx(parents, np.random.default_rng(1))
+        self.assertEqual(first_children.tolist(), expected)
 
         expected = []
         for u, x in zip(points.tolist(), r):
-            step = ((2 * x + (1 - 2 * x) * (1 - u) ** 21) ** (1 / 21) - 1 if x < 0.5
-                    else 1 - (2 * (1 - x) + 2 * (x - 0.5) * u ** 21) ** (1 / 21))
+            if x < 0.5:
+                step = (2 * x + (1 - 2 * x) * (1 - u) ** 21) ** (1 / 21) - 1
+            else:
+                step = 1 - (2 * (1 - x) + 2 * (x - 0.5) * u ** 21) ** (1 / 21)
             expected.append(min(max(u + step, 0.0), 1.0))
         self.assertEqual(polynomial_mutation(points, np.random.default_rng(1)).tolist(), expected)

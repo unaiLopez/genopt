@@ -9,6 +9,8 @@ import cProfile
 import pstats
 import sys
 
+from pathlib import PurePath
+
 from genopt.benchmark.speed import MAX_EVALUATIONS, SPEED_CASES, run_case
 
 # (file, function) -> stage. Cumulative times: these functions do not call each other.
@@ -17,7 +19,9 @@ STAGES = {
     ('mutation.py', 'mutate'): 'mutation',
     ('priors.py', 'choose'): 'method priors',
     ('breeding.py', 'learn'): 'method priors',
-    ('optimizer.py', '_random_individuals'): 'random individuals',
+    ('exploration.py', 'random_individuals'): 'random individuals',
+    ('local_search.py', 'bfgs'): 'local searches',
+    ('local_search.py', 'ma_es'): 'local searches',
     ('selection.py', 'select'): 'selection',
     ('evaluation.py', 'evaluate'): 'evaluation (without the objective)',
     ('optimizer.py', '_sort'): 'sort / NSGA-II',
@@ -51,7 +55,7 @@ def stage_shares(case) -> dict:
     stats = pstats.Stats(profile).stats
     cumulative = {}
     for (path, _, function), (_, _, _, seconds, _) in stats.items():
-        key = (path.replace('\\', '/').rsplit('/', 1)[-1], function)
+        key = (PurePath(path).name, function)
         cumulative[key] = cumulative.get(key, 0.0) + seconds
     objective = cumulative[('profile_speed.py', '__call__')]
     overhead = cumulative[('optimizer.py', 'optimize')] - objective
@@ -66,11 +70,17 @@ def stage_shares(case) -> dict:
 def main(names) -> None:
     cases = [case for case in SPEED_CASES if not names or case.name in names]
     table = {case.name: stage_shares(case) for case in cases}
-    stages = sorted(next(iter(table.values())), key=lambda stage: -sum(shares[stage] for shares in table.values()))
+    totals = {}
+    for shares in table.values():
+        for stage, share in shares.items():
+            totals[stage] = totals.get(stage, 0.0) + share
+    stages = sorted(totals, key=totals.get, reverse=True)
     width = max(len(stage) for stage in stages)
-    print(f"{'stage':<{width}}" + ''.join(f'{name:>20}' for name in table))
+    header = ''.join(f'{name:>20}' for name in table)
+    print(f"{'stage':<{width}}{header}")
     for stage in stages:
-        print(f'{stage:<{width}}' + ''.join(f'{table[name][stage]:19.1f}%' for name in table))
+        cells = ''.join(f'{shares[stage]:19.1f}%' for shares in table.values())
+        print(f'{stage:<{width}}{cells}')
 
 
 if __name__ == '__main__':

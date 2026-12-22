@@ -34,7 +34,8 @@ class TestMutation(unittest.TestCase):
         self.assertEqual(mutate(Mutation('multiple-genes', 1.0, params), params, [0], self.rng), [1])
 
     def test_mutated_genes_stay_in_the_search_space(self):
-        params = SearchSpace({'x': Parameters.suggest_int(0, 10), 'y': Parameters.suggest_categorical(['a', 'b', 'c']), 'z': Parameters.suggest_float(-10, 20)})
+        params = SearchSpace({'x': Parameters.suggest_int(0, 10), 'y': Parameters.suggest_categorical(['a', 'b', 'c']),
+                              'z': Parameters.suggest_float(-10, 20)})
         mutation = Mutation('multiple-genes', 1.0, params)
         for _ in range(100):
             x, y, z = mutate(mutation, params, [4, 'a', 0.0], self.rng)
@@ -42,8 +43,11 @@ class TestMutation(unittest.TestCase):
             self.assertIn(y, ['a', 'b', 'c'])
 
     def test_mutation_probability(self):
-        self.assertEqual(mutate(Mutation('single-gene', 0.0, BINARY_PARAMS), BINARY_PARAMS, [0, 0, 0, 0], self.rng), [0, 0, 0, 0])
-        changed = sum(mutate(Mutation('single-gene', 0.3, BINARY_PARAMS), BINARY_PARAMS, [0, 0, 0, 0], self.rng) != [0, 0, 0, 0] for _ in range(1000))
+        zeros = [0, 0, 0, 0]
+        never = Mutation('single-gene', 0.0, BINARY_PARAMS)
+        sometimes = Mutation('single-gene', 0.3, BINARY_PARAMS)
+        self.assertEqual(mutate(never, BINARY_PARAMS, zeros, self.rng), zeros)
+        changed = sum(mutate(sometimes, BINARY_PARAMS, zeros, self.rng) != zeros for _ in range(1000))
         self.assertTrue(250 < changed < 350, changed)
 
     def test_choice_genes_change_to_a_different_value(self):
@@ -62,7 +66,8 @@ class TestMutation(unittest.TestCase):
 
     def test_mutation_of_duplicate_list_values(self):
         space = SearchSpace({'d': [1, 1, 2]})
-        self.assertTrue(all(mutate(Mutation('single-gene', 1.0, space), space, [1], self.rng) == [2] for _ in range(50)))
+        mutation = Mutation('single-gene', 1.0, space)
+        self.assertTrue(all(mutate(mutation, space, [1], self.rng) == [2] for _ in range(50)))
 
     def test_mutation_keeps_type_distinct_values(self):
         # 0 == False == 0.0, so none of them is a different value: the gene cannot change.
@@ -76,7 +81,8 @@ class TestMutation(unittest.TestCase):
             codes = np.zeros((2000, 2))
             mutated, changed = Mutation(mutation_type, 0.5, space).mutate(codes.copy(), self.rng)
             np.testing.assert_array_equal(changed, (mutated != codes).any(axis=1))
-            self.assertTrue(0.22 < changed.mean() < 0.28, changed.mean())  # Half the rows mutate one gene, x half the time.
+            # Half the rows mutate one gene, x half the time.
+            self.assertTrue(0.22 < changed.mean() < 0.28, changed.mean())
 
 
 if __name__ == '__main__':

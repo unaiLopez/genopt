@@ -14,7 +14,11 @@ from genopt.parameters import Parameters
 def branin(v):
     """a (y - b x^2 + c x - r)^2 + s (1 - t) cos(x) + s. Minimum 0.397887357729739 at (pi, 2.275)."""
     x, y = v
-    return (y - 5.1 / (4 * np.pi ** 2) * x ** 2 + 5 / np.pi * x - 6) ** 2 + 10 * (1 - 1 / (8 * np.pi)) * np.cos(x) + 10
+    b = 5.1 / (4 * np.pi ** 2)
+    c = 5 / np.pi
+    t = 1 / (8 * np.pi)
+    parabola = (y - b * x ** 2 + c * x - 6) ** 2
+    return parabola + 10 * (1 - t) * np.cos(x) + 10
 
 
 def six_hump_camel(v):
@@ -56,52 +60,71 @@ def himmelblau(v):
 
 
 def cross_in_tray(v):
-    """-0.0001 (|sin x sin y exp(|100 - sqrt(x^2 + y^2) / pi|)| + 1)^0.1. Minimum -2.062611870822739 at (1.34941, 1.34941)."""
+    """
+    -0.0001 (|sin x sin y exp(|100 - sqrt(x^2 + y^2) / pi|)| + 1)^0.1. Minimum -2.062611870822739 at (1.34941, 1.34941).
+    """
     x, y = v
-    return -0.0001 * (abs(np.sin(x) * np.sin(y) * np.exp(abs(100 - np.hypot(x, y) / np.pi))) + 1) ** 0.1
+    growth = np.exp(abs(100 - np.hypot(x, y) / np.pi))
+    return -0.0001 * (abs(np.sin(x) * np.sin(y) * growth) + 1) ** 0.1
 
 
 def holder_table(v):
     """-|sin x cos y exp(|1 - sqrt(x^2 + y^2) / pi|)|. Minimum -19.20850256788675 at (8.05502, 9.66459)."""
     x, y = v
-    return -abs(np.sin(x) * np.cos(y) * np.exp(abs(1 - np.hypot(x, y) / np.pi)))
+    growth = np.exp(abs(1 - np.hypot(x, y) / np.pi))
+    return -abs(np.sin(x) * np.cos(y) * growth)
 
 
 def eggholder(v):
     """-(y + 47) sin(sqrt|y + x / 2 + 47|) - x sin(sqrt|x - (y + 47)|). Minimum -959.6406627208 at (512, 404.2319)."""
     x, y = v
-    return -(y + 47) * np.sin(np.sqrt(abs(y + x / 2 + 47))) - x * np.sin(np.sqrt(abs(x - (y + 47))))
+    first = -(y + 47) * np.sin(np.sqrt(abs(y + x / 2 + 47)))
+    second = x * np.sin(np.sqrt(abs(x - (y + 47))))
+    return first - second
 
 
 def shubert(v):
     """(sum_i i cos((i + 1) x + i)) (sum_i i cos((i + 1) y + i)), i = 1..5. Minimum -186.7309088 (18 global minima)."""
     i = np.arange(1, 6)
     x, y = v
-    return np.sum(i * np.cos((i + 1) * x + i)) * np.sum(i * np.cos((i + 1) * y + i))
+    x_sum = np.sum(i * np.cos((i + 1) * x + i))
+    y_sum = np.sum(i * np.cos((i + 1) * y + i))
+    return x_sum * y_sum
 
 
 def michalewicz(v):
     """-sum sin(x_i) sin^20(i x_i^2 / pi). In 2D the minimum is -1.8013034100985 at (2.20290552, 1.57079633)."""
     i = np.arange(1, len(v) + 1)
-    return -np.sum(np.sin(v) * np.sin(i * v ** 2 / np.pi) ** 20)
+    valleys = np.sin(i * v ** 2 / np.pi) ** 20
+    return -np.sum(np.sin(v) * valleys)
 
 
 _ALPHA = np.array([1.0, 1.2, 3.0, 3.2])
 _A3 = np.array([[3, 10, 30], [0.1, 10, 35], [3, 10, 30], [0.1, 10, 35]])
 _P3 = 1e-4 * np.array([[3689, 1170, 2673], [4699, 4387, 7470], [1091, 8732, 5547], [381, 5743, 8828]])
-_A6 = np.array([[10, 3, 17, 3.5, 1.7, 8], [0.05, 10, 17, 0.1, 8, 14], [3, 3.5, 1.7, 10, 17, 8], [17, 8, 0.05, 10, 0.1, 14]])
-_P6 = 1e-4 * np.array([[1312, 1696, 5569, 124, 8283, 5886], [2329, 4135, 8307, 3736, 1004, 9991],
-                       [2348, 1451, 3522, 2883, 3047, 6650], [4047, 8828, 8732, 5743, 1091, 381]])
+_A6 = np.array([[10, 3, 17, 3.5, 1.7, 8],
+                [0.05, 10, 17, 0.1, 8, 14],
+                [3, 3.5, 1.7, 10, 17, 8],
+                [17, 8, 0.05, 10, 0.1, 14]])
+_P6 = 1e-4 * np.array([[1312, 1696, 5569, 124, 8283, 5886],
+                       [2329, 4135, 8307, 3736, 1004, 9991],
+                       [2348, 1451, 3522, 2883, 3047, 6650],
+                       [4047, 8828, 8732, 5743, 1091, 381]])
+
+
+def _hartmann(v, scales: np.ndarray, centers: np.ndarray) -> float:
+    distances = np.sum(scales * (v - centers) ** 2, axis=1)
+    return -np.sum(_ALPHA * np.exp(-distances))
 
 
 def hartmann_3(v):
     """-sum_i alpha_i exp(-sum_j A_ij (x_j - P_ij)^2). Minimum -3.86278215 at (0.114614, 0.555649, 0.852547)."""
-    return -np.sum(_ALPHA * np.exp(-np.sum(_A3 * (v - _P3) ** 2, axis=1)))
+    return _hartmann(v, _A3, _P3)
 
 
 def hartmann_6(v):
     """Same form with 6 variables. Minimum -3.32237 at (0.20169, 0.150011, 0.476874, 0.275332, 0.311652, 0.6573)."""
-    return -np.sum(_ALPHA * np.exp(-np.sum(_A6 * (v - _P6) ** 2, axis=1)))
+    return _hartmann(v, _A6, _P6)
 
 
 # (name, function, bounds per variable, optimum value, optimum point)
@@ -127,8 +150,9 @@ CLASSICS: List[Classic] = [
 def classic_problems() -> List[Problem]:
     problems = []
     for name, function, bounds, optimum, point in CLASSICS:
-        params = {gene: Parameters.suggest_float(float(low), float(high)) for gene, (low, high) in zip(gene_names(len(bounds)), bounds)}
-        objective = VectorObjective(function, len(bounds))
-        problems.append(Problem(name, 'low-dimensional', params, objective, 'minimize', default_budget(len(bounds)),
+        dims = len(bounds)
+        params = {gene: Parameters.suggest_float(low, high) for gene, (low, high) in zip(gene_names(dims), bounds)}
+        objective = VectorObjective(function, dims)
+        problems.append(Problem(name, 'low-dimensional', params, objective, 'minimize', default_budget(dims),
                                 optimum=optimum, optimum_genes=objective.genes(point)))
     return problems

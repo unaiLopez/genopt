@@ -9,8 +9,8 @@ UNREGISTERED = -1  # The id of an individual that has not been added to a Geneal
 class Individual:
     """
     A candidate solution: one code per param of its search space (see SearchSpace). Its family data are `id` (set
-    by the Genealogy), `parents` (ids of the individuals it was bred from), `origin` ('random', 'crossover' or
-    'mutation') and `generation` (when it was born).
+    by the Genealogy), `parents` (ids of the individuals it was bred from), `origin` ('random', 'crossover',
+    'mutation' or 'local search') and `generation` (when it was born).
 
     Equal genomes have equal `key`s. The codes are a read-only view of the key, so each genome is stored once.
     """

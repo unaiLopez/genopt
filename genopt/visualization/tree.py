@@ -4,7 +4,8 @@ from typing import Dict, List, Mapping, Sequence
 SWEEPS = 3
 
 
-def layered_layout(generations: Mapping[int, int], parents: Mapping[int, Sequence[int]], sweeps: int = SWEEPS) -> Dict[int, float]:
+def layered_layout(generations: Mapping[int, int], parents: Mapping[int, Sequence[int]],
+                   sweeps: int = SWEEPS) -> Dict[int, float]:
     """
     The y of every node. Nodes of a generation are ordered with the barycenter heuristic: each node is placed at the
     mean position of its parents (going forward) or of its children (going backward), a few sweeps in a row.
@@ -13,27 +14,45 @@ def layered_layout(generations: Mapping[int, int], parents: Mapping[int, Sequenc
     layers: Dict[int, List[int]] = dict()
     for node_id in sorted(generations):
         layers.setdefault(generations[node_id], []).append(node_id)
+    known_parents: Dict[int, List[int]] = {node_id: [] for node_id in generations}
     children: Dict[int, List[int]] = {node_id: [] for node_id in generations}
-    known_parents = {node_id: [p for p in parents.get(node_id, ()) if p in generations] for node_id in generations}
-    for node_id, node_parents in known_parents.items():
-        for parent in node_parents:
-            children[parent].append(node_id)
+    for node_id in generations:
+        for parent in parents.get(node_id, ()):
+            if parent in generations:
+                known_parents[node_id].append(parent)
+                children[parent].append(node_id)
 
-    order = sorted(layers)
-    position = _positions(layers)
+    position: Dict[int, float] = dict()
+    for layer in layers.values():
+        position.update(_positions(layer))
+    forward = sorted(layers)
+    backward = forward[::-1]
     for _ in range(sweeps):
-        for neighbours, layer_order in ((known_parents, order), (children, order[::-1])):
-            for generation in layer_order:
-                layers[generation].sort(key=lambda n: _barycenter(neighbours[n], position, position[n]))  # Stable.
-                position.update(_positions({generation: layers[generation]}))
-    return {node_id: index - (len(layer) - 1) / 2 for layer in layers.values() for index, node_id in enumerate(layer)}
+        for generation in forward:
+            _sort_layer(layers[generation], known_parents, position)
+        for generation in backward:
+            _sort_layer(layers[generation], children, position)
+
+    y = dict()
+    for layer in layers.values():
+        middle = (len(layer) - 1) / 2
+        for index, node_id in enumerate(layer):
+            y[node_id] = index - middle
+    return y
 
 
-def _positions(layers: Mapping[int, List[int]]) -> Dict[int, float]:
+def _positions(layer: List[int]) -> Dict[int, float]:
     """Relative position (0 to 1) of every node in its layer, so layers of different sizes can be compared."""
-    return {node_id: (index + 0.5) / len(layer) for layer in layers.values() for index, node_id in enumerate(layer)}
+    return {node_id: (index + 0.5) / len(layer) for index, node_id in enumerate(layer)}
 
 
-def _barycenter(neighbours: Sequence[int], position: Mapping[int, float], default: float) -> float:
-    return sum(position[n] for n in neighbours) / len(neighbours) if neighbours else default
+def _sort_layer(layer: List[int], neighbours: Mapping[int, Sequence[int]], position: Dict[int, float]) -> None:
+    """Orders the layer by the mean position of the neighbours of each node, and updates the positions."""
+    def barycenter(node_id: int) -> float:
+        if not neighbours[node_id]:
+            return position[node_id]
+        return sum(position[neighbour] for neighbour in neighbours[node_id]) / len(neighbours[node_id])
+
+    layer.sort(key=barycenter)  # Stable.
+    position.update(_positions(layer))
 

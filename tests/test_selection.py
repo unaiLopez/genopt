@@ -41,10 +41,11 @@ class TestSelection(unittest.TestCase):
         self.assertEqual(self.select(Selection('tournament', 50), 2, population_size=3), [(0, 1), (0, 1)])
 
     def test_tournament_contestants_are_uniform(self):
-        # With 2 contestants of 20, the worst individual wins only when it meets itself: never, as contestants are distinct.
+        # With 2 contestants of 20, the worst individual wins only when it meets itself: never, as they are distinct.
         pairs = np.array(self.select(Selection('tournament', 2), 20_000))
         self.assertFalse((pairs[:, 0] == pairs[:, 1]).any())
-        np.testing.assert_allclose(np.mean(pairs[:, 0] == 0), 19 / 190, atol=0.01)  # 0 is in 19 of the 190 pairs of contestants.
+        # 0 is in 19 of the 190 pairs of contestants.
+        np.testing.assert_allclose(np.mean(pairs[:, 0] == 0), 19 / 190, atol=0.01)
 
     def test_tournament_contestants_are_every_subset_with_the_same_probability(self):
         contestants = np.sort(_distinct(5, 3, 50_000, self.rng), axis=1)

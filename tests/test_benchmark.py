@@ -19,7 +19,8 @@ from genopt.parameters import Parameters
 from genopt.pareto import to_minimization_space
 
 PROBLEMS = {problem.name: problem for problem in all_problems()}
-SINGLE_OBJECTIVE = [name for name, problem in PROBLEMS.items() if not problem.is_multi_objective and problem.optimum_genes]
+SINGLE_OBJECTIVE = [name for name, problem in PROBLEMS.items()
+                    if not problem.is_multi_objective and problem.optimum_genes]
 MULTI_OBJECTIVE = [name for name, problem in PROBLEMS.items() if problem.is_multi_objective]
 
 
@@ -31,7 +32,8 @@ def tiny_problems():
 @pytest.mark.parametrize('name', SINGLE_OBJECTIVE)
 def test_objective_at_the_known_optimum(name):
     problem = PROBLEMS[name]
-    assert problem.objective(problem.optimum_genes) == pytest.approx(problem.optimum, abs=1e-3 * max(1, abs(problem.optimum)))
+    tolerance = 1e-3 * max(1, abs(problem.optimum))
+    assert problem.objective(problem.optimum_genes) == pytest.approx(problem.optimum, abs=tolerance)
 
 
 @pytest.mark.parametrize('name', MULTI_OBJECTIVE)
@@ -66,7 +68,8 @@ def test_high_dimensional_problems_use_five_seeds_and_only_run_in_the_full_suite
 
 @pytest.mark.parametrize('problem', HIGH_DIMENSIONAL, ids=lambda problem: problem.name)
 def test_high_dimensional_objective_at_the_optimum(problem):
-    assert problem.objective(problem.optimum_genes) == pytest.approx(problem.optimum, abs=1e-3 * max(1, abs(problem.optimum)))
+    tolerance = 1e-3 * max(1, abs(problem.optimum))
+    assert problem.objective(problem.optimum_genes) == pytest.approx(problem.optimum, abs=tolerance)
 
 
 def test_runner_uses_the_seeds_of_each_problem():
@@ -76,12 +79,15 @@ def test_runner_uses_the_seeds_of_each_problem():
 
 
 def test_exact_optima_agree_with_brute_force_on_small_instances():
-    nk, knapsack, cut = NKLandscape(8, 2, seed=1), Knapsack(10, seed=1), MaxCut(8, seed=1)
+    nk = NKLandscape(8, 2, seed=1)
+    knapsack = Knapsack(10, seed=1)
+    cut = MaxCut(8, seed=1)
     for instance, size in [(nk, 8), (knapsack, 10), (cut, 8)]:
         best = max(instance(np.array(bits)) for bits in itertools.product([0, 1], repeat=size))
         assert instance.maximum() == pytest.approx(best)
     small = BiObjectiveKnapsack(8, seed=1)
-    points = np.array([[-small.values @ np.array(b), small.weights @ np.array(b)] for b in itertools.product([0, 1], repeat=8)])
+    subsets = [np.array(bits) for bits in itertools.product([0, 1], repeat=8)]
+    points = np.array([[-small.values @ bits, small.weights @ bits] for bits in subsets])
     assert np.array_equal(small.front(), non_dominated(points))
 
 
@@ -95,7 +101,8 @@ def test_quality_is_the_digits_of_precision():
 def test_hypervolume_2d_and_3d_by_hand():
     reference = np.array([4.0, 4.0])
     assert hypervolume(np.array([[1.0, 3.0], [2.0, 2.0], [3.0, 1.0]]), reference) == pytest.approx(6.0)
-    assert hypervolume(np.array([[1.0, 1.0], [2.0, 2.0]]), reference) == pytest.approx(9.0)  # The second point is dominated.
+    with_dominated_point = np.array([[1.0, 1.0], [2.0, 2.0]])
+    assert hypervolume(with_dominated_point, reference) == pytest.approx(9.0)
     assert hypervolume(np.array([[5.0, 1.0]]), reference) == 0  # Outside of the reference point.
     cube = hypervolume(np.array([[1.0, 1.0, 1.0]]), np.array([3.0, 3.0, 3.0]))
     assert cube == pytest.approx(8.0)
@@ -106,7 +113,8 @@ def test_hypervolume_2d_and_3d_by_hand():
 
 
 def test_runner_is_deterministic_and_reports_every_metric():
-    first, second = run('quick', 1, tiny_problems(), seeds=[0, 1]), run('quick', 1, tiny_problems(), seeds=[0, 1])
+    first = run('quick', 1, tiny_problems(), seeds=[0, 1])
+    second = run('quick', 1, tiny_problems(), seeds=[0, 1])
     assert to_json(first) == to_json(second)
     assert set(first['problems']) == {'sphere-2d', 'schaffer-n1'}
     assert set(first['problems']['sphere-2d']) == {'category', 'final', 'anytime', 'random_search', 'seeds'}
@@ -122,7 +130,8 @@ def test_random_search_uses_the_budget():
     def objective(genes):
         calls.append(genes)
         return genes['x'] ** 2
-    problem = Problem('parabola', 'unimodal', {'x': Parameters.suggest_float(-1, 1)}, objective, 'minimize', 1500, optimum=0.0)
+    params = {'x': Parameters.suggest_float(-1, 1)}
+    problem = Problem('parabola', 'unimodal', params, objective, 'minimize', 1500, optimum=0.0)
     calls.clear()  # The reference samples of the problem.
     assert run_random_search(problem, 3) == run_random_search(problem, 3)
     assert len(calls) == 2 * problem.budget
@@ -156,9 +165,11 @@ def test_markdown_report_shows_deltas_and_the_verdict(results):
 def test_cli_exit_code_follows_the_comparison(results, tmp_path, monkeypatch):
     monkeypatch.setattr(cli, 'run', lambda suite, jobs: results)
     baseline = tmp_path / 'baseline.json'
-    output, markdown = tmp_path / 'results.json', tmp_path / 'results.md'
+    output = tmp_path / 'results.json'
+    markdown = tmp_path / 'results.md'
     baseline.write_text(to_json(results))
-    arguments = ['--suite', 'quick', '--compare', str(baseline), '--output', str(output), '--markdown', str(markdown), '--no-speed']
+    arguments = ['--suite', 'quick', '--compare', str(baseline), '--output', str(output), '--markdown', str(markdown),
+                 '--no-speed']
     assert cli.main(arguments) == 0
     assert json.loads(output.read_text())['score'] == pytest.approx(results['score'], abs=1e-6)
     assert 'PASS' in markdown.read_text()
@@ -174,7 +185,8 @@ def test_cli_exit_code_follows_the_comparison(results, tmp_path, monkeypatch):
 
 def test_to_score_anchors():
     assert [to_score(digits) for digits in (0, 4, 8, 9, -1)] == [0, 50, 100, 100, 0]
-    assert to_score(quality(1e-4)) == pytest.approx(50) and to_score(1) - to_score(0) == pytest.approx(12.5)
+    assert to_score(quality(1e-4)) == pytest.approx(50)
+    assert to_score(1) - to_score(0) == pytest.approx(12.5)
 
 
 def seed_scores():
@@ -182,7 +194,8 @@ def seed_scores():
 
 
 def test_bootstrap_is_deterministic_and_contains_the_mean():
-    first, second = bootstrap_scores(seed_scores()), bootstrap_scores(seed_scores())
+    first = bootstrap_scores(seed_scores())
+    second = bootstrap_scores(seed_scores())
     assert first == second
     assert first['problems']['p'][0] < 25 < first['problems']['p'][1]
     assert first['categories']['a'][0] < np.mean([25, 60]) < first['categories']['a'][1]

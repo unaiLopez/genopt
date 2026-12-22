@@ -2,7 +2,7 @@
 
 `genopt.benchmark` runs the default `GeneticOptimizer` on 103 problems and scores it from 0 to 100. It uses no clock,
 so a version always gives the same numbers, and CI fails a pull request whose score drops below the committed
-baseline. Latest numbers: [results](results.md).
+baseline. Latest numbers: [results](results.md). Compared with earlier versions: [what's new](../versions.md).
 
 ![Benchmark score of genopt per category](../images/benchmark.png)
 
@@ -90,7 +90,7 @@ To compare machines, each value is also divided by the time of a fixed calibrati
 
 ![Overhead of genopt per evaluation](../images/benchmark_speed.png)
 
-The axis is logarithmic. With 10 float params genopt adds $14\ \mu\text{s}$ per evaluation, less than 2 % of an
+The axis is logarithmic. With 10 float params genopt adds $30\ \mu\text{s}$ per evaluation, 3 % of an
 objective that takes $1\ \text{ms}$.
 
 ## Memory
@@ -98,50 +98,6 @@ objective that takes $1\ \text{ms}$.
 Each speed case also runs once under `tracemalloc`, which records `peak_mb`, the most memory allocated at any
 moment of the run. The suite value is the geometric mean. Peaks do not depend on the machine, only on the Python and
 NumPy versions, so CI fails when the mean is more than 10 % above the baseline (`--memory-tolerance`, default 0.10).
-
-## Version 0.13 against 0.12
-
-Version 0.13 [learns which methods to use](../guides/how-it-works.md#choosing-the-methods) and adds the gene pool
-crossover. Score of the full suite, same seeds and budget:
-
-| Configuration | Score |
-|---|---:|
-| 0.12, default (roulette, SBX, one gene) | 45.4 |
-| 0.12, best fixed selection (tournament) | 55.1 |
-| 0.13, methods drawn from the uniform prior, without learning | 56.7 |
-| **0.13, learned priors** | **65.6** |
-
-- **Long runs.** With $5\times$ the budget (no `high-dimensional`, 3 seeds) the learned priors score 79.5, a fixed
-  tournament 79.7 and the 0.12 default 69.5: learning reaches good solutions sooner, not better ones in the end.
-- **Rotated problems.** The gene pool treats each gene separately, which suits separable functions. On rotated ones
-  (10 d, 8 seeds, outside the suite) the score goes from 27.8 to 34.8 on an ellipsoid and from 19.4 to 94.9 on Ackley
-  against the fixed tournament, but falls from 14.7 to 9.2 on Rastrigin. Rosenbrock does not change (55.1 and 54.6).
-- **Cost.** Alternating both versions on the same machine, the overhead is $1.4\times$ (geometric mean 29.9 to
-  42.2 µs per evaluation) and the peak memory $1.15\times$ (8.4 to 9.6 MB): more children survive, so the genealogy
-  keeps more ancestors, within the same bound.
-
-## Version 0.12 against 0.11
-
-Version 0.12 stores [genomes as arrays](../guides/how-it-works.md#genomes-as-arrays) and breeds each generation at
-once. Both versions ran alternately on the same machine, three times each, best of 5:
-
-| Case | µs per evaluation | Faster | Peak MB | Smaller |
-|---|---:|---:|---:|---:|
-| `float-10d` | 28.1 → 7.4 | 3.8× | 7.9 → 3.0 | 2.6× |
-| `float-30d` | 59.7 → 9.0 | 6.6× | 16.5 → 4.5 | 3.7× |
-| `float-1000d` | 1 666 → 82.8 | 20.1× | 98.4 → 19.7 | 5.0× |
-| `float-10000d` | 17 736 → 1 034 | 17.2× | 228 → 55.8 | 4.1× |
-| `fixed-lists-50` | 56.6 → 11.8 | 4.8× | 13.4 → 6.6 | 2.0× |
-| `mixed` | 31.6 → 8.7 | 3.6× | 8.8 → 3.2 | 2.7× |
-| `multi-objective-2` | 39.9 → 17.5 | 2.3× | 8.8 → 3.7 | 2.4× |
-| `multi-objective-3` | 41.3 → 16.6 | 2.5× | 8.9 → 4.1 | 2.2× |
-| `long-run` | 41.5 → 25.0 | 1.7× | 91.1 → 41.7 | 2.2× |
-| **geometric mean** | 122 → 25.3 | **4.8×** | 23.8 → 8.4 | **2.8×** |
-
-With 1000 genes or more, about half of the time left builds the dict that the objective receives.
-
-The search is the same: both versions score 45.0 with 40 seeds. The random numbers are drawn in another order, so a
-`random_state` gives a different run than in 0.11.
 
 ## Running it
 

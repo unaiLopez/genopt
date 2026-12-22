@@ -12,8 +12,10 @@ variables. You describe what can change and what to optimize; genopt evolves the
 
 - **Any objective**: a Python function that returns a score. No gradients needed.
 - **Any search space**: floats, integers (both optionally in log scale), categories or lists of values.
-- **Nothing to choose**: genopt [learns during the run](docs/guides/how-it-works.md#choosing-the-methods) which selection,
+- **Nothing to choose**: genopt [learns during the run](docs/guides/learning.md#priors-learning-which-method-works) which selection,
   crossover and mutation methods work best.
+- **Precise**: [local searches](docs/guides/learning.md#local-search-fine-tuning-the-numbers) (BFGS and MA-ES) fine-tune the numbers of the best
+  solutions, within the same budget.
 - **Several objectives**: the whole [Pareto front](docs/guides/multi-objective.md) of best trade-offs.
 - **Efficient**: the same solution is never evaluated twice, runs are reproducible and parallel, memory is bounded.
 - **Measured**: a [benchmark](docs/benchmark/index.md) of 103 problems runs in CI and blocks any regression.
@@ -47,8 +49,8 @@ if __name__ == '__main__':
     optimizer = GeneticOptimizer(params, num_population=50, random_state=42)
     results = optimizer.optimize(objective, direction='minimize', num_generations=30)
 
-    print(results.best_score)       # 2.8e-29 (the optimum is 0)
-    print(results.best_individual)  # {'x': 3.0000..., 'y': -2, 'kernel': 'rbf'}
+    print(results.best_score)       # 0.0 (the optimum)
+    print(results.best_individual)  # {'x': 3.0, 'y': -2, 'kernel': 'rbf'}
 ```
 
 `results` also holds pandas tables: the best solution of each generation, the last population and, with several
@@ -77,36 +79,37 @@ Notebooks saved with their outputs, using synthetic or built-in data:
 | [4. Hyperparameter tuning](examples/04_hyperparameter_tuning.ipynb) | A scikit-learn model with a budget of trainings. |
 | [5. Feature selection](examples/05_feature_selection.ipynb) | Accuracy versus number of features. |
 | [6. Knapsack](examples/06_knapsack.ipynb) | A combinatorial problem against its exact optimum. |
-| [7. Neural network](examples/07_neural_network.ipynb) | Train the weights of a small network for handwritten digits, without gradients. |
+| [7. Neural network](examples/07_neural_network.ipynb) | Train the weights of a small network for handwritten digits, without backpropagation. |
 
 ## Benchmark
 
+### Accuracy
+
 `python -m genopt.benchmark` scores the default optimizer on 103 problems from 0 (a random point) to 100
-(solved); each $+12.5$ points means $10\times$ less error. This version scores **65.6** (95 % interval [64.1, 67.2]),
-against 17.3 for random search with the same budget.
+(solved); each $+12.5$ points means $10\times$ less error. This version scores **73.6** (95 % interval [72.1, 75.1]),
+against 17.3 for random search with the same budget and
+[65.6 for version 0.13](docs/versions.md#014).
 
 ![genopt benchmark score per category](https://raw.githubusercontent.com/unaiLopez/genopt/master/docs/images/benchmark.png)
 
-With 10 parameters genopt adds about 14 µs per evaluation. Method, speed, memory and per-problem results:
-[benchmark](docs/benchmark/index.md).
+### Speed
+
+Time genopt adds to each evaluation, without your objective: about 30 µs with 10 parameters, 66 µs on average (geometric
+mean of nine cases).
+
+![genopt overhead per evaluation](https://raw.githubusercontent.com/unaiLopez/genopt/master/docs/images/benchmark_speed.png)
+
+Method, memory and per-problem results: [benchmark](docs/benchmark/index.md).
 
 ## Documentation
 
-<https://unailopez.github.io/genopt/>: [getting started](docs/getting-started.md),
-[how it works](docs/guides/how-it-works.md), [multi-objective](docs/guides/multi-objective.md),
-[visualization](docs/guides/visualization.md) and the [API reference](docs/reference/api.md).
+<https://unailopez.github.io/genopt/>:
 
-## Development
-
-```bash
-pip install -e ".[dev]"
-python -m pytest tests
-mkdocs serve                     # documentation preview (pip install -e ".[docs]")
-python scripts/make_figures.py   # documentation figures
-python scripts/run_notebooks.py  # rerun the example notebooks
-```
-
-CI tests Python 3.10 to 3.14. Publishing to PyPI on merge is paused for now ([releasing](docs/development/releasing.md)).
+- [Getting started](docs/getting-started.md), [practical tips](docs/guides/tips.md) and the
+  [API reference](docs/reference/api.md).
+- [Priors and local search, explained](docs/guides/learning.md), and [how it works](docs/guides/how-it-works.md) in detail.
+- [Multi-objective optimization](docs/guides/multi-objective.md) and [visualization](docs/guides/visualization.md).
+- [What's new](docs/versions.md) in each version and [how to contribute](docs/development/contributing.md).
 
 ## License
 
