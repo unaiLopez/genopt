@@ -133,11 +133,12 @@ class NKLandscape:
         rng = np.random.default_rng(seed)
         self.n = n
         self.tables = rng.random((n, 2 ** (k + 1)))
-        self.columns = []
+        columns = []
         for i in range(n):
             others = [j for j in range(n) if j != i]
             neighbours = rng.choice(others, size=k, replace=False)
-            self.columns.append([i, *neighbours])
+            columns.append([i, *neighbours])
+        self.columns = np.array(columns)
         self.powers = 2 ** np.arange(k + 1)  # To read the bits of the columns as the index of a table.
 
     def __call__(self, bits):
