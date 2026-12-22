@@ -83,6 +83,8 @@ Notebooks saved with their outputs, using synthetic or built-in data:
 
 ## Benchmark
 
+### Accuracy
+
 `python -m genopt.benchmark` scores the default optimizer on 103 problems from 0 (a random point) to 100
 (solved); each $+12.5$ points means $10\times$ less error. This version scores **73.6** (95 % interval [72.1, 75.1]),
 against 17.3 for random search with the same budget and
@@ -90,8 +92,14 @@ against 17.3 for random search with the same budget and
 
 ![genopt benchmark score per category](https://raw.githubusercontent.com/unaiLopez/genopt/master/docs/images/benchmark.png)
 
-With 10 parameters genopt adds about 30 µs per evaluation. Method, speed, memory and per-problem results:
-[benchmark](docs/benchmark/index.md).
+### Speed
+
+Time genopt adds to each evaluation, without your objective: about 30 µs with 10 parameters, 66 µs on average (geometric
+mean of nine cases).
+
+![genopt overhead per evaluation](https://raw.githubusercontent.com/unaiLopez/genopt/master/docs/images/benchmark_speed.png)
+
+Method, memory and per-problem results: [benchmark](docs/benchmark/index.md).
 
 ## Documentation
 
