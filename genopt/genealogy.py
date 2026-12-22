@@ -11,7 +11,7 @@ class Node(NamedTuple):
     id: int
     parents: Tuple[int, ...]
     generation: int  # Birth generation.
-    origin: str  # 'random', 'crossover' or 'mutation'.
+    origin: str  # 'random', 'crossover', 'mutation' or 'local search'.
     fitness: Any
     values: np.ndarray  # The codes of the genome. Use `genes` for the genes by param name.
     space: SearchSpace  # Shared by every node of a run.

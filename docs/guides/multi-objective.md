@@ -45,8 +45,9 @@ Genopt follows [NSGA-II](https://doi.org/10.1109/4235.996017):
 3. **Archive**: every non-dominated solution found is kept, up to `num_population`; the most crowded go first.
 
 Selection, crossover and mutation are the same as with one objective, and genopt
-[learns which methods to use](how-it-works.md#choosing-the-methods) from the children that dominate both parents. Unlike a weighted sum of the objectives, this
-also covers concave fronts, such as the one of DTLZ2 (second figure):
+[learns which methods to use](how-it-works.md#choosing-the-methods) from the children that dominate both parents.
+[Exploration](how-it-works.md#exploration) uses random individuals or more children, not local searches. Unlike a weighted
+sum of the objectives, this also covers concave fronts, such as the one of DTLZ2 (second figure):
 
 ![Pareto front found for ZDT1](../images/pareto_front_2d.png)
 ![Pareto front found for DTLZ2 with 3 objectives](../images/pareto_front_3d.png)

@@ -126,7 +126,7 @@ class TestVisualizer(unittest.TestCase):
 
     def test_evolution_tree_marks_the_chosen_solution_and_its_hover_has_genes(self):
         figure = self.single.evolution_tree()
-        lineage = figure.data[-5]  # Last real trace before the legend entries.
+        lineage = figure.data[-6]  # Last real trace before the legend entries.
         self.assertEqual(lineage.marker.color, '#F59E0B')
         self.assertIn('x = ', lineage.text[-1])
 

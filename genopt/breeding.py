@@ -2,6 +2,7 @@ import numpy as np
 
 from typing import List, NamedTuple
 from genopt.crossover import CROSSOVER_POINTS, Crossover
+from genopt.evaluation import Evaluator
 from genopt.individual import Individual
 from genopt.mutation import MUTATION_TYPES, Mutation
 from genopt.pareto import to_minimization_space
@@ -28,6 +29,17 @@ class Breeder:
         self.selection = MethodPrior([Selection(name, tournament_size) for name in SELECTION_TYPES])
         self.crossover = MethodPrior([method for method in map(Crossover, CROSSOVER_POINTS) if method.min_genes <= len(space)])
         self.mutation = MethodPrior([Mutation(name, prob_mutation, space) for name in MUTATION_TYPES])
+
+    def offspring(self, population: List[Individual], number_of_pairs: int, directions: List[str], evaluator: Evaluator,
+                  rng: np.random.Generator) -> List[Individual]:
+        """Two evaluated children per pair of parents. The priors learn from them."""
+        if number_of_pairs == 0:
+            return []
+        brood = self.breed(population, number_of_pairs, rng)
+        is_new = np.array([child.key not in evaluator.cache for child in brood.children], dtype=bool)
+        evaluator.evaluate(brood.children)
+        self.learn(brood, is_new, population, directions)
+        return brood.children
 
     def breed(self, population: List[Individual], number_of_pairs: int, rng: np.random.Generator) -> Brood:
         """Two children per pair of parents. The methods are drawn for each pair, and the mutation for each child."""

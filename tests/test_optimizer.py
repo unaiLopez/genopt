@@ -8,11 +8,10 @@ import numpy as np
 import pandas as pd
 
 from genopt import GeneticOptimizer
-from genopt.evaluation import EvaluationCache
 from genopt.parameters import Parameters
 from genopt.pareto import non_dominated_sort
 
-from tests.individuals import genes, make_individual
+from tests.individuals import make_individual
 
 
 FLEXIBLE_PARAMS = {
@@ -351,18 +350,6 @@ class TestGeneticOptimizer(unittest.TestCase):
         _, results_parallel = run(num_generations=3, n_jobs=2)
         _, results_sequential = run(num_generations=3, n_jobs=1)
         pd.testing.assert_frame_equal(results_parallel.best_per_generation_dataframe, results_sequential.best_per_generation_dataframe)
-
-    def test_random_individuals_avoid_genomes_seen_before(self):
-        optimizer = GeneticOptimizer({'x': list(range(100)), 'y': list(range(100))}, verbose=0, random_state=0)
-        genomes = [tuple(genes(individual)) for individual in optimizer._random_individuals(100, np.random.default_rng(0), EvaluationCache(1000))]
-        # With 10000 possible genomes and 5 attempts per individual, duplicates are practically impossible.
-        self.assertEqual(len(set(genomes)), 100)
-
-    def test_random_individuals_accept_duplicates_when_search_space_is_exhausted(self):
-        optimizer = GeneticOptimizer({'x': [0, 1], 'y': [0, 1]}, verbose=0, random_state=0)
-        genomes = [tuple(genes(individual)) for individual in optimizer._random_individuals(10, np.random.default_rng(0), EvaluationCache(1000))]
-        self.assertEqual(len(genomes), 10)
-        self.assertEqual(set(genomes), {(0, 0), (0, 1), (1, 0), (1, 1)})
 
     def test_two_params(self):
         params = {'x': Parameters.suggest_float(-10, 10), 'y': Parameters.suggest_float(-10, 10)}

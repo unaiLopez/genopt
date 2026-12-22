@@ -14,7 +14,7 @@ from genopt.visualization.tree import layered_layout
 MAX_NODES = 1_500
 MAX_FRAMES = 20
 DECIMALS = 2  # Coordinates are rounded to what is visible: the animation frames repeat them many times.
-SYMBOLS = {'random': 'circle', 'crossover': 'diamond', 'mutation': 'square'}
+SYMBOLS = {'random': 'circle', 'crossover': 'diamond', 'mutation': 'square', 'local search': 'triangle-up'}
 FRAME_MS = 400  # No tweening: plotly makes entering points fly in from the corner of the plot.
 
 

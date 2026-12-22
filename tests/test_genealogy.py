@@ -6,6 +6,7 @@ import numpy as np
 from genopt import GeneticOptimizer, memory
 from genopt.breeding import Breeder
 from genopt.evaluation import EvaluationCache
+from genopt.exploration import random_individuals
 from genopt.genealogy import Genealogy
 from genopt.parameters import Parameters
 from genopt.search_space import SearchSpace
@@ -29,7 +30,7 @@ class TestIndividualOrigin(unittest.TestCase):
         self.population = [registered(genealogy, 0, (float(i), -float(i))) for i in range(4)]
 
     def test_random_individuals_have_no_parents_and_origin_random(self):
-        for individual in GeneticOptimizer(PARAMS)._random_individuals(5, self.rng, EvaluationCache(0)):
+        for individual in random_individuals(SPACE, 5, self.rng, EvaluationCache(0)):
             self.assertEqual((individual.parents, individual.origin, individual.generation), ((), 'random', 0))
 
     def test_children_record_their_parents(self):

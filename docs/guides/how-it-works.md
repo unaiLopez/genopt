@@ -14,7 +14,7 @@ flowchart TD
     P --> F[Select parents]
     F --> G[Crossover]
     G --> H[Mutation]
-    H --> I[Fill with random individuals]
+    H --> I[Explore: random individuals<br/>or a local search]
     I --> B
     B -. which children beat their parents .-> P
 ```
@@ -26,7 +26,7 @@ generation holds:
 |---|---|---|
 | Elite | $\lceil N \cdot e \rceil$ | The best survive unchanged, so the best solution is never lost. |
 | Children | $2 \left\lfloor \dfrac{N (1 - e)\  s}{2} \right\rfloor$ | Refine good solutions. |
-| Random | the rest, up to $N$ | Explore. New random individuals avoid genomes already seen. |
+| Exploration | the rest of the evaluations, up to $N$ | Random individuals, or a [local search](#exploration) that fine-tunes a solution. |
 
 The run stops after the first generation that meets a stop criterion. Generation 0 is the initial population, so
 `num_generations=10` runs generations 0 to 9.
@@ -106,6 +106,38 @@ $$
 
 and the new value is $u + \delta$, clipped to $[0, 1]$. An integer that would not change moves to a neighbour.
 
+## Exploration
+
+The evaluations that are neither elite nor children go to one method per generation. Another uniform prior learns which:
+a method succeeds when it finds a solution better than all the known ones (with several objectives, one that none of them
+equals or dominates).
+
+| Method | How | Available with |
+|---|---|---|
+| Random individuals | Uniform in the search space, avoiding genomes already seen. | any problem |
+| BFGS | Follows the numerical gradient. Fast on smooth functions. | one objective, some float |
+| MA-ES | Samples around a point and learns which steps work. Copes with steps and many optima. | one objective, some float or integer |
+| More children | Another round of selection, crossover and mutation. | several objectives, or no floats and integers |
+
+BFGS and MA-ES are **local searches**. Half of the times they start from the best solution and half from a random one of the
+population, never from a point already refined. They move the numbers in the unit space and keep the categories. When the
+evaluations of a generation run out, the search pauses and resumes the next time its method is drawn. Only the best
+solution of a search joins the population, and its parent is the solution it started from.
+
+**BFGS** estimates the gradient $g$ of $f$ by finite differences, which takes one evaluation per float, and moves to
+$u - t H g$. The step $t$ is divided by 4 until $f$ improves. $H$ approximates the inverse of the Hessian, the curvature of
+$f$, and is learned from the last step $s$ and the change of gradient $q$ it caused:
+
+$$
+H \leftarrow \left(I - \frac{s q^\top}{s^\top q}\right) H \left(I - \frac{q s^\top}{s^\top q}\right) + \frac{s s^\top}{s^\top q}.
+$$
+
+It is not used with more than 1000 floats, because $H$ has $d^2$ numbers.
+
+**[MA-ES](https://doi.org/10.1109/TEVC.2017.2680320)** is a CMA-ES without eigenvalues. It draws $4 + \lfloor 3 \ln d \rfloor$ points
+$u + \sigma M z$ with $z \sim \mathcal{N}(0, I)$, moves $u$ to the weighted mean of the best half, and adapts the size
+$\sigma$ and the shape $M$ of the steps to the ones that worked. With more than 60 numbers $M$ is diagonal.
+
 ## Evaluation
 
 The objective is usually the expensive part, so a genome is never evaluated twice:
@@ -124,7 +156,7 @@ list of any other value. Selection, crossover and mutation work on the matrix of
 a row identify the genome in the cache. The objective still receives a dict with the original values.
 
 The results of a `random_state` do not depend on the NumPy version or on the vector instructions of the CPU:
-logarithms and powers use Python's `math`.
+logarithms and powers use Python's `math`, and the local searches multiply matrices element by element.
 
 ## Memory
 
@@ -137,9 +169,10 @@ Nothing grows without a bound, so the memory stays constant over millions of gen
 | `top_solutions_dataframe` | The 100 best distinct solutions. |
 | `genealogy` | Ancestors of living and reported individuals only, up to 100 000 individuals and 1 000 000 genes (62 MB at most); the oldest are dropped first. |
 | Pareto archive | At most twice the population size. |
+| Local searches | One matrix each: $1000 \times 1000$ at most for BFGS (8 MB) and $60 \times 60$ for MA-ES. |
 
 ## Several objectives
 
 Sorting and survival use Pareto dominance: see [multi-objective optimization](multi-objective.md).
 
-The methods and the defaults were chosen with the [benchmark](../benchmark/index.md#version-013-against-012).
+The methods and the defaults were chosen with the [benchmark](../benchmark/index.md#version-014-against-013).

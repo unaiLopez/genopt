@@ -6,6 +6,7 @@ import numpy as np
 from typing import Callable, List, Optional, Tuple, Union
 from genopt.breeding import Breeder
 from genopt.evaluation import EvaluationCache, Evaluator, cache_capacity
+from genopt.exploration import Explorer, random_individuals
 from genopt import memory
 from genopt.genealogy import Genealogy
 from genopt.history import history_dataframe, record_generation
@@ -16,7 +17,6 @@ from genopt.results import Results, build_results
 from genopt.search_space import SearchSpace, validate_params
 from genopt.utils import format_duration, get_logger, resolve_weights
 
-MAX_ATTEMPTS_PER_INDIVIDUAL = 5
 DIRECTIONS = ('minimize', 'maximize')
 logger = get_logger('genopt')
 
@@ -71,7 +71,9 @@ class GeneticOptimizer:
         weights = resolve_weights(weights, len(direction)) if multiple_objectives else None
         archive = ParetoArchive(direction, max_size=self.num_population) if multiple_objectives else None
         rng = np.random.default_rng(self.random_state)
+        directions = direction if multiple_objectives else [direction]
         breeder = Breeder(self.space, self.tournament_size, self.prob_mutation)
+        explorer = Explorer(self.space, directions, breeder)
         start_time = time.time()
         history = ThinnedHistory(memory.history_size(len(self.params)))
         genealogy = Genealogy(memory.genealogy_size(len(self.params)))
@@ -81,7 +83,7 @@ class GeneticOptimizer:
             # Generation 0 is the initial random population.
             generation = 0
             evaluations_before = 0
-            population = evaluator.evaluate(self._random_individuals(self.num_population, rng, evaluator.cache))
+            population = evaluator.evaluate(random_individuals(self.space, self.num_population, rng, evaluator.cache))
             _register(population, generation, genealogy)
             population = self._sort(population, direction)
             while True:
@@ -97,7 +99,7 @@ class GeneticOptimizer:
                 if top_solutions is not None:
                     top_solutions.update(population, generation)
                 solution_ids = archive.ids if archive is not None else top_solutions.ids()
-                genealogy.prune([individual.id for individual in population] + solution_ids + [best_id])
+                genealogy.prune([individual.id for individual in population] + solution_ids + explorer.parents + [best_id])
                 if self.verbose >= 1:
                     logger.info(f'THE BEST SOLUTION IN GENERATION {generation} IS {best.as_dict()} WITH A SCORE OF {best_score}')
 
@@ -117,7 +119,7 @@ class GeneticOptimizer:
 
                 generation += 1
                 evaluations_before = evaluator.num_evaluations
-                population = self._next_generation(population, direction, breeder, evaluator, rng, generation, genealogy)
+                population = self._next_generation(population, direction, breeder, explorer, evaluator, rng, generation, genealogy)
 
         last_generation = [(generation, individual.codes, individual.fitness) for individual in population]
         records = history.items()
@@ -130,43 +132,27 @@ class GeneticOptimizer:
         results.log_params = [name for name, param in self.params.items() if isinstance(param, dict) and param.get('log')]
         return results
 
-    def _next_generation(self, population: List[Individual], direction: Direction, breeder: Breeder, evaluator: Evaluator,
-                         rng: np.random.Generator, generation: int, genealogy: Genealogy) -> List[Individual]:
-        """Elite + mutated children of the selected parents + new random individuals up to num_population."""
+    def _next_generation(self, population: List[Individual], direction: Direction, breeder: Breeder, explorer: Explorer,
+                         evaluator: Evaluator, rng: np.random.Generator, generation: int, genealogy: Genealogy) -> List[Individual]:
+        """Elite + mutated children of the selected parents + the solutions the explorer finds with the other evaluations."""
         elite = population[:math.ceil(len(population) * self.elite_rate)]
         number_of_pairs = int(len(population) * (1 - self.elite_rate) * self.selection_rate // 2)
         if self.verbose > 1:
             logger.info('Selecting parents and creating children...')
-        brood = breeder.breed(population, number_of_pairs, rng)
-        is_new = np.array([child.key not in evaluator.cache for child in brood.children], dtype=bool)
-        new_population = brood.children + elite
-        new_population += self._random_individuals(self.num_population - len(new_population), rng, evaluator.cache)
+        children = breeder.offspring(population, number_of_pairs, explorer.directions, evaluator, rng)
         if self.verbose > 1:
-            logger.info('Calculating population fitness...')
-        new_population = evaluator.evaluate(new_population)
+            logger.info('Exploring...')
+        explored = explorer.explore(population, children, self.num_population - len(children) - len(elite), evaluator, rng)
+        new_population = children + elite + explored
         _register(new_population, generation, genealogy)
         if isinstance(direction, list):
             # NSGA-II survival: the best individuals of the previous and the new population survive.
             new_population = list({individual.key: individual for individual in population + new_population}.values())
-        survivors = self._sort(new_population, direction)[:self.num_population]
-        if brood.children:
-            breeder.learn(brood, is_new, population, direction if isinstance(direction, list) else [direction])
-        return survivors
-
-    def _random_individuals(self, count: int, rng: np.random.Generator, cache: EvaluationCache) -> List[Individual]:
-        """Random individuals avoiding evaluated genomes (a few attempts, so small search spaces still work)."""
-        individuals = [Individual(self.space, codes) for codes in self.space.random(count, rng)]
-        for _ in range(MAX_ATTEMPTS_PER_INDIVIDUAL - 1):
-            seen, duplicated = set(), list()
-            for index, individual in enumerate(individuals):
-                if individual.key in cache or individual.key in seen:
-                    duplicated.append(index)
-                seen.add(individual.key)
-            if not duplicated:
-                break
-            for index, codes in zip(duplicated, self.space.random(len(duplicated), rng)):
-                individuals[index] = Individual(self.space, codes)
-        return individuals
+        elif len(new_population) < self.num_population:
+            # A local search returns few solutions: the best of the previous population keep the size.
+            keys = {individual.key for individual in new_population}
+            new_population += [individual for individual in population if individual.key not in keys][:self.num_population - len(new_population)]
+        return self._sort(new_population, direction)[:self.num_population]
 
     @staticmethod
     def _sort(population: List[Individual], direction: Direction) -> List[Individual]:

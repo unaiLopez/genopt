@@ -47,7 +47,7 @@ if __name__ == '__main__':
 - **Stop criteria** (at least one, the first met stops): `num_generations`, `max_evaluations`, `timeout` (seconds),
   `stop_score`.
 - **Methods**: nothing to choose, genopt [learns during the run](guides/how-it-works.md#choosing-the-methods) which
-  selection, crossover and mutation methods work best.
+  selection, crossover and mutation methods work best, and when a [local search](guides/how-it-works.md#exploration) helps.
 - **Parallelism**: `n_jobs=-1` uses every core. On macOS and Windows the objective must be a module-level function
   and the run must start under `if __name__ == '__main__':`.
 - **Cache**: a solution is evaluated once. For noisy objectives use `GeneticOptimizer(..., cache_size=0)`.
@@ -84,6 +84,11 @@ results.pareto_front_dataframe                # every best trade-off found
 ```
 
 See [multi-objective optimization](guides/multi-objective.md).
+
+## Upgrading from 0.13
+
+The arguments are the same. The same `random_state` gives a different run, and `genealogy` has a new `origin`,
+`'local search'`.
 
 ## Upgrading from 0.12
 

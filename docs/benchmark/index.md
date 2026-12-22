@@ -90,7 +90,7 @@ To compare machines, each value is also divided by the time of a fixed calibrati
 
 ![Overhead of genopt per evaluation](../images/benchmark_speed.png)
 
-The axis is logarithmic. With 10 float params genopt adds $14\ \mu\text{s}$ per evaluation, less than 2 % of an
+The axis is logarithmic. With 10 float params genopt adds $30\ \mu\text{s}$ per evaluation, 3 % of an
 objective that takes $1\ \text{ms}$.
 
 ## Memory
@@ -98,6 +98,32 @@ objective that takes $1\ \text{ms}$.
 Each speed case also runs once under `tracemalloc`, which records `peak_mb`, the most memory allocated at any
 moment of the run. The suite value is the geometric mean. Peaks do not depend on the machine, only on the Python and
 NumPy versions, so CI fails when the mean is more than 10 % above the baseline (`--memory-tolerance`, default 0.10).
+
+## Version 0.14 against 0.13
+
+Version 0.14 adds [local searches](../guides/how-it-works.md#exploration), and a prior learns when to use them. The
+second column covers 48 problems outside the suite, with 10 seeds: sharp ridges, steps, noise, small neural networks, mixed
+types and rotated functions.
+
+| Configuration | Suite | Other problems |
+|---|---:|---:|
+| 0.13 | 65.6 | 52.8 |
+| 0.14, only BFGS | 75.5 | 68.1 |
+| 0.14, only MA-ES | 70.5 | 68.3 |
+| **0.14, both** | **73.6** | **73.4** |
+
+BFGS alone wins in the suite, which has many smooth functions, but not elsewhere: genopt keeps both because it must work
+without knowing the problem.
+
+- **Learning.** Drawing the exploration method from the uniform prior, without learning, scores 72.8 in the suite: most of
+  the gain comes from the local searches, not from choosing between them.
+- **Long runs.** With $5\times$ the budget the other problems go from 59.7 to 81.2 (3 seeds).
+- **Small budgets.** With 120 evaluations, a population of 16 and up to 10 parameters (20 seeds), the score goes from 19.2 to
+  26.8. Tuning six scikit-learn models with that budget changes little: five tie, and the error of a gradient boosting is 1.3 %
+  higher (48 seeds).
+- **Not solved.** Rastrigin and Schwefel in 30 dimensions stay below 20, and noisy objectives barely improve.
+- **Cost.** On the same machine, the overhead is $1.6\times$ (geometric mean 40.3 to 66.1 µs per evaluation) and the peak
+  memory $1.25\times$ (9.6 to 12.0 MB), within the same bounds.
 
 ## Version 0.13 against 0.12
 

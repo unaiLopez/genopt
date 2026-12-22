@@ -17,7 +17,7 @@ STAGES = {
     ('mutation.py', 'mutate'): 'mutation',
     ('priors.py', 'choose'): 'method priors',
     ('breeding.py', 'learn'): 'method priors',
-    ('optimizer.py', '_random_individuals'): 'random individuals',
+    ('exploration.py', 'random_individuals'): 'random individuals',
     ('selection.py', 'select'): 'selection',
     ('evaluation.py', 'evaluate'): 'evaluation (without the objective)',
     ('optimizer.py', '_sort'): 'sort / NSGA-II',
