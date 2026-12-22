@@ -16,19 +16,19 @@ class TestSelection(unittest.TestCase):
     def test_every_selection_returns_the_requested_number_of_pairs(self):
         for selection_type in ['roulette', 'tournament', 'ranking']:
             for number_of_pairs in [0, 1, 6, 10]:
-                pairs = self.select(Selection(selection_type), number_of_pairs)
+                pairs = self.select(Selection(selection_type, 5), number_of_pairs)
                 self.assertEqual(len(pairs), number_of_pairs, selection_type)
                 self.assertTrue(all(len(pair) == 2 for pair in pairs))
 
     def test_ranking_pairs_best_individuals_in_order(self):
-        self.assertEqual(self.select(Selection('ranking'), 3), [(0, 1), (2, 3), (4, 5)])
+        self.assertEqual(self.select(Selection('ranking', 5), 3), [(0, 1), (2, 3), (4, 5)])
 
     def test_roulette_prefers_best_individuals(self):
-        selected = [individual for pair in self.select(Selection('roulette'), 2000) for individual in pair]
+        selected = [individual for pair in self.select(Selection('roulette', 5), 2000) for individual in pair]
         self.assertGreater(selected.count(0), selected.count(19))
 
     def test_roulette_probabilities_decrease_linearly_with_the_rank(self):
-        pairs = np.array(self.select(Selection('roulette'), 50_000, population_size=4))
+        pairs = np.array(self.select(Selection('roulette', 5), 50_000, population_size=4))
         frequencies = np.bincount(pairs.ravel(), minlength=4) / pairs.size
         np.testing.assert_allclose(frequencies, np.array([4, 3, 2, 1]) / 10, atol=0.005)
 
@@ -55,13 +55,7 @@ class TestSelection(unittest.TestCase):
 
     def test_a_single_individual_is_paired_with_itself(self):
         for selection_type in ['roulette', 'tournament', 'ranking']:
-            self.assertEqual(self.select(Selection(selection_type), 2, population_size=1), [(0, 0), (0, 0)])
-
-    def test_invalid_selection_fails(self):
-        with self.assertRaises(ValueError):
-            Selection('unknown')
-        with self.assertRaises(ValueError):
-            Selection('tournament', 1)
+            self.assertEqual(self.select(Selection(selection_type, 5), 2, population_size=1), [(0, 0), (0, 0)])
 
 
 if __name__ == '__main__':

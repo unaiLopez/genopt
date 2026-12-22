@@ -10,8 +10,6 @@ class Mutation:
     """With probability prob_mutation, changes one gene (single-gene) or several distinct genes (multiple-genes)."""
 
     def __init__(self, mutation_type: str, prob_mutation: float, space: SearchSpace):
-        if mutation_type not in MUTATION_TYPES:
-            raise ValueError(f'Mutation type {mutation_type} not supported. Must be one of {MUTATION_TYPES}.')
         self.mutation_type = mutation_type
         self.prob_mutation = prob_mutation
         self.space = space

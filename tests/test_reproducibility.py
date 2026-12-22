@@ -30,16 +30,15 @@ MIXED = {'x': Parameters.suggest_float(-5.0, 5.0), 'n': Parameters.suggest_int(-
 
 # name -> (params, optimizer arguments, direction)
 CONFIGURATIONS = {
-    **{f'float-{crossover}': (_floats(10), {'crossover_type': crossover}, 'minimize')
-       for crossover in ('sbx', 'uniform', 'one-point', 'two-point', 'three-point')},
+    'float': (_floats(10), {}, 'minimize'),
+    'one-param': (_floats(1), {}, 'minimize'),
     'int-log': ({f'n{i}': Parameters.suggest_int(1, 1000, log=True) for i in range(5)}, {}, 'minimize'),
     'float-log': (_floats(3, log=True), {}, 'minimize'),
     'categorical': ({f'c{i}': Parameters.suggest_categorical(['a', 'bb', 'ccc', 'dddd']) for i in range(6)}, {}, 'maximize'),
     'list-equal-values': ({f'b{i}': [0, False, 0.0] for i in range(3)}, {}, 'minimize'),
     'list-duplicates': ({f'b{i}': [1, 1, 2] for i in range(3)}, {}, 'minimize'),
     'mixed': (MIXED, {}, 'minimize'),
-    **{f'selection-{selection}': (_floats(5), {'selection_type': selection}, 'minimize') for selection in ('tournament', 'ranking')},
-    'multiple-genes': (_floats(5), {'mutation_type': 'multiple-genes', 'prob_mutation': 0.5}, 'minimize'),
+    'small-tournament-many-mutations': (_floats(5), {'tournament_size': 2, 'prob_mutation': 0.5}, 'minimize'),
     'two-objectives': (_floats(5), {}, ['minimize', 'minimize']),
     'three-objectives': (_floats(5), {}, ['minimize', 'maximize', 'minimize']),
     'no-cache': (_floats(5), {'cache_size': 0}, 'minimize'),

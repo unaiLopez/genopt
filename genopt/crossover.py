@@ -2,15 +2,15 @@ import numpy as np
 
 from genopt.search_space import SearchSpace, sbx
 
-CROSSOVER_POINTS = {'one-point': 1, 'two-point': 2, 'three-point': 3, 'uniform': 0, 'sbx': 0}
+CROSSOVER_POINTS = {'sbx': 0, 'gene-pool': 0, 'one-point': 1, 'two-point': 2, 'three-point': 3, 'uniform': 0}
+POOL_SHARE = 0.2  # Gene pool crossover: share of the best individuals that give genes.
+POOL_NOISE = 0.5  # Gene pool crossover: standard deviation of the noise, relative to that of the gene in the pool.
 
 
 class Crossover:
-    """Combines the genomes (codes) of pairs of parents into two children per pair."""
+    """Breeds two children per pair of parents."""
 
     def __init__(self, crossover_type: str):
-        if crossover_type not in CROSSOVER_POINTS:
-            raise ValueError(f'Crossover {crossover_type} not supported. Must be one of {list(CROSSOVER_POINTS)}.')
         self.crossover_type = crossover_type
         self.number_of_points = CROSSOVER_POINTS[crossover_type]
 
@@ -18,8 +18,14 @@ class Crossover:
     def min_genes(self) -> int:
         return self.number_of_points + 1
 
-    def crossover(self, parents: np.ndarray, space: SearchSpace, rng: np.random.Generator) -> np.ndarray:
-        """`parents` has shape (2, pairs, genes). The children of pair k are the rows 2k and 2k + 1 of the result."""
+    def crossover(self, codes: np.ndarray, pairs: np.ndarray, space: SearchSpace, rng: np.random.Generator) -> np.ndarray:
+        """
+        `codes` has a genome per row, from best to worst, and `pairs` the rows of the two parents of each pair. The children
+        of pair k are the rows 2k and 2k + 1 of the result.
+        """
+        if self.crossover_type == 'gene-pool':
+            return _gene_pool(space, codes, 2 * len(pairs), rng)
+        parents = codes[pairs.T]  # Shape (2, pairs, genes).
         if self.crossover_type == 'sbx':
             children = _sbx(space, parents, rng)
         elif self.crossover_type == 'uniform':
@@ -36,6 +42,18 @@ class Crossover:
         cuts = np.zeros((pairs, genes), dtype=np.int8)
         np.put_along_axis(cuts, points, 1, axis=1)
         return np.where(np.cumsum(cuts, axis=1) % 2 == 1, parents[::-1], parents)
+
+
+def _gene_pool(space: SearchSpace, codes: np.ndarray, count: int, rng: np.random.Generator) -> np.ndarray:
+    """Every gene comes from a random individual among the best ones. Numeric genes get noise that shrinks as they converge."""
+    best = codes[:max(2, int(len(codes) * POOL_SHARE))]
+    children = best[rng.integers(len(best), size=(count, len(space))), np.arange(len(space))]
+    columns = space.numeric_columns
+    noise = POOL_NOISE * space.encode(best[:, columns], columns).std(axis=0) * rng.normal(size=(count, len(columns)))
+    genes = children[:, columns]
+    noisy = space.decode(space.encode(genes, columns) + noise, columns)
+    children[:, columns] = np.where(noise == 0, genes, noisy)  # No encode/decode drift in genes that have converged.
+    return children
 
 
 def _sbx(space: SearchSpace, parents: np.ndarray, rng: np.random.Generator) -> np.ndarray:

@@ -5,6 +5,7 @@ solutions.
 
 - Any objective (a Python function) and any search space (floats, integers, categories, log scales, lists).
 - One or [several objectives](guides/multi-objective.md), with Pareto fronts.
+- Nothing to tune: it [learns](guides/how-it-works.md#choosing-the-methods) which methods work best during each run.
 - Reproducible, parallel, with an evaluation budget and bounded memory.
 - Interactive [figures](guides/visualization.md) and a [benchmark](benchmark/index.md) that scores every change.
 

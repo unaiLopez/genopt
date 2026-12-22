@@ -44,7 +44,8 @@ Genopt follows [NSGA-II](https://doi.org/10.1109/4235.996017):
 2. **Survival**: the old and new populations are merged and the best `num_population` survive.
 3. **Archive**: every non-dominated solution found is kept, up to `num_population`; the most crowded go first.
 
-Selection, crossover and mutation are the same as with one objective. Unlike a weighted sum of the objectives, this
+Selection, crossover and mutation are the same as with one objective, and genopt
+[learns which methods to use](how-it-works.md#choosing-the-methods) from the children that dominate both parents. Unlike a weighted sum of the objectives, this
 also covers concave fronts, such as the one of DTLZ2 (second figure):
 
 ![Pareto front found for ZDT1](../images/pareto_front_2d.png)

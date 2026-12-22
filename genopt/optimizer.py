@@ -4,18 +4,16 @@ import time
 import numpy as np
 
 from typing import Callable, List, Optional, Tuple, Union
-from genopt.crossover import Crossover
+from genopt.breeding import Breeder
 from genopt.evaluation import EvaluationCache, Evaluator, cache_capacity
 from genopt import memory
 from genopt.genealogy import Genealogy
 from genopt.history import history_dataframe, record_generation
 from genopt.individual import UNREGISTERED, Individual
 from genopt.memory import ThinnedHistory, TopSolutions
-from genopt.mutation import Mutation
 from genopt.pareto import ParetoArchive, pareto_order, to_minimization_space
 from genopt.results import Results, build_results
 from genopt.search_space import SearchSpace, validate_params
-from genopt.selection import Selection
 from genopt.utils import format_duration, get_logger, resolve_weights
 
 MAX_ATTEMPTS_PER_INDIVIDUAL = 5
@@ -27,8 +25,7 @@ Direction = Union[str, List[str]]
 
 
 class GeneticOptimizer:
-    def __init__(self, params: dict, num_population: int = 100, selection_rate: float = 0.5, selection_type: str = 'roulette',
-                 tournament_size: int = 5, crossover_type: str = 'sbx', mutation_type: str = 'single-gene',
+    def __init__(self, params: dict, num_population: int = 100, selection_rate: float = 0.5, tournament_size: int = 5,
                  prob_mutation: float = 0.1, elite_rate: float = 0.1, verbose: int = 1,
                  random_state: Union[int, np.random.Generator, None] = None, *, cache_size: int = 100_000):
         if not _is_positive_integer(num_population):
@@ -37,6 +34,8 @@ class GeneticOptimizer:
             if isinstance(rate, bool) or not isinstance(rate, (int, float)) or not 0 <= rate <= 1:
                 raise ValueError(f'{name} must be a number between 0 and 1. Got {rate}.')
 
+        if not _is_positive_integer(tournament_size) or tournament_size < 2:
+            raise ValueError(f'tournament_size must be an integer of at least 2. Got {tournament_size}.')
         if not isinstance(cache_size, (int, np.integer)) or isinstance(cache_size, bool) or cache_size < 0:
             raise ValueError(f'cache_size must be a non negative integer. Got {cache_size}.')
 
@@ -47,12 +46,8 @@ class GeneticOptimizer:
         self.selection_rate = selection_rate
         self.elite_rate = elite_rate
         self.verbose = verbose
-        self.selection = Selection(selection_type, tournament_size)
-        self.crossover = Crossover(crossover_type)
-        self.mutation = Mutation(mutation_type, prob_mutation, self.space)
-        if len(params) < self.crossover.min_genes:
-            raise ValueError(f'Crossover {crossover_type} needs at least {self.crossover.min_genes} params. '
-                             f'Got {len(params)}. Try a crossover with less points.')
+        self.tournament_size = tournament_size
+        self.prob_mutation = prob_mutation
         _validate_random_state(random_state)
         self.random_state = random_state
         self.cache_size = cache_size
@@ -76,6 +71,7 @@ class GeneticOptimizer:
         weights = resolve_weights(weights, len(direction)) if multiple_objectives else None
         archive = ParetoArchive(direction, max_size=self.num_population) if multiple_objectives else None
         rng = np.random.default_rng(self.random_state)
+        breeder = Breeder(self.space, self.tournament_size, self.prob_mutation)
         start_time = time.time()
         history = ThinnedHistory(memory.history_size(len(self.params)))
         genealogy = Genealogy(memory.genealogy_size(len(self.params)))
@@ -121,7 +117,7 @@ class GeneticOptimizer:
 
                 generation += 1
                 evaluations_before = evaluator.num_evaluations
-                population = self._next_generation(population, direction, evaluator, rng, generation, genealogy)
+                population = self._next_generation(population, direction, breeder, evaluator, rng, generation, genealogy)
 
         last_generation = [(generation, individual.codes, individual.fitness) for individual in population]
         records = history.items()
@@ -134,14 +130,16 @@ class GeneticOptimizer:
         results.log_params = [name for name, param in self.params.items() if isinstance(param, dict) and param.get('log')]
         return results
 
-    def _next_generation(self, population: List[Individual], direction: Direction, evaluator: Evaluator,
+    def _next_generation(self, population: List[Individual], direction: Direction, breeder: Breeder, evaluator: Evaluator,
                          rng: np.random.Generator, generation: int, genealogy: Genealogy) -> List[Individual]:
         """Elite + mutated children of the selected parents + new random individuals up to num_population."""
         elite = population[:math.ceil(len(population) * self.elite_rate)]
         number_of_pairs = int(len(population) * (1 - self.elite_rate) * self.selection_rate // 2)
         if self.verbose > 1:
             logger.info('Selecting parents and creating children...')
-        new_population = self._children(population, number_of_pairs, rng) + elite
+        brood = breeder.breed(population, number_of_pairs, rng)
+        is_new = np.array([child.key not in evaluator.cache for child in brood.children], dtype=bool)
+        new_population = brood.children + elite
         new_population += self._random_individuals(self.num_population - len(new_population), rng, evaluator.cache)
         if self.verbose > 1:
             logger.info('Calculating population fitness...')
@@ -150,19 +148,10 @@ class GeneticOptimizer:
         if isinstance(direction, list):
             # NSGA-II survival: the best individuals of the previous and the new population survive.
             new_population = list({individual.key: individual for individual in population + new_population}.values())
-        return self._sort(new_population, direction)[:self.num_population]
-
-    def _children(self, population: List[Individual], number_of_pairs: int, rng: np.random.Generator) -> List[Individual]:
-        """Two children per pair of selected parents, bred by crossover then mutated."""
-        if number_of_pairs == 0:
-            return []
-        pairs = self.selection.select(len(population), number_of_pairs, rng)
-        codes = np.array([individual.codes for individual in population])
-        children = self.crossover.crossover(codes[pairs.T], self.space, rng)
-        children, mutated = self.mutation.mutate(children, rng)
-        parents = [(population[i].id, population[j].id) for i, j in pairs.tolist()]
-        return [Individual(self.space, row, parents=parents[k // 2], origin='mutation' if mutated[k] else 'crossover')
-                for k, row in enumerate(children)]
+        survivors = self._sort(new_population, direction)[:self.num_population]
+        if brood.children:
+            breeder.learn(brood, is_new, population, direction if isinstance(direction, list) else [direction])
+        return survivors
 
     def _random_individuals(self, count: int, rng: np.random.Generator, cache: EvaluationCache) -> List[Individual]:
         """Random individuals avoiding evaluated genomes (a few attempts, so small search spaces still work)."""
