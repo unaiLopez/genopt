@@ -41,6 +41,7 @@ nav:
   - Getting started: getting-started.md
   - Guides:
       - How it works: guides/how-it-works.md
+      - Priors and local search: guides/learning.md
       - Multi-objective optimization: guides/multi-objective.md
       - Visualization: guides/visualization.md
   - Reference:

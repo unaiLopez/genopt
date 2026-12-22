@@ -17,6 +17,7 @@ from genopt import GeneticOptimizer, Parameters
 from genopt.benchmark.figure import figure as benchmark_chart, speed_figure
 from genopt.benchmark.report import build_report
 from genopt.visualization import Visualizer
+from explanation_figures import explanation_figures
 
 IMAGES = os.path.join(ROOT, 'docs', 'images')
 WIDTH = 1100
@@ -71,7 +72,8 @@ def main(only_benchmark: bool) -> None:
         two = Visualizer(optimize(zdt1, ['minimize'] * 2, 80, space(), weights=[0.5, 0.5], score_names=['f1', 'f2']))
         three = Visualizer(optimize(dtlz2(3), ['minimize'] * 3, 80, space(), weights=[1 / 3] * 3, score_names=['f1', 'f2', 'f3']))
         figures.update(convergence=single.convergence(), parameter_evolution=single.parameter_evolution(),
-                       evolution_tree=single.evolution_tree(), pareto_front_2d=two.pareto_front(), pareto_front_3d=three.pareto_front())
+                       evolution_tree=single.evolution_tree(), pareto_front_2d=two.pareto_front(), pareto_front_3d=three.pareto_front(),
+                       **explanation_figures())
     for name, figure in figures.items():
         figure.write_image(os.path.join(IMAGES, f'{name}.png'), width=WIDTH, height=figure.layout.height, scale=2)
     print(f'Figures saved in {os.path.abspath(IMAGES)}')

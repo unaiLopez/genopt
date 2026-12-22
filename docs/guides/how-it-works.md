@@ -33,8 +33,8 @@ The run stops after the first generation that meets a stop criterion. Generation
 
 ## Choosing the methods
 
-There is nothing to choose: genopt has several methods for each step and learns during the run which ones work best. The
-success rate $\theta$ of every method starts with the same **uniform prior**, and each child bred with the method updates
+There is nothing to choose: genopt has several methods for each step and learns during the run which ones work best
+([explained with figures](learning.md#priors-learning-which-method-works)). The success rate $\theta$ of every method starts with the same **uniform prior**, and each child bred with the method updates
 it:
 
 $$
@@ -119,7 +119,7 @@ equals or dominates).
 | MA-ES | Samples around a point and learns which steps work. Copes with steps and many optima. | one objective, some float or integer |
 | More children | Another round of selection, crossover and mutation. | several objectives, or no floats and integers |
 
-BFGS and MA-ES are **local searches**. Half of the times they start from the best solution and half from a random one of the
+BFGS and MA-ES are **local searches** ([explained with figures](learning.md#local-search-fine-tuning-the-numbers)). Half of the times they start from the best solution and half from a random one of the
 population, never from a point already refined. They move the numbers in the unit space and keep the categories. When the
 evaluations of a generation run out, the search pauses and resumes the next time its method is drawn. Only the best
 solution of a search joins the population, and its parent is the solution it started from.

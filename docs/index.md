@@ -5,8 +5,8 @@ solutions.
 
 - Any objective (a Python function) and any search space (floats, integers, categories, log scales, lists).
 - One or [several objectives](guides/multi-objective.md), with Pareto fronts.
-- Nothing to tune: it [learns](guides/how-it-works.md#choosing-the-methods) which methods work best during each run.
-- Precise: [local searches](guides/how-it-works.md#exploration) fine-tune the numbers of the best solutions.
+- Nothing to tune: it [learns](guides/learning.md#priors-learning-which-method-works) which methods work best during each run.
+- Precise: [local searches](guides/learning.md#local-search-fine-tuning-the-numbers) fine-tune the numbers of the best solutions.
 - Reproducible, parallel, with an evaluation budget and bounded memory.
 - Interactive [figures](guides/visualization.md) and a [benchmark](benchmark/index.md) that scores every change.
 
@@ -27,5 +27,6 @@ results = GeneticOptimizer(params, random_state=42).optimize(objective, 'minimiz
 print(results.best_individual)   # {'x': 3.0, 'y': -2}
 ```
 
-Next: [getting started](getting-started.md), [how it works](guides/how-it-works.md), the
-[API reference](reference/api.md) and the [example notebooks](https://github.com/unaiLopez/genopt/tree/master/examples).
+Next: [getting started](getting-started.md), [how it works](guides/how-it-works.md),
+[priors and local search, explained](guides/learning.md), the [API reference](reference/api.md) and the
+[example notebooks](https://github.com/unaiLopez/genopt/tree/master/examples).

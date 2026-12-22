@@ -12,9 +12,9 @@ variables. You describe what can change and what to optimize; genopt evolves the
 
 - **Any objective**: a Python function that returns a score. No gradients needed.
 - **Any search space**: floats, integers (both optionally in log scale), categories or lists of values.
-- **Nothing to choose**: genopt [learns during the run](docs/guides/how-it-works.md#choosing-the-methods) which selection,
+- **Nothing to choose**: genopt [learns during the run](docs/guides/learning.md#priors-learning-which-method-works) which selection,
   crossover and mutation methods work best.
-- **Precise**: [local searches](docs/guides/how-it-works.md#exploration) (BFGS and MA-ES) fine-tune the numbers of the best
+- **Precise**: [local searches](docs/guides/learning.md#local-search-fine-tuning-the-numbers) (BFGS and MA-ES) fine-tune the numbers of the best
   solutions, within the same budget.
 - **Several objectives**: the whole [Pareto front](docs/guides/multi-objective.md) of best trade-offs.
 - **Efficient**: the same solution is never evaluated twice, runs are reproducible and parallel, memory is bounded.
@@ -104,7 +104,8 @@ Method, memory and per-problem results: [benchmark](docs/benchmark/index.md).
 ## Documentation
 
 <https://unailopez.github.io/genopt/>: [getting started](docs/getting-started.md),
-[how it works](docs/guides/how-it-works.md), [multi-objective](docs/guides/multi-objective.md),
+[how it works](docs/guides/how-it-works.md),
+[priors and local search, explained](docs/guides/learning.md), [multi-objective](docs/guides/multi-objective.md),
 [visualization](docs/guides/visualization.md) and the [API reference](docs/reference/api.md).
 
 ## Development
