@@ -78,10 +78,6 @@ class TestMutation(unittest.TestCase):
             np.testing.assert_array_equal(changed, (mutated != codes).any(axis=1))
             self.assertTrue(0.22 < changed.mean() < 0.28, changed.mean())  # Half the rows mutate one gene, x half the time.
 
-    def test_unknown_mutation_type_fails(self):
-        with self.assertRaises(ValueError):
-            Mutation('unknown', 0.1, BINARY_PARAMS)
-
 
 if __name__ == '__main__':
     unittest.main()

@@ -7,11 +7,7 @@ SELECTION_TYPES = ('roulette', 'tournament', 'ranking')
 class Selection:
     """Chooses pairs of parents. Individuals must be ordered from best to worst."""
 
-    def __init__(self, selection_type: str, tournament_size: int = 5):
-        if selection_type not in SELECTION_TYPES:
-            raise ValueError(f'Selection {selection_type} not supported. Must be one of {SELECTION_TYPES}.')
-        if selection_type == 'tournament' and tournament_size < 2:
-            raise ValueError(f'Tournament size must be at least 2. Got {tournament_size}.')
+    def __init__(self, selection_type: str, tournament_size: int):
         self.selection_type = selection_type
         self.tournament_size = tournament_size
 

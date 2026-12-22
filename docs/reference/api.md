@@ -12,17 +12,15 @@ from genopt.visualization import Visualizer   # pip install "genopt[plot]"
 | `params` | required | `{name: list of values}` or `{name: Parameters range}`. See [search space](../getting-started.md#search-space). |
 | `num_population` | `100` | Individuals per generation. |
 | `selection_rate` | `0.5` | Share of the non-elite population replaced by children, in $[0, 1]$. |
-| `selection_type` | `'roulette'` | `'roulette'`, `'tournament'` or `'ranking'` ([selection](../guides/how-it-works.md#selection)). |
-| `tournament_size` | `5` | Contestants per tournament, at least 2. |
-| `crossover_type` | `'sbx'` | `'sbx'`, `'one-point'`, `'two-point'`, `'three-point'` or `'uniform'` ([crossover](../guides/how-it-works.md#crossover)). |
-| `mutation_type` | `'single-gene'` | `'single-gene'` or `'multiple-genes'` ([mutation](../guides/how-it-works.md#mutation)). |
+| `tournament_size` | `5` | Contestants per tournament, at least 2 ([selection](../guides/how-it-works.md#selection)). |
 | `prob_mutation` | `0.1` | Probability that a child mutates. |
 | `elite_rate` | `0.1` | Share of the best that survive unchanged. |
 | `verbose` | `1` | `0` silent, `1` best per generation, `2` every step. |
 | `random_state` | `None` | An integer (each `optimize()` is reproducible) or a `numpy.random.Generator`. The global random state is never touched. |
 | `cache_size` | `100_000` | Keyword only. Genomes remembered to avoid re-evaluation; `0` for noisy objectives. |
 
-Invalid arguments raise `ValueError`.
+Invalid arguments raise `ValueError`. The selection, crossover and mutation methods are
+[learned during the run](../guides/how-it-works.md#choosing-the-methods).
 
 ## `optimize(objective, direction, ...)`
 

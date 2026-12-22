@@ -1,4 +1,3 @@
-import itertools
 import os
 import subprocess
 import sys
@@ -81,19 +80,10 @@ def run(params=FLEXIBLE_PARAMS, objective=single_objective, optimizer_kwargs=Non
 
 class TestGeneticOptimizer(unittest.TestCase):
 
-    def test_every_operator_combination_runs_in_both_search_spaces(self):
-        combinations = itertools.product(
-            ['roulette', 'tournament', 'ranking'],
-            ['one-point', 'two-point', 'three-point', 'uniform'],
-            ['single-gene', 'multiple-genes'],
-            [FLEXIBLE_PARAMS, FIXED_PARAMS],
-        )
-        for selection_type, crossover_type, mutation_type, params in combinations:
-            with self.subTest(selection=selection_type, crossover=crossover_type, mutation=mutation_type):
-                _, results = run(params, optimizer_kwargs={
-                    'selection_type': selection_type, 'crossover_type': crossover_type,
-                    'mutation_type': mutation_type, 'prob_mutation': 0.5,
-                })
+    def test_results_are_consistent_in_both_search_spaces(self):
+        for params in (FLEXIBLE_PARAMS, FIXED_PARAMS):
+            with self.subTest(params=params):
+                _, results = run(params, optimizer_kwargs={'prob_mutation': 0.5})
                 self.assertEqual(len(results.best_per_generation_dataframe), 5)
                 self.assertEqual(len(results.last_generation_individuals_dataframe), 20)
                 self.assertEqual(results.best_score, results.best_per_generation_dataframe['best_score'].iloc[0])
@@ -148,10 +138,10 @@ class TestGeneticOptimizer(unittest.TestCase):
         self.assertEqual(len(second_results.last_generation_individuals_dataframe), 10)
 
     def test_several_environments_do_not_share_operators(self):
-        run(FIXED_PARAMS, optimizer_kwargs={'mutation_type': 'single-gene', 'prob_mutation': 1.0})
+        run(FIXED_PARAMS, optimizer_kwargs={'prob_mutation': 1.0})
         int_params = {'a': Parameters.suggest_int(0, 3), 'b': Parameters.suggest_int(0, 3)}
         _, results = run(int_params, objective=lambda individual: individual['a'] + individual['b'],
-                         optimizer_kwargs={'mutation_type': 'multiple-genes', 'prob_mutation': 1.0, 'selection_type': 'tournament'})
+                         optimizer_kwargs={'prob_mutation': 1.0})
         for name in ['a', 'b']:
             for gene in results.last_generation_individuals_dataframe[name]:
                 self.assertIn(gene, [0, 1, 2, 3])
@@ -374,14 +364,14 @@ class TestGeneticOptimizer(unittest.TestCase):
         self.assertEqual(len(genomes), 10)
         self.assertEqual(set(genomes), {(0, 0), (0, 1), (1, 0), (1, 1)})
 
-    def test_two_params_with_default_crossover(self):
+    def test_two_params(self):
         params = {'x': Parameters.suggest_float(-10, 10), 'y': Parameters.suggest_float(-10, 10)}
         _, results = run(params, objective=two_params_objective)
         self.assertEqual(len(results.best_per_generation_dataframe), 5)
 
-    def test_single_param_with_uniform_crossover_and_multiple_genes_mutation(self):
+    def test_single_param(self):
         _, results = run({'x': Parameters.suggest_float(-10, 10)}, objective=lambda individual: individual['x'] ** 2,
-                         optimizer_kwargs={'crossover_type': 'uniform', 'mutation_type': 'multiple-genes', 'prob_mutation': 1.0})
+                         optimizer_kwargs={'prob_mutation': 1.0})
         self.assertEqual(len(results.best_per_generation_dataframe), 5)
 
     def test_fixed_params_with_mixed_types_keep_their_types(self):
@@ -392,7 +382,7 @@ class TestGeneticOptimizer(unittest.TestCase):
             seen.append(individual)
             return 0 if individual['max_depth'] is None else individual['max_depth']
 
-        run(params, objective=objective, optimizer_kwargs={'crossover_type': 'uniform', 'prob_mutation': 1.0})
+        run(params, objective=objective, optimizer_kwargs={'prob_mutation': 1.0})
         for individual in seen:
             self.assertIn(individual['max_depth'], [None, 3, 5])
             self.assertIn(individual['max_features'], ['auto', 'sqrt', 0.5])
@@ -400,17 +390,10 @@ class TestGeneticOptimizer(unittest.TestCase):
     def test_invalid_environment_arguments_fail(self):
         for kwargs in [
             {'num_population': 0}, {'num_population': 2.5}, {'selection_rate': 1.5}, {'selection_rate': -0.1},
-            {'elite_rate': 2}, {'prob_mutation': -1}, {'selection_type': 'unknown'}, {'crossover_type': 'unknown'},
-            {'mutation_type': 'unknown'}, {'selection_type': 'tournament', 'tournament_size': 1},
+            {'elite_rate': 2}, {'prob_mutation': -1}, {'tournament_size': 1}, {'tournament_size': 2.5},
         ]:
             with self.assertRaises(ValueError, msg=str(kwargs)):
                 GeneticOptimizer(FLEXIBLE_PARAMS, **kwargs)
-
-    def test_crossover_needs_enough_params(self):
-        for crossover_type, params in [('one-point', {'x': [1, 2]}), ('two-point', {'x': [1, 2], 'y': [1, 2]}),
-                                       ('three-point', {'x': [1, 2], 'y': [1, 2], 'z': [1, 2]})]:
-            with self.assertRaises(ValueError):
-                GeneticOptimizer(params, crossover_type=crossover_type)
 
     def test_importing_genopt_does_not_configure_the_root_logger(self):
         code = (

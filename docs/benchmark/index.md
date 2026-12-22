@@ -70,8 +70,7 @@ $n$ seeds gave these suite intervals.
 | 10 | 2.1 | 0.95 |
 | 20 | 1.6 | 0.99 |
 
-10 seeds reach the nominal 95 % coverage; `high-dimensional` reaches 0.96 with 5. The 40-seed mean, 45.0, lies inside
-the published interval.
+10 seeds reach the nominal 95 % coverage; `high-dimensional` reaches 0.96 with 5. The study used version 0.11.
 
 ## Speed
 
@@ -91,7 +90,7 @@ To compare machines, each value is also divided by the time of a fixed calibrati
 
 ![Overhead of genopt per evaluation](../images/benchmark_speed.png)
 
-The axis is logarithmic. With 10 float params genopt adds $7.6\ \mu\text{s}$ per evaluation, less than 1 % of an
+The axis is logarithmic. With 10 float params genopt adds $14\ \mu\text{s}$ per evaluation, less than 2 % of an
 objective that takes $1\ \text{ms}$.
 
 ## Memory
@@ -99,6 +98,27 @@ objective that takes $1\ \text{ms}$.
 Each speed case also runs once under `tracemalloc`, which records `peak_mb`, the most memory allocated at any
 moment of the run. The suite value is the geometric mean. Peaks do not depend on the machine, only on the Python and
 NumPy versions, so CI fails when the mean is more than 10 % above the baseline (`--memory-tolerance`, default 0.10).
+
+## Version 0.13 against 0.12
+
+Version 0.13 [learns which methods to use](../guides/how-it-works.md#choosing-the-methods) and adds the gene pool
+crossover. Score of the full suite, same seeds and budget:
+
+| Configuration | Score |
+|---|---:|
+| 0.12, default (roulette, SBX, one gene) | 45.4 |
+| 0.12, best fixed selection (tournament) | 55.1 |
+| 0.13, methods drawn from the uniform prior, without learning | 56.7 |
+| **0.13, learned priors** | **65.6** |
+
+- **Long runs.** With $5\times$ the budget (no `high-dimensional`, 3 seeds) the learned priors score 79.5, a fixed
+  tournament 79.7 and the 0.12 default 69.5: learning reaches good solutions sooner, not better ones in the end.
+- **Rotated problems.** The gene pool treats each gene separately, which suits separable functions. On rotated ones
+  (10 d, 8 seeds, outside the suite) the score goes from 27.8 to 34.8 on an ellipsoid and from 19.4 to 94.9 on Ackley
+  against the fixed tournament, but falls from 14.7 to 9.2 on Rastrigin. Rosenbrock does not change (55.1 and 54.6).
+- **Cost.** Alternating both versions on the same machine, the overhead is $1.4\times$ (geometric mean 29.9 to
+  42.2 µs per evaluation) and the peak memory $1.15\times$ (8.4 to 9.6 MB): more children survive, so the genealogy
+  keeps more ancestors, within the same bound.
 
 ## Version 0.12 against 0.11
 

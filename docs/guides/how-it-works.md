@@ -10,11 +10,13 @@ flowchart TD
     C --> D{Stop?}
     D -- yes --> R[Results]
     D -- no --> E[Keep the elite]
-    E --> F[Select parents]
+    E --> P[Draw the methods]
+    P --> F[Select parents]
     F --> G[Crossover]
     G --> H[Mutation]
     H --> I[Fill with random individuals]
     I --> B
+    B -. which children beat their parents .-> P
 ```
 
 With population size $N$, elite rate $e$ (`elite_rate`) and selection rate $s$ (`selection_rate`), each new
@@ -29,23 +31,39 @@ generation holds:
 The run stops after the first generation that meets a stop criterion. Generation 0 is the initial population, so
 `num_generations=10` runs generations 0 to 9.
 
+## Choosing the methods
+
+There is nothing to choose: genopt has several methods for each step and learns during the run which ones work best. The
+success rate $\theta$ of every method starts with the same **uniform prior**, and each child bred with the method updates
+it:
+
+$$
+\theta \sim \mathrm{Beta}(1 + \text{successes},\ 1 + \text{failures}).
+$$
+
+A child is a success when it is a new genome better than both its parents (with several objectives, when it dominates
+them). For each pair of parents, genopt draws one $\theta$ per method and uses the method with the highest (Thompson
+sampling). Good methods are used more and more, and the others are still tried from time to time. Selection, crossover and
+mutation learn separately, and every `optimize()` starts again from the uniform prior.
+
 ## Selection
 
-| `selection_type` | A pair of parents is |
+| Method | A pair of parents is |
 |---|---|
-| `'roulette'` (default) | drawn at random, with a probability that decreases linearly with rank. |
-| `'tournament'` | the two best of `tournament_size` random individuals. |
-| `'ranking'` | consecutive in rank: 1st with 2nd, 3rd with 4th... |
+| Roulette | drawn at random, with a probability that decreases linearly with rank. |
+| Tournament | the two best of `tournament_size` random individuals. |
+| Ranking | consecutive in rank: 1st with 2nd, 3rd with 4th... |
 
 ## Crossover
 
-Two parents make two complementary children.
+Each pair of parents makes two children.
 
-| `crossover_type` | How | Minimum parameters |
+| Method | How | Minimum parameters |
 |---|---|---|
-| `'sbx'` (default) | Simulated binary crossover on numbers (below); other genes swapped at random. | 1 |
-| `'one-point'`, `'two-point'`, `'three-point'` | Cut at 1, 2 or 3 random points and swap the segments. | 2, 3, 4 |
-| `'uniform'` | Each gene from a random parent. | 1 |
+| SBX | Simulated binary crossover on numbers (below); other genes swapped at random. | 1 |
+| Gene pool | Each gene from a random individual of the best 20 %, plus noise on numbers (below). | 1 |
+| One, two or three points | Cut at 1, 2 or 3 random points and swap the segments. | 2, 3, 4 |
+| Uniform | Each gene from a random parent. | 1 |
 
 Numeric genes are handled in a **unit space**: each value is mapped linearly (or logarithmically with `log=True`)
 to $u \in [0, 1]$, and back with clamping to the bounds. Each integer owns an interval of equal width, so all are
@@ -67,10 +85,14 @@ $$
 clipped to $[0, 1]$ and swapped with probability $0.5$. Close parents give close children, so the search narrows
 as the population converges.
 
+**Gene pool** adds Gaussian noise to each numeric gene, with half the standard deviation $\sigma$ of that gene among the
+best 20 %: $c = u + 0.5\ \sigma\ z$ with $z \sim \mathcal{N}(0, 1)$, clipped to $[0, 1]$. It learns where the good values of
+each gene are, and the noise shrinks as they agree. The genealogy records the selected pair as the parents, although the
+genes come from the whole pool.
+
 ## Mutation
 
-Each child mutates with probability `prob_mutation`: one gene (`'single-gene'`, default) or between 1 and $n - 1$
-genes (`'multiple-genes'`). A categorical or list gene takes a different value. A numeric gene gets Deb's bounded
+Each child mutates with probability `prob_mutation`: one gene, or between 1 and $n - 1$ genes. A categorical or list gene takes a different value. A numeric gene gets Deb's bounded
 **polynomial mutation** ($\eta = 20$): mostly small steps, sometimes a large jump. With $u$ the gene's unit value:
 
 $$
@@ -119,4 +141,4 @@ Nothing grows without a bound, so the memory stays constant over millions of gen
 
 Sorting and survival use Pareto dominance: see [multi-objective optimization](multi-objective.md).
 
-The defaults (SBX, polynomial mutation, `prob_mutation=0.1`) were chosen with the [benchmark](../benchmark/index.md).
+The methods and the defaults were chosen with the [benchmark](../benchmark/index.md#version-013-against-012).

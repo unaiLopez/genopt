@@ -17,7 +17,7 @@ def parents(genome_1, genome_2, fitnesses=(None, None)):
 
 def cross(crossover_type, parent_1, parent_2, rng):
     # A batch of one pair.
-    children = Crossover(crossover_type).crossover(np.stack([parent_1.codes, parent_2.codes])[:, None], parent_1.space, rng)
+    children = Crossover(crossover_type).crossover(np.stack([parent_1.codes, parent_2.codes]), np.array([[0, 1]]), parent_1.space, rng)
     return [Individual(parent_1.space, codes) for codes in children]
 
 
@@ -107,30 +107,37 @@ class TestCrossover(unittest.TestCase):
                 self.assertIsInstance(genes(child)[1], str)
 
     def test_crossover_does_not_modify_parents(self):
-        for crossover_type in ['one-point', 'two-point', 'three-point', 'uniform', 'sbx']:
+        for crossover_type in ['one-point', 'two-point', 'three-point', 'uniform', 'sbx', 'gene-pool']:
             cross(crossover_type, self.parent_1, self.parent_2, self.rng)
             self.assertEqual(genes(self.parent_1), ['a0', 'a1', 'a2', 'a3', 'a4', 'a5'])
             self.assertEqual(genes(self.parent_2), ['b0', 'b1', 'b2', 'b3', 'b4', 'b5'])
 
     def test_every_pair_of_a_batch_gets_its_own_cut_points(self):
         space = SearchSpace({f'x{i}': Parameters.suggest_int(0, 1) for i in range(8)})
-        zeros, ones = np.zeros((500, 8)), np.ones((500, 8))
-        children = Crossover('three-point').crossover(np.stack([zeros, ones]), space, self.rng)
+        codes = np.stack([np.zeros(8), np.ones(8)])
+        children = Crossover('three-point').crossover(codes, np.tile([0, 1], (500, 1)), space, self.rng)
         self.assertEqual(children.shape, (1000, 8))
-        np.testing.assert_array_equal(children[0::2] + children[1::2], ones)  # Rows 2k and 2k + 1: the children of pair k.
+        np.testing.assert_array_equal(children[0::2] + children[1::2], np.ones((500, 8)))  # Rows 2k and 2k + 1: the children of pair k.
         switches = np.abs(np.diff(children[0::2], axis=1)).sum(axis=1)
         self.assertTrue((switches == 3).all() and (children[0::2, 0] == 0).all())
         self.assertGreater(len({row.tobytes() for row in children[0::2]}), 30)  # C(7, 3) = 35 possible cuts.
 
     def test_minimum_genome_length(self):
-        for crossover_type, min_genes in [('one-point', 2), ('two-point', 3), ('three-point', 4), ('uniform', 1)]:
+        for crossover_type, min_genes in [('one-point', 2), ('two-point', 3), ('three-point', 4), ('uniform', 1), ('gene-pool', 1)]:
             self.assertEqual(Crossover(crossover_type).min_genes, min_genes)
             child_1, _ = cross(crossover_type, *parents(range(min_genes), range(min_genes)), self.rng)
             self.assertEqual(len(child_1), min_genes)
 
-    def test_unknown_crossover_type_fails(self):
-        with self.assertRaises(ValueError):
-            Crossover('unknown')
+    def test_gene_pool_takes_the_genes_of_the_best_fifth_with_noise_on_the_numbers(self):
+        space = SearchSpace({'x': Parameters.suggest_float(0, 1), 'same': Parameters.suggest_float(0, 1), 'c': list(range(50))})
+        codes = np.column_stack([np.linspace(0.4, 0.9, 50), np.full(50, 0.1234567891234), np.arange(50)])
+        children = Crossover('gene-pool').crossover(codes, np.tile([40, 41], (5000, 1)), space, self.rng)
+        self.assertEqual(children.shape, (10_000, 3))
+        self.assertEqual(set(children[:, 2]), set(range(10)))
+        self.assertEqual(set(children[:, 1]), {0.1234567891234})  # A converged gene gets no noise.
+        pool = codes[:10, 0]
+        np.testing.assert_allclose(children[:, 0].mean(), pool.mean(), atol=0.003)
+        np.testing.assert_allclose(children[:, 0].std(), np.sqrt(1 + 0.5 ** 2) * pool.std(), rtol=0.05)
 
 
 if __name__ == '__main__':

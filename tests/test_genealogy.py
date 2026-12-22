@@ -4,6 +4,7 @@ from unittest import mock
 import numpy as np
 
 from genopt import GeneticOptimizer, memory
+from genopt.breeding import Breeder
 from genopt.evaluation import EvaluationCache
 from genopt.genealogy import Genealogy
 from genopt.parameters import Parameters
@@ -31,24 +32,18 @@ class TestIndividualOrigin(unittest.TestCase):
         for individual in GeneticOptimizer(PARAMS)._random_individuals(5, self.rng, EvaluationCache(0)):
             self.assertEqual((individual.parents, individual.origin, individual.generation), ((), 'random', 0))
 
-    def test_crossover_children_record_their_parents(self):
-        ids = {individual.id for individual in self.population}
-        for crossover_type in ('sbx', 'uniform', 'one-point'):
-            optimizer = GeneticOptimizer(PARAMS, crossover_type=crossover_type, prob_mutation=0.0)
-            children = optimizer._children(self.population, 3, self.rng)
-            self.assertEqual(len(children), 6)
-            for child in children:
-                self.assertEqual(child.origin, 'crossover')
-                self.assertEqual(len(child.parents), 2)
-                self.assertTrue(set(child.parents) <= ids)
-            self.assertEqual([child.parents for child in children[0::2]], [child.parents for child in children[1::2]])
+    def test_children_record_their_parents(self):
+        brood = Breeder(SPACE, tournament_size=2, prob_mutation=0.0).breed(self.population, 30, self.rng)
+        self.assertEqual({child.origin for child in brood.children}, {'crossover'})
+        self.assertEqual([child.parents for child in brood.children],
+                         [tuple(self.population[i].id for i in pair) for pair in brood.parents.tolist()])
 
     def test_mutation_marks_only_children_that_changed(self):
-        children = GeneticOptimizer(PARAMS, prob_mutation=1.0)._children(self.population, 20, self.rng)
+        children = Breeder(SPACE, tournament_size=2, prob_mutation=1.0).breed(self.population, 20, self.rng).children
         self.assertGreater(sum(child.origin == 'mutation' for child in children), 30)
-        fixed = {'k': [7]}  # Only one possible value: the gene cannot change.
+        fixed = SearchSpace({'k': [7]})  # Only one possible value: the gene cannot change.
         population = [make_individual(fixed, [7]) for _ in range(4)]
-        children = GeneticOptimizer(fixed, crossover_type='uniform', prob_mutation=1.0)._children(population, 5, self.rng)
+        children = Breeder(fixed, tournament_size=2, prob_mutation=1.0).breed(population, 5, self.rng).children
         self.assertEqual({child.origin for child in children}, {'crossover'})
 
 
