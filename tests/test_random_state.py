@@ -6,7 +6,8 @@ import pytest
 
 from genopt import GeneticOptimizer, Parameters
 
-PARAMS = {'x': Parameters.suggest_float(-5, 5), 'y': Parameters.suggest_int(-5, 5), 'c': Parameters.suggest_categorical(['a', 'b', 'c'])}
+PARAMS = {'x': Parameters.suggest_float(-5, 5), 'y': Parameters.suggest_int(-5, 5),
+          'c': Parameters.suggest_categorical(['a', 'b', 'c'])}
 
 
 def objective(p):
@@ -20,13 +21,15 @@ def run(random_state, num_generations=5):
 
 def assert_same_results(results_1, results_2):
     pd.testing.assert_frame_equal(results_1.best_per_generation_dataframe, results_2.best_per_generation_dataframe)
-    pd.testing.assert_frame_equal(results_1.last_generation_individuals_dataframe, results_2.last_generation_individuals_dataframe)
+    pd.testing.assert_frame_equal(results_1.last_generation_individuals_dataframe,
+                                  results_2.last_generation_individuals_dataframe)
 
 
 def test_optimize_does_not_change_the_global_random_state():
     random.seed(123)
     np.random.seed(123)
-    python_state, numpy_state = random.getstate(), np.random.get_state()
+    python_state = random.getstate()
+    numpy_state = np.random.get_state()
 
     run(random_state=0)
 
@@ -56,7 +59,8 @@ def test_optimize_twice_with_a_seed_gives_the_same_results():
 
 
 def test_different_seeds_give_different_results():
-    results_1, results_2 = run(random_state=1), run(random_state=2)
+    results_1 = run(random_state=1)
+    results_2 = run(random_state=2)
     assert not results_1.last_generation_individuals_dataframe.equals(results_2.last_generation_individuals_dataframe)
 
 

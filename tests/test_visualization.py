@@ -17,7 +17,8 @@ from genopt.visualization import Visualizer
 from genopt.visualization.evolution_tree import _most_relevant
 from genopt.visualization.tree import layered_layout
 
-PARAMS = {'x': Parameters.suggest_float(0, 1), 'n': Parameters.suggest_int(1, 9), 'c': Parameters.suggest_categorical(['a', 'b'])}
+PARAMS = {'x': Parameters.suggest_float(0, 1), 'n': Parameters.suggest_int(1, 9),
+          'c': Parameters.suggest_categorical(['a', 'b'])}
 
 
 def run(objective, direction, generations=8, params=None, **kwargs):
@@ -36,7 +37,11 @@ def multi(count):
 
 def crossings(layout, generations, parents):
     """Number of pairs of edges that cross each other (a measure of the quality of a layout; quadratic)."""
-    edges = [((generations[p], layout[p]), (generations[n], layout[n])) for n in generations for p in parents.get(n, ()) if p in generations]
+    edges = []
+    for node in generations:
+        for parent in parents.get(node, ()):
+            if parent in generations:
+                edges.append(((generations[parent], layout[parent]), (generations[node], layout[node])))
     count = 0
     for i, ((xa0, ya0), (xa1, ya1)) in enumerate(edges):
         for (xb0, yb0), (xb1, yb1) in edges[i + 1:]:
@@ -54,11 +59,12 @@ class TestVisualizer(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.single = Visualizer(run(single, 'minimize'))
-        cls.multi = {count: Visualizer(run(multi(count), ['minimize', 'maximize', 'minimize', 'minimize'][:count], weights=[1 / count] * count))
-                     for count in (2, 3, 4)}
+        directions = ['minimize', 'maximize', 'minimize', 'minimize']
+        cls.multi = {count: Visualizer(run(multi(count), directions[:count])) for count in (2, 3, 4)}
 
     def test_single_objective_figures(self):
-        for figure in (self.single.convergence(), self.single.convergence(x='evaluations'), self.single.parameter_evolution(),
+        for figure in (self.single.convergence(), self.single.convergence(x='evaluations'),
+                       self.single.parameter_evolution(),
                        self.single.evolution_tree(), self.single.evolution_tree(animate=False)):
             self.assertTrue(has_traces(figure))
 
@@ -74,7 +80,8 @@ class TestVisualizer(unittest.TestCase):
         self.assertEqual(len({trace.yaxis for trace in figure.data}), 3)
 
     def test_convergence_is_logarithmic_only_for_wide_positive_ranges(self):
-        wide = Visualizer(run(lambda g: 10 ** (10 * g['x']), 'minimize', generations=15, params={'x': Parameters.suggest_float(0, 1)}))
+        params = {'x': Parameters.suggest_float(0, 1)}
+        wide = Visualizer(run(lambda genes: 10 ** (10 * genes['x']), 'minimize', generations=15, params=params))
         self.assertEqual(wide.convergence().layout.yaxis.type, 'log')
         self.assertNotEqual(self.single.convergence().layout.yaxis.type, 'log')
 
@@ -167,7 +174,8 @@ class TestVisualizer(unittest.TestCase):
             path = os.path.join(directory, 'report.html')
             self.assertEqual(self.multi[2].report(path), path)
             page = open(path, encoding='utf-8').read()
-            for text in ('genopt optimization report', 'Convergence', 'Pareto front', 'Parameter evolution', 'Evolution tree', 'Evaluations'):
+            for text in ('genopt optimization report', 'Convergence', 'Pareto front', 'Parameter evolution',
+                         'Evolution tree', 'Evaluations'):
                 self.assertIn(text, page)
             self.assertNotIn('<script src="https://cdn.plot.ly', page)  # plotly.js is inline.
             self.assertEqual(page.count('<section class="card">'), 4)
@@ -203,7 +211,10 @@ class TestTreeLayout(unittest.TestCase):
     def test_every_node_has_a_distinct_position_in_its_generation(self):
         rng = np.random.default_rng(0)
         generations = {i: i // 10 for i in range(100)}
-        parents = {i: tuple(int(p) for p in rng.integers(max(0, i // 10 * 10 - 10), i // 10 * 10, 2)) for i in range(10, 100)}
+        parents = {}
+        for i in range(10, 100):
+            generation_start = i // 10 * 10
+            parents[i] = tuple(rng.integers(generation_start - 10, generation_start, 2).tolist())
         layout = layered_layout(generations, parents)
         for generation in range(10):
             ys = [layout[i] for i in generations if generations[i] == generation]

@@ -9,7 +9,9 @@ from genopt.pareto import to_minimization_space
 from genopt.parameters import Parameters
 from genopt.search_space import SearchSpace
 
-MIN_BUDGET, MAX_BUDGET, EVALUATIONS_PER_DIMENSION = 2000, 20000, 1000
+MIN_BUDGET = 2000
+MAX_BUDGET = 20000
+EVALUATIONS_PER_DIMENSION = 1000
 REFERENCE_SAMPLES = 1000
 RANDOM_BLOCK = 1000  # Random genomes drawn at once: a whole budget would take 160 MB at 1000 dimensions.
 INSTANCE_SEED = 12345  # Seed of the random instances (graph, tables, ...): different from the seeds of the runs.
@@ -45,14 +47,18 @@ class VectorObjective:
     """
 
     def __init__(self, function: Callable, dims: int, shift: Optional[np.ndarray] = None, scale: float = 1.0):
-        self.function, self.dims, self.scale = function, dims, scale
+        self.function = function
+        self.dims = dims
+        self.scale = scale
         self.names = gene_names(dims)
         self.shift = np.zeros(dims) if shift is None else np.asarray(shift, dtype=float)
 
     def __call__(self, genes: dict):
         x = np.fromiter((genes[name] for name in self.names), dtype=float, count=self.dims)
         value = self.function((x - self.shift) * self.scale)
-        return float(value) if np.ndim(value) == 0 else tuple(float(v) for v in value)
+        if np.ndim(value) == 0:
+            return float(value)
+        return tuple(float(v) for v in value)
 
     def genes(self, x: Sequence[float]) -> dict:
         """The genes of a point x (for tests and documentation)."""
@@ -87,14 +93,18 @@ class Problem:
             self._span = self.true_front.max(axis=0) - self._ideal
             self._front_hypervolume = self._normalized_hypervolume(self.true_front)
         else:
-            self.reference = float(np.median(self.random_values(REFERENCE_SAMPLES, np.random.default_rng(0))))
+            values = self.random_values(REFERENCE_SAMPLES, np.random.default_rng(0))
+            self.reference = float(np.median(values))
 
     def random_values(self, count: int, rng: np.random.Generator) -> list:
         """The objective at `count` uniformly random points."""
-        space, values = SearchSpace(self.params), list()
+        space = SearchSpace(self.params)
+        values = []
         while len(values) < count:
-            block = space.random(min(RANDOM_BLOCK, count - len(values)), rng)
-            values += [self.objective(space.to_dict(codes)) for codes in block]
+            block_size = min(RANDOM_BLOCK, count - len(values))
+            for codes in space.random(block_size, rng):
+                genes = space.to_dict(codes)
+                values.append(self.objective(genes))
         return values
 
     @property
@@ -117,13 +127,18 @@ class Problem:
         else:
             sign = 1.0 if self.direction == 'minimize' else -1.0
             best = min(sign * value for value in values)
-            optimum, reference = sign * self.optimum, sign * self.reference
+            optimum = sign * self.optimum
+            reference = sign * self.reference
             regret = (best - optimum) / max(reference - optimum, 1e-12)
         return quality(regret)
 
     def _normalized_hypervolume(self, points_in_minimization_space: np.ndarray) -> float:
         """Objectives are scaled so that the true front spans [0, 1]; the reference point is 1.1 in each one."""
-        scaled = (points_in_minimization_space - self._ideal) / np.where(self._span > 0, self._span, 1.0)
+        span = np.where(self._span > 0, self._span, 1.0)
+        scaled = (points_in_minimization_space - self._ideal) / span
         reference = np.full(scaled.shape[1], HYPERVOLUME_REFERENCE_POINT)
-        inside = scaled[(scaled < reference).all(axis=1)]
-        return hypervolume(non_dominated(inside), reference) if len(inside) else 0.0
+        is_inside = (scaled < reference).all(axis=1)
+        if not is_inside.any():
+            return 0.0
+        front = non_dominated(scaled[is_inside])
+        return hypervolume(front, reference)

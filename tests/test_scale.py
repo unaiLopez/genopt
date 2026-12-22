@@ -33,7 +33,8 @@ def caches(monkeypatch):
 
 def run(params: dict, **arguments):
     optimize_arguments = {key: arguments.pop(key) for key in ('max_evaluations', 'num_generations') if key in arguments}
-    return GeneticOptimizer(params, verbose=0, random_state=0, **arguments).optimize(sphere, 'minimize', **optimize_arguments)
+    optimizer = GeneticOptimizer(params, verbose=0, random_state=0, **arguments)
+    return optimizer.optimize(sphere, 'minimize', **optimize_arguments)
 
 
 def peak_mb(params: dict, **arguments) -> float:
@@ -47,7 +48,8 @@ def peak_mb(params: dict, **arguments) -> float:
 
 def test_high_dimensional_run_stays_within_gene_bounds(caches):
     # 4 individuals: 3 new random ones per generation, so 400 evaluations make about 130 generations, past every bound.
-    dims, population = 10_000, 4
+    dims = 10_000
+    population = 4
     results = run(floats(dims), num_population=population, max_evaluations=400)
     assert len(caches[0]) * dims <= MAX_CACHED_GENES
     assert len(results.genealogy) <= memory.genealogy_size(dims) + population + memory.TOP_SOLUTIONS_SIZE + 1

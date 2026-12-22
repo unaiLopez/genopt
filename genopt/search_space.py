@@ -11,7 +11,10 @@ from typing import Callable, Hashable, List, Tuple
 FLEXIBLE_TYPES = ('int', 'float', 'categorical')
 MUTATION_DISTRIBUTION_INDEX = 20  # Polynomial mutation: the higher, the smaller the steps.
 SBX_DISTRIBUTION_INDEX = 15  # Simulated binary crossover: the higher, the closer the children are to the parents.
-FLOAT, INT, CHOICE = 0, 1, 2  # Kinds of gene.
+# Kinds of gene.
+FLOAT = 0
+INT = 1
+CHOICE = 2
 
 
 def validate_params(params: dict) -> None:
@@ -33,8 +36,13 @@ def validate_params(params: dict) -> None:
 
 def _unit_bounds(space: dict) -> Tuple[float, float]:
     """Interval that is mapped to [0, 1]: ints cover [low, high + 1) so that every value gets the same share."""
-    low, high = space['low'], space['high'] + (1 if space['type'] == 'int' else 0)
-    return (math.log(low), math.log(high)) if space.get('log', False) else (float(low), float(high))
+    low = space['low']
+    high = space['high']
+    if space['type'] == 'int':
+        high += 1
+    if space.get('log', False):
+        return math.log(low), math.log(high)
+    return float(low), float(high)
 
 
 def is_numeric(space) -> bool:
@@ -43,7 +51,8 @@ def is_numeric(space) -> bool:
 
 def _value_key(value) -> Hashable:
     """Identity of a value: (type, value), so 0, False and 0.0 differ while NumPy scalars equal Python ones."""
-    value = value.item() if isinstance(value, np.generic) else value
+    if isinstance(value, np.generic):
+        value = value.item()
     key = (type(value), value)
     try:
         hash(key)
@@ -61,19 +70,30 @@ class SearchSpace:
 
     def __init__(self, params: dict):
         self.names = tuple(params)
-        kinds, bounds, units, log, self.choices = [], [], [], [], ()
-        for space in params.values():
-            numeric = is_numeric(space)
-            kinds.append((INT if space['type'] == 'int' else FLOAT) if numeric else CHOICE)
-            bounds.append((space['low'], space['high']) if numeric else (np.nan, np.nan))
-            units.append(_unit_bounds(space) if numeric else (np.nan, np.nan))
-            log.append(numeric and space.get('log', False))
-            self.choices += (None if numeric else list(space['choices'] if isinstance(space, dict) else space),)
-        self.kinds, self.log = np.array(kinds), np.array(log, dtype=bool)
-        self.low, self.high = np.array(bounds, dtype=float).T
-        self.unit_start, self.unit_end = np.array(units, dtype=float).T
-        # Per column (None if numeric): the code of each index of its list.
-        self.canonical = tuple(None if values is None else _canonical(values) for values in self.choices)
+        count = len(params)
+        self.kinds = np.full(count, CHOICE)
+        self.log = np.zeros(count, dtype=bool)
+        self.low = np.full(count, np.nan)
+        self.high = np.full(count, np.nan)
+        self.unit_start = np.full(count, np.nan)
+        self.unit_end = np.full(count, np.nan)
+        # Per column (None if numeric): its list of values and the code of each index of the list.
+        choices = [None] * count
+        canonical = [None] * count
+        for column, space in enumerate(params.values()):
+            if is_numeric(space):
+                self.kinds[column] = INT if space['type'] == 'int' else FLOAT
+                self.log[column] = space.get('log', False)
+                self.low[column] = space['low']
+                self.high[column] = space['high']
+                self.unit_start[column], self.unit_end[column] = _unit_bounds(space)
+            else:
+                values = space['choices'] if isinstance(space, dict) else space
+                choices[column] = list(values)
+                canonical[column] = _canonical(choices[column])
+        self.choices = tuple(choices)
+        self.canonical = tuple(canonical)
+
         lists = [codes for codes in self.canonical if codes is not None]
         # The lists end to end, to draw from all of them at once: list k starts at _starts[k].
         self._codes = np.array([code for codes in lists for code in codes], dtype=float)
@@ -102,7 +122,9 @@ class SearchSpace:
         return dict(zip(self.names, genes))
 
     def columns(self, codes: np.ndarray) -> dict:
-        """The genes of a 2-D array of codes (one row per genome) by param name, one array or list each, as `to_dict`."""
+        """
+        The genes of a 2-D array of codes (one row per genome) by param name, one array or list each, as `to_dict`.
+        """
         columns = dict()
         for column, (name, kind) in enumerate(zip(self.names, self.kinds)):
             values = codes[:, column]
@@ -116,8 +138,8 @@ class SearchSpace:
     def other_codes(self, column: int, code: float) -> List[int]:
         """The codes a gene of a choice column can mutate to, in list order. Repeated values are more likely."""
         values = self.choices[column]
-        value = values[int(code)]
-        return [other_code for other_code, other in zip(self.canonical[column], values) if other != value]
+        current = values[int(code)]
+        return [other_code for other_code, value in zip(self.canonical[column], values) if value != current]
 
     def encode(self, values: np.ndarray, columns: np.ndarray) -> np.ndarray:
         """
@@ -128,13 +150,16 @@ class SearchSpace:
         if self._has_log:
             log = np.broadcast_to(self.log[columns], values.shape)
             is_int = np.broadcast_to(self.kinds[columns] == INT, values.shape)[log]
-            logs = _apply(math.log, values[log])
-            positions[log] = np.where(is_int, (logs + _apply(math.log, values[log] + 1)) / 2, logs)
+            start = _apply(math.log, values[log])
+            end = _apply(math.log, values[log] + 1)  # Of the interval of an int.
+            positions[log] = np.where(is_int, (start + end) / 2, start)
         return (positions - self.unit_start[columns]) / self._divisor[columns] + self._single_point[columns]
 
     def decode(self, units: np.ndarray, columns: np.ndarray) -> np.ndarray:
-        """Inverse of `encode`: points of [0, 1] to values of numeric columns (linear or log scale), element by element."""
-        positions = self.unit_start[columns] + np.minimum(np.maximum(units, 0.0), 1.0) * self._span[columns]
+        """
+        Inverse of `encode`: points of [0, 1] to values of numeric columns (linear or log scale), element by element.
+        """
+        positions = self.unit_start[columns] + clip_to_unit(units) * self._span[columns]
         if self._has_log:
             log = np.broadcast_to(self.log[columns], units.shape)
             positions[log] = _apply(math.exp, positions[log])
@@ -155,7 +180,8 @@ class SearchSpace:
 # The last bits of NumPy's log, exp and power depend on its version and on the vector instructions of the CPU, so a seed
 # would give different results on two machines. Python's math and square roots (exactly rounded) avoid it.
 def _apply(function: Callable[[float], float], values: np.ndarray) -> np.ndarray:
-    return np.array([function(value) for value in values.ravel().tolist()], dtype=float).reshape(values.shape)
+    results = [function(value) for value in values.ravel().tolist()]
+    return np.array(results, dtype=float).reshape(values.shape)
 
 
 def _power(base: np.ndarray, exponent: float) -> np.ndarray:
@@ -171,22 +197,35 @@ def _root(values: np.ndarray, degree: int) -> np.ndarray:
     return values
 
 
+def clip_to_unit(points: np.ndarray) -> np.ndarray:
+    return np.minimum(np.maximum(points, 0.0), 1.0)
+
+
 def sbx(parents: np.ndarray, rng: np.random.Generator, eta: int = SBX_DISTRIBUTION_INDEX) -> np.ndarray:
     """Simulated binary crossover of points of [0, 1]: `parents[0]` with `parents[1]`, element by element."""
     r = rng.random(parents.shape[1:])
-    beta = _root(np.where(r <= 0.5, 2 * r, 1 / (2 * (1 - r))), eta + 1)
+    spread = np.where(r <= 0.5, 2 * r, 1 / (2 * (1 - r)))
+    beta = _root(spread, eta + 1)
     children = 0.5 * ((1 + beta) * parents + (1 - beta) * parents[::-1])
-    return np.minimum(np.maximum(children, 0.0), 1.0)
+    return clip_to_unit(children)
 
 
-def polynomial_mutation(units: np.ndarray, rng: np.random.Generator, eta: int = MUTATION_DISTRIBUTION_INDEX) -> np.ndarray:
-    """Bounded polynomial mutation (Deb) of points of [0, 1], element by element: mostly small steps, sometimes large ones."""
-    r, exponent = rng.random(np.shape(units)), 1 / (eta + 1)
-    down = _power(2 * r + (1 - 2 * r) * _power(1 - units, eta + 1), exponent) - 1
-    up = 1 - _power(2 * (1 - r) + 2 * (r - 0.5) * _power(units, eta + 1), exponent)
-    return np.minimum(np.maximum(units + np.where(r < 0.5, down, up), 0.0), 1.0)
+def polynomial_mutation(units: np.ndarray, rng: np.random.Generator,
+                        eta: int = MUTATION_DISTRIBUTION_INDEX) -> np.ndarray:
+    """
+    Bounded polynomial mutation (Deb) of points of [0, 1], element by element: mostly small steps, sometimes large ones.
+    """
+    r = rng.random(np.shape(units))
+    exponent = 1 / (eta + 1)
+    down_base = 2 * r + (1 - 2 * r) * _power(1 - units, eta + 1)
+    up_base = 2 * (1 - r) + 2 * (r - 0.5) * _power(units, eta + 1)
+    down = _power(down_base, exponent) - 1
+    up = 1 - _power(up_base, exponent)
+    steps = np.where(r < 0.5, down, up)
+    return clip_to_unit(units + steps)
 
 
 def _canonical(values: list) -> List[int]:
-    first = dict()
-    return [first.setdefault(_value_key(value), index) for index, value in enumerate(values)]
+    """The code of each index: the first index with an equal value."""
+    first_index = dict()
+    return [first_index.setdefault(_value_key(value), index) for index, value in enumerate(values)]

@@ -18,10 +18,11 @@ class Crossover:
     def min_genes(self) -> int:
         return self.number_of_points + 1
 
-    def crossover(self, codes: np.ndarray, pairs: np.ndarray, space: SearchSpace, rng: np.random.Generator) -> np.ndarray:
+    def crossover(self, codes: np.ndarray, pairs: np.ndarray, space: SearchSpace,
+                  rng: np.random.Generator) -> np.ndarray:
         """
-        `codes` has a genome per row, from best to worst, and `pairs` the rows of the two parents of each pair. The children
-        of pair k are the rows 2k and 2k + 1 of the result.
+        `codes` has a genome per row, from best to worst, and `pairs` the rows of the two parents of each pair. The
+        children of pair k are the rows 2k and 2k + 1 of the result.
         """
         if self.crossover_type == 'gene-pool':
             return _gene_pool(space, codes, 2 * len(pairs), rng)
@@ -29,7 +30,8 @@ class Crossover:
         if self.crossover_type == 'sbx':
             children = _sbx(space, parents, rng)
         elif self.crossover_type == 'uniform':
-            children = np.where(rng.random(parents.shape) < 0.5, parents[0], parents[1])  # Every gene comes from a random parent.
+            from_first = rng.random(parents.shape) < 0.5  # Every gene comes from a random parent.
+            children = np.where(from_first, parents[0], parents[1])
         else:
             children = self._n_point(parents, rng)
         return children.swapaxes(0, 1).reshape(-1, len(space))
@@ -38,18 +40,28 @@ class Crossover:
         # Distinct cut points in 1..n-1 (the smallest of random keys), so every segment has at least one gene.
         # Segments alternate parents.
         _, pairs, genes = parents.shape
-        points = np.argpartition(rng.random((pairs, genes - 1)), self.number_of_points - 1, axis=1)[:, :self.number_of_points] + 1
+        keys = rng.random((pairs, genes - 1))
+        smallest_first = np.argpartition(keys, self.number_of_points - 1, axis=1)
+        points = smallest_first[:, :self.number_of_points] + 1
         cuts = np.zeros((pairs, genes), dtype=np.int8)
         np.put_along_axis(cuts, points, 1, axis=1)
-        return np.where(np.cumsum(cuts, axis=1) % 2 == 1, parents[::-1], parents)
+        is_swapped = np.cumsum(cuts, axis=1) % 2 == 1
+        return np.where(is_swapped, parents[::-1], parents)
 
 
 def _gene_pool(space: SearchSpace, codes: np.ndarray, count: int, rng: np.random.Generator) -> np.ndarray:
-    """Every gene comes from a random individual among the best ones. Numeric genes get noise that shrinks as they converge."""
-    best = codes[:max(2, int(len(codes) * POOL_SHARE))]
-    children = best[rng.integers(len(best), size=(count, len(space))), np.arange(len(space))]
+    """
+    Every gene comes from a random individual among the best ones. Numeric genes get noise that shrinks as they
+    converge.
+    """
+    pool_size = max(2, int(len(codes) * POOL_SHARE))
+    pool = codes[:pool_size]
+    givers = rng.integers(pool_size, size=(count, len(space)))
+    children = pool[givers, np.arange(len(space))]
+
     columns = space.numeric_columns
-    noise = POOL_NOISE * space.encode(best[:, columns], columns).std(axis=0) * rng.normal(size=(count, len(columns)))
+    deviation = space.encode(pool[:, columns], columns).std(axis=0)
+    noise = POOL_NOISE * deviation * rng.normal(size=(count, len(columns)))
     genes = children[:, columns]
     noisy = space.decode(space.encode(genes, columns) + noise, columns)
     children[:, columns] = np.where(noise == 0, genes, noisy)  # No encode/decode drift in genes that have converged.
@@ -59,7 +71,10 @@ def _gene_pool(space: SearchSpace, codes: np.ndarray, count: int, rng: np.random
 def _sbx(space: SearchSpace, parents: np.ndarray, rng: np.random.Generator) -> np.ndarray:
     """Numeric genes: simulated binary crossover in the unit space. Then every gene is swapped with probability 0.5."""
     columns = space.numeric_columns
+    units = space.encode(parents[..., columns], columns)
     children = parents.copy()
-    children[..., columns] = space.decode(sbx(space.encode(parents[..., columns], columns), rng), columns)
-    children = np.where(parents[0] == parents[1], parents, children)  # Equal genes stay unchanged (no encode/decode drift).
-    return np.where(rng.random(parents.shape[1:]) < 0.5, children[::-1], children)
+    children[..., columns] = space.decode(sbx(units, rng), columns)
+    are_equal = parents[0] == parents[1]
+    children = np.where(are_equal, parents, children)  # They stay unchanged (no encode/decode drift).
+    is_swapped = rng.random(parents.shape[1:]) < 0.5
+    return np.where(is_swapped, children[::-1], children)

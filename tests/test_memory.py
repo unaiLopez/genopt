@@ -76,22 +76,25 @@ class TestTopSolutions(unittest.TestCase):
 
 class TestHistoryTables(unittest.TestCase):
     def test_single_objective_history_columns_and_top_solutions(self):
-        results = GeneticOptimizer(PARAMS, num_population=10, random_state=0, verbose=0).optimize(
-            lambda genes: genes['x'] ** 2, 'minimize', num_generations=6, score_names='loss')
+        optimizer = GeneticOptimizer(PARAMS, num_population=10, random_state=0, verbose=0)
+        results = optimizer.optimize(lambda genes: genes['x'] ** 2, 'minimize', num_generations=6, score_names='loss')
         history = results.history_dataframe
         self.assertEqual(history['generation'].tolist(), list(range(6)))
-        self.assertEqual(list(history.columns), ['generation', 'num_evaluations', 'loss', 'loss_min', 'loss_q25', 'loss_median',
+        self.assertEqual(list(history.columns),
+                         ['generation', 'num_evaluations', 'loss', 'loss_min', 'loss_q25', 'loss_median',
                                                  'loss_q75', 'loss_max'])
         self.assertTrue(history['num_evaluations'].is_monotonic_increasing)
         self.assertEqual(history['num_evaluations'].iloc[-1], results.num_evaluations)
-        self.assertTrue((history['loss_min'] <= history['loss_median']).all() and (history['loss_median'] <= history['loss_max']).all())
+        self.assertTrue((history['loss_min'] <= history['loss_median']).all())
+        self.assertTrue((history['loss_median'] <= history['loss_max']).all())
         self.assertEqual(results.top_solutions_dataframe['loss'].iloc[0], results.best_score)
         self.assertTrue(results.top_solutions_dataframe['loss'].is_monotonic_increasing)
         self.assertEqual((results.direction, results.score_names), ('minimize', ['loss']))
 
     def test_multi_objective_history_has_statistics_per_objective(self):
-        results = GeneticOptimizer(PARAMS, num_population=10, random_state=0, verbose=0).optimize(
-            lambda genes: (genes['x'] ** 2, genes['y'] ** 2), ['minimize', 'maximize'], num_generations=4, score_names=['a', 'b'])
+        optimizer = GeneticOptimizer(PARAMS, num_population=10, random_state=0, verbose=0)
+        results = optimizer.optimize(lambda genes: (genes['x'] ** 2, genes['y'] ** 2), ['minimize', 'maximize'],
+                                     num_generations=4, score_names=['a', 'b'])
         self.assertIn('b_q75', results.history_dataframe.columns)
         self.assertEqual(results.score_names, ['a', 'b'])
         self.assertEqual(results.direction, ['minimize', 'maximize'])
@@ -101,7 +104,8 @@ class TestBoundedRuns(unittest.TestCase):
     def test_a_long_run_keeps_history_and_cache_bounded(self):
         optimizer = GeneticOptimizer(PARAMS, num_population=6, random_state=0, verbose=0, cache_size=40)
         with mock.patch.object(memory, 'HISTORY_SIZE', 50):
-            results = optimizer.optimize(lambda genes: genes['x'] ** 2 + genes['y'] ** 2, 'minimize', num_generations=3000)
+            results = optimizer.optimize(lambda genes: genes['x'] ** 2 + genes['y'] ** 2, 'minimize',
+                                         num_generations=3000)
         self.assertLessEqual(len(results.history_dataframe), 50)
         self.assertLessEqual(len(results.best_per_generation_dataframe), 50)
         self.assertEqual(results.history_dataframe['generation'].iloc[-1], 2999)

@@ -28,4 +28,6 @@ def suite_problems(suite: str) -> List[Problem]:
     """'full' is every problem; 'quick' the ones with at most 10 dimensions (so no high-dimensional problem)."""
     if suite not in SUITES:
         raise ValueError(f'suite must be one of {SUITES}. Got {suite!r}.')
-    return [problem for problem in all_problems() if suite == 'full' or problem.dims <= QUICK_MAX_DIMENSIONS]
+    if suite == 'full':
+        return list(all_problems())
+    return [problem for problem in all_problems() if problem.dims <= QUICK_MAX_DIMENSIONS]

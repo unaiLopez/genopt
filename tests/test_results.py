@@ -10,7 +10,8 @@ from genopt.search_space import SearchSpace
 from tests.individuals import make_individual
 
 SPACE = SearchSpace({'x': Parameters.suggest_int(0, 10), 'y': Parameters.suggest_int(0, 10)})
-SINGLE_OBJECTIVE_HISTORY = [(generation, np.array([generation, 0.0]), score) for generation, score in enumerate([5, 3, 9, 1])]
+SINGLE_OBJECTIVE_HISTORY = [(generation, np.array([generation, 0.0]), score)
+                            for generation, score in enumerate([5, 3, 9, 1])]
 
 
 class TestResults(unittest.TestCase):
@@ -20,7 +21,8 @@ class TestResults(unittest.TestCase):
         self.assertIsNone(results.best_score)
         self.assertIsNone(results.best_individual)
         self.assertIsNone(results.execution_time)
-        for df in [results.best_per_generation_dataframe, results.last_generation_individuals_dataframe, results.pareto_front_dataframe]:
+        for df in [results.best_per_generation_dataframe, results.last_generation_individuals_dataframe,
+                   results.pareto_front_dataframe]:
             self.assertTrue(isinstance(df, pd.DataFrame) and df.empty)
 
     def test_empty_results_have_the_new_fields_empty(self):
@@ -30,7 +32,8 @@ class TestResults(unittest.TestCase):
 
     def test_build_results_stores_direction_score_names_and_top_solutions(self):
         top = [(2, np.array([2.0, 0.0]), 1), (0, np.array([0.0, 0.0]), 5)]
-        results = build_results(SPACE, SINGLE_OBJECTIVE_HISTORY, SINGLE_OBJECTIVE_HISTORY[-1:], 'minimize', 'loss', '0 seconds', top_solutions=top)
+        results = build_results(SPACE, SINGLE_OBJECTIVE_HISTORY, SINGLE_OBJECTIVE_HISTORY[-1:], 'minimize', 'loss',
+                                '0 seconds', top_solutions=top)
         self.assertEqual((results.direction, results.score_names), ('minimize', ['loss']))
         self.assertEqual(results.top_solutions_dataframe['loss'].tolist(), [1, 5])
 
@@ -53,24 +56,31 @@ class TestResults(unittest.TestCase):
         solutions = [(0, np.array([0.5, 3.0, 1.0]), 1.0), (1, np.array([0.25, 4.0, 2.0]), 2.0)]
         df = to_dataframe(solutions, space, 'minimize', None)
         # The same table as one built from the genes of each solution, dtypes included.
-        expected = pd.DataFrame([{'generation': g, 'best_score': f, **space.to_dict(codes)} for g, codes, f in solutions])
+        rows = [{'generation': generation, 'best_score': score, **space.to_dict(codes)}
+                for generation, codes, score in solutions]
+        expected = pd.DataFrame(rows)
         pd.testing.assert_frame_equal(df, expected)
         self.assertEqual(df['c'].tolist(), ['b', 'c'])
 
     def test_single_objective_tables_are_sorted_from_best_to_worst(self):
         for direction, expected in [('minimize', [1, 3, 5, 9]), ('maximize', [9, 5, 3, 1])]:
-            results = build_results(SPACE, SINGLE_OBJECTIVE_HISTORY, SINGLE_OBJECTIVE_HISTORY[-1:], direction, 'loss', '0 seconds')
+            results = build_results(SPACE, SINGLE_OBJECTIVE_HISTORY, SINGLE_OBJECTIVE_HISTORY[-1:], direction, 'loss',
+                                    '0 seconds')
             self.assertEqual(results.best_per_generation_dataframe['loss'].tolist(), expected)
             # The index is the position of the generation, so the original order can be restored.
             self.assertEqual(results.best_per_generation_dataframe.sort_index()['loss'].tolist(), [5, 3, 9, 1])
 
     def test_best_solution_is_the_last_generation_best(self):
-        results = build_results(SPACE, SINGLE_OBJECTIVE_HISTORY, SINGLE_OBJECTIVE_HISTORY[-1:], 'minimize', None, '0 seconds')
-        self.assertEqual((results.best_score, results.best_individual, results.execution_time), (1, {'x': 3, 'y': 0}, '0 seconds'))
-        self.assertEqual(results.last_generation_individuals_dataframe.to_dict('records'), [{'generation': 3, 'best_score': 1, 'x': 3, 'y': 0}])
+        results = build_results(SPACE, SINGLE_OBJECTIVE_HISTORY, SINGLE_OBJECTIVE_HISTORY[-1:], 'minimize', None,
+                                '0 seconds')
+        self.assertEqual((results.best_score, results.best_individual, results.execution_time),
+                         (1, {'x': 3, 'y': 0}, '0 seconds'))
+        self.assertEqual(results.last_generation_individuals_dataframe.to_dict('records'),
+                         [{'generation': 3, 'best_score': 1, 'x': 3, 'y': 0}])
 
     def test_multiple_objective_tables_are_ranked_with_the_archive(self):
-        direction, weights = ['minimize', 'maximize'], [0.5, 0.5]
+        direction = ['minimize', 'maximize']
+        weights = [0.5, 0.5]
         archive = ParetoArchive(direction, max_size=10)
         individuals = list()
         for x, fitness in enumerate([(0, 0), (10, 10), (2, 8)]):

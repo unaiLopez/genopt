@@ -69,7 +69,8 @@ class TestParetoFunctions(unittest.TestCase):
 
     def test_weighted_sum_scores(self):
         scores = np.array([[0.0, 10.0], [10.0, 0.0], [5.0, 5.0]])
-        ideal, nadir = scores.min(axis=0), scores.max(axis=0)
+        ideal = scores.min(axis=0)
+        nadir = scores.max(axis=0)
         np.testing.assert_allclose(weighted_sum_scores(scores, [0.5, 0.5], ideal, nadir), [0.5, 0.5, 0.5])
         np.testing.assert_allclose(weighted_sum_scores(scores, [1.0, 0.0], ideal, nadir), [1.0, 0.0, 0.5])
 
@@ -98,7 +99,8 @@ class TestParetoArchive(unittest.TestCase):
         return sorted(fitnesses(self.archive))
 
     def test_keeps_only_non_dominated_solutions(self):
-        self.archive.update([make_individual(i, fitness) for i, fitness in enumerate([(1, 1), (2, 2), (3, 1), (0, 0)])], 0)
+        scores = [(1, 1), (2, 2), (3, 1), (0, 0)]
+        self.archive.update([make_individual(i, fitness) for i, fitness in enumerate(scores)], 0)
         self.assertEqual(self._fitnesses(), [(0, 0), (1, 1), (2, 2)])
 
     def test_never_loses_a_non_dominated_solution(self):
@@ -130,7 +132,8 @@ class TestParetoArchive(unittest.TestCase):
 
     def test_truncation_keeps_extremes_and_removes_the_most_crowded(self):
         archive = ParetoArchive(['minimize', 'minimize'], max_size=3)
-        archive.update([make_individual(i, fitness) for i, fitness in enumerate([(0, 10), (4.9, 5.1), (5, 5), (10, 0)])], 0)
+        scores = [(0, 10), (4.9, 5.1), (5, 5), (10, 0)]
+        archive.update([make_individual(i, fitness) for i, fitness in enumerate(scores)], 0)
         self.assertEqual(len(archive), 3)
         self.assertIn((0, 10), fitnesses(archive))
         self.assertIn((10, 0), fitnesses(archive))

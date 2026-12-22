@@ -8,13 +8,16 @@ pytestmark = pytest.mark.filterwarnings('error')
 
 def refine(search, function, dims, budget, start=0.9, seed=0):
     """The best value found by the search, the evaluations it used and the points it asked for."""
-    x, values, points = np.full(dims, start), [], []
+    x = np.full(dims, start)
+    values = []
+    points = []
     searching = search(x, function(x), np.full(dims, 0.1), np.random.default_rng(seed))
     batch = next(searching)
     try:
         while len(values) < budget:
             new_values = np.array([function(point) for point in batch])
-            values, points = values + new_values.tolist(), points + [batch]
+            values += new_values.tolist()
+            points.append(batch)
             batch = searching.send(new_values)
     except StopIteration:
         pass

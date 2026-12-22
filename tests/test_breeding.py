@@ -18,7 +18,9 @@ def test_every_method_starts_equally_likely():
 
 
 def test_the_prior_moves_to_the_method_that_succeeds_most():
-    rng, prior, success_rates = np.random.default_rng(0), MethodPrior(['a', 'b', 'c']), np.array([0.1, 0.5, 0.2])
+    rng = np.random.default_rng(0)
+    prior = MethodPrior(['a', 'b', 'c'])
+    success_rates = np.array([0.1, 0.5, 0.2])
     for _ in range(50):
         chosen = prior.choose(20, rng)
         prior.update(chosen, rng.random(20) < success_rates[chosen])
@@ -27,7 +29,10 @@ def test_the_prior_moves_to_the_method_that_succeeds_most():
 
 
 def test_only_crossovers_with_enough_params_are_used():
-    names = [[method.crossover_type for method in Breeder(floats(dims), 5, 0.1).crossover.methods] for dims in (1, 2, 3, 4)]
+    names = []
+    for dims in (1, 2, 3, 4):
+        methods = Breeder(floats(dims), 5, 0.1).crossover.methods
+        names.append([method.crossover_type for method in methods])
     assert names == [['sbx', 'gene-pool', 'uniform'], ['sbx', 'gene-pool', 'one-point', 'uniform'],
                      ['sbx', 'gene-pool', 'one-point', 'two-point', 'uniform'],
                      ['sbx', 'gene-pool', 'one-point', 'two-point', 'three-point', 'uniform']]
@@ -35,16 +40,21 @@ def test_only_crossovers_with_enough_params_are_used():
 
 def learn(parent_fitnesses, child_fitness, directions, is_new=True, mutated=True):
     """The successes and failures added to the first method of each prior by one child."""
-    space, breeder = floats(2), Breeder(floats(2), 5, 0.1)
+    space = floats(2)
+    breeder = Breeder(floats(2), 5, 0.1)
     population = [make_individual(space, [0.1, 0.1], fitness) for fitness in parent_fitnesses]
     first = np.array([0])
-    brood = Brood([make_individual(space, [0.2, 0.2], child_fitness)], np.array([[0, 1]]), first, first, first, np.array([mutated]))
+    child = make_individual(space, [0.2, 0.2], child_fitness)
+    brood = Brood([child], np.array([[0, 1]]), first, first, first, np.array([mutated]))
     breeder.learn(brood, np.array([is_new]), population, directions)
-    return [(prior.successes[0] - 1, prior.failures[0] - 1) for prior in (breeder.selection, breeder.crossover, breeder.mutation)]
+    priors = (breeder.selection, breeder.crossover, breeder.mutation)
+    return [(prior.successes[0] - 1, prior.failures[0] - 1) for prior in priors]
 
 
 def test_a_method_succeeds_when_the_child_beats_both_parents():
-    success, failure, unused = (1, 0), (0, 1), (0, 0)
+    success = (1, 0)
+    failure = (0, 1)
+    unused = (0, 0)
     assert learn([2.0, 3.0], 1.0, ['minimize']) == [success] * 3
     assert learn([2.0, 3.0], 2.5, ['minimize']) == [failure] * 3
     assert learn([2.0, 3.0], 2.0, ['minimize']) == [failure] * 3

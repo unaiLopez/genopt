@@ -20,8 +20,10 @@ class TestParameters(unittest.TestCase):
         self.assertEqual(Parameters.suggest_float(3.0, 3.0), {'type': 'float', 'low': 3.0, 'high': 3.0, 'log': False})
 
     def test_log_scale_is_stored(self):
-        self.assertEqual(Parameters.suggest_float(1e-6, 1, log=True), {'type': 'float', 'low': 1e-6, 'high': 1, 'log': True})
-        self.assertEqual(Parameters.suggest_int(1, 1000, log=True), {'type': 'int', 'low': 1, 'high': 1000, 'log': True})
+        self.assertEqual(Parameters.suggest_float(1e-6, 1, log=True),
+                         {'type': 'float', 'low': 1e-6, 'high': 1, 'log': True})
+        self.assertEqual(Parameters.suggest_int(1, 1000, log=True),
+                         {'type': 'int', 'low': 1, 'high': 1000, 'log': True})
 
     def test_log_scale_needs_a_positive_low(self):
         for low in (0, -1, -0.5):
@@ -34,12 +36,14 @@ class TestParameters(unittest.TestCase):
         self.assertTrue(Parameters.suggest_int(5, 5, log=True)['log'])
 
     def test_suggest_int_fails_with_non_float_and_non_integer_values(self):
-        for low, high in [('hi', dict()), (1, 'hi'), ('hi', 3), (list(), 'hi'), (set(), 2), (dict(), set()), (True, 3), (None, 3)]:
+        for low, high in [('hi', dict()), (1, 'hi'), ('hi', 3), (list(), 'hi'), (set(), 2), (dict(), set()), (True, 3),
+                          (None, 3)]:
             with self.assertRaises(ValueError):
                 Parameters.suggest_int(low, high)
 
     def test_suggest_float_fails_with_non_float_and_non_integer_values(self):
-        for low, high in [('hi', dict()), (1, 'hi'), ('hi', 3), (list(), 'hi'), (set(), 2), (dict(), set()), (1.0, False), (1.0, None)]:
+        for low, high in [('hi', dict()), (1, 'hi'), ('hi', 3), (list(), 'hi'), (set(), 2), (dict(), set()),
+                          (1.0, False), (1.0, None)]:
             with self.assertRaises(ValueError):
                 Parameters.suggest_float(low, high)
 

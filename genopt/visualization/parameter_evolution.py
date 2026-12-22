@@ -14,16 +14,21 @@ MAX_COLUMNS = 3
 
 
 def parameter_evolution(results: Results, title: Optional[str] = None) -> go.Figure:
-    names = param_columns(results)[:MAX_PARAMS]
+    params = param_columns(results)
+    names = params[:MAX_PARAMS]
     table = results.best_per_generation_dataframe.sort_values('generation', kind='stable')
     columns = min(len(names), MAX_COLUMNS) or 1
     rows = -(-len(names) // columns) or 1
-    figure = make_subplots(rows=rows, cols=columns, subplot_titles=names, vertical_spacing=0.18 / rows ** 0.5, horizontal_spacing=0.09)
+    figure = make_subplots(rows=rows, cols=columns, subplot_titles=names, vertical_spacing=0.18 / rows ** 0.5,
+                           horizontal_spacing=0.09)
     for i, name in enumerate(names):
-        _add_param(figure, table, name, i // columns + 1, i % columns + 1, log=name in results.log_params)
-    _left_align_subplot_titles(figure, rows, columns)
-    shown = len(names) if len(param_columns(results)) <= MAX_PARAMS else f'the first {MAX_PARAMS} of {len(param_columns(results))}'
-    new_layout(figure, title or 'Parameter evolution', f'Params of the best solution found so far · {shown} params', height=190 + 210 * rows)
+        row = i // columns + 1
+        col = i % columns + 1
+        _add_param(figure, table, name, row, col, log=name in results.log_params)
+    _left_align_subplot_titles(figure, columns)
+    shown = len(params) if len(params) <= MAX_PARAMS else f'the first {MAX_PARAMS} of {len(params)}'
+    subtitle = f'Params of the best solution found so far · {shown} params'
+    new_layout(figure, title or 'Parameter evolution', subtitle, height=190 + 210 * rows)
     figure.update_layout(showlegend=False, hovermode='x unified')
     figure.update_xaxes(title_text='Generation', row=rows)
     whole_generation_ticks(figure, table['generation'])
@@ -33,18 +38,24 @@ def parameter_evolution(results: Results, title: Optional[str] = None) -> go.Fig
 def _add_param(figure: go.Figure, table: pd.DataFrame, name: str, row: int, col: int, log: bool) -> None:
     values = table[name]
     categorical = not pd.api.types.is_numeric_dtype(values) or pd.api.types.is_bool_dtype(values)
-    values = values.astype(str) if categorical else values
-    generations = table['generation']
-    figure.add_trace(go.Scatter(x=generations, y=values, mode='lines', line=dict(color=INDIGO, width=2, shape='hv'), name=name), row=row, col=col)
-    figure.add_trace(go.Scatter(x=generations.iloc[[-1]], y=values.iloc[[-1]], mode='markers', hoverinfo='skip',
-                                marker=dict(size=9, color=AMBER, line=dict(width=2, color='white'))), row=row, col=col)
     if categorical:
-        figure.update_yaxes(type='category', categoryorder='array', categoryarray=list(dict.fromkeys(values)), row=row, col=col)
+        values = values.astype(str)
+    generations = table['generation']
+    line = go.Scatter(x=generations, y=values, mode='lines', line=dict(color=INDIGO, width=2, shape='hv'), name=name)
+    last_point = go.Scatter(x=generations.iloc[[-1]], y=values.iloc[[-1]], mode='markers', hoverinfo='skip',
+                            marker=dict(size=9, color=AMBER, line=dict(width=2, color='white')))
+    figure.add_trace(line, row=row, col=col)
+    figure.add_trace(last_point, row=row, col=col)
+    if categorical:
+        in_order_of_appearance = list(dict.fromkeys(values))
+        figure.update_yaxes(type='category', categoryorder='array', categoryarray=in_order_of_appearance, row=row,
+                            col=col)
     elif log:
         decade_ticks(figure, row=row, col=col)
 
 
-def _left_align_subplot_titles(figure: go.Figure, rows: int, columns: int) -> None:
-    for annotation, (row, col) in zip(figure.layout.annotations, ((r, c) for r in range(1, rows + 1) for c in range(1, columns + 1))):
-        domain = figure.get_subplot(row, col).xaxis.domain
-        annotation.update(x=domain[0], xanchor='left', font=dict(size=13, color=INK))
+def _left_align_subplot_titles(figure: go.Figure, columns: int) -> None:
+    for i, annotation in enumerate(figure.layout.annotations):
+        subplot = figure.get_subplot(i // columns + 1, i % columns + 1)
+        left, _ = subplot.xaxis.domain
+        annotation.update(x=left, xanchor='left', font=dict(size=13, color=INK))

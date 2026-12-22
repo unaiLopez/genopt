@@ -5,6 +5,9 @@ Genetic-algorithm optimizer (`genopt/`), its benchmark (`genopt/benchmark/`), pl
 
 ## Rules
 - English in code, docs and commits.
+- Readable code comes first, also before short code. One idea per line, up to 120 characters: name the intermediate
+  values instead of nesting calls. No nested comprehensions or conditional expressions, no `a, b = f(x), g(y)`, and a
+  loop or an `if` instead of a dense comprehension. Split a function that does several things.
 - Minimal code: no deprecated aliases, compatibility shims, test-only methods, dead code, machine-specific paths,
   or comments for tools we don't run (`noqa`, `pragma`).
 - No global random state: pass an `np.random.Generator`.

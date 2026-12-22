@@ -48,20 +48,25 @@ def build_results(space: SearchSpace, best_per_generation: List[Solution], last_
     For multiple objectives they are ranked with the archive as reference, so their first rows are the best solution.
     """
     _, best_codes, best_score = best_per_generation[-1]
-    results = Results(best_score, space.to_dict(best_codes), execution_time, num_evaluations=num_evaluations, direction=direction,
-                      score_names=score_columns(direction, score_names))
+    names = score_columns(direction, score_names)
+    results = Results(best_score, space.to_dict(best_codes), execution_time, num_evaluations=num_evaluations,
+                      direction=direction, score_names=names)
     if top_solutions is not None:
         results.top_solutions_dataframe = to_dataframe(top_solutions, space, direction, score_names)
     results.last_generation_individuals_dataframe = to_dataframe(last_generation, space, direction, score_names)
     best_per_generation_dataframe = to_dataframe(best_per_generation, space, direction, score_names)
 
     if archive is None:
-        score_name = score_columns(direction, score_names)[0]
-        results.best_per_generation_dataframe = best_per_generation_dataframe.sort_values(score_name, ascending=direction == 'minimize', kind='stable')
+        lower_is_better = direction == 'minimize'
+        results.best_per_generation_dataframe = best_per_generation_dataframe.sort_values(
+            names[0], ascending=lower_is_better, kind='stable')
     else:
-        results.best_per_generation_dataframe = best_per_generation_dataframe.iloc[_ranking(best_per_generation, archive, weights)]
-        pareto_front_dataframe = to_dataframe(archive.solutions, space, direction, score_names)
-        results.pareto_front_dataframe = pareto_front_dataframe.iloc[_ranking(archive.solutions, archive, weights)].reset_index(drop=True)
+        order = _ranking(best_per_generation, archive, weights)
+        results.best_per_generation_dataframe = best_per_generation_dataframe.iloc[order]
+        front = archive.solutions
+        front_order = _ranking(front, archive, weights)
+        front_dataframe = to_dataframe(front, space, direction, score_names)
+        results.pareto_front_dataframe = front_dataframe.iloc[front_order].reset_index(drop=True)
 
     return results
 
@@ -81,13 +86,19 @@ def to_dataframe(solutions: List[Solution], space: SearchSpace, direction: Union
     if not solutions:
         return pd.DataFrame()
     generations, codes, fitnesses = zip(*solutions)
-    scores = [[fitness] if isinstance(direction, str) else list(fitness) for fitness in fitnesses]
+    if isinstance(direction, str):
+        scores = [fitnesses]
+    else:
+        scores = list(zip(*fitnesses))  # From one row per solution to one column per objective.
     columns = {'generation': list(generations)}
-    columns.update((name, [row[k] for row in scores]) for k, name in enumerate(score_columns(direction, score_names)))
-    columns.update(space.columns(np.array(codes).reshape(len(codes), len(space))))
+    for name, column in zip(score_columns(direction, score_names), scores):
+        columns[name] = list(column)
+    genomes = np.array(codes).reshape(len(codes), len(space))
+    columns.update(space.columns(genomes))
     return pd.DataFrame(columns)
 
 
 def _ranking(solutions: List[Solution], archive: ParetoArchive, weights: List[float]) -> np.ndarray:
-    scores = to_minimization_space([fitness for _, _, fitness in solutions], archive.direction)
+    fitnesses = [fitness for _, _, fitness in solutions]
+    scores = to_minimization_space(fitnesses, archive.direction)
     return np.argsort(-archive.weighted_scores(scores, weights), kind='stable')

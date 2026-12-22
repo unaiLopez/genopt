@@ -72,9 +72,12 @@ def test_keys_distinguish_types_but_not_numpy_scalars():
 
 def test_fixed_list_with_equal_values_of_different_types_keeps_every_fitness():
     objective = lambda genes: {int: 1, bool: 2, float: 3}[type(genes['x'])] + 0 * genes['y']
-    results = GeneticOptimizer({'x': [0, False, 0.0], 'y': [0, 1]}, num_population=6, verbose=0, random_state=0).optimize(
-        objective, 'maximize', num_generations=3)
-    assert results.best_score == 3 and results.best_individual['x'] == 0.0 and type(results.best_individual['x']) is float
+    params = {'x': [0, False, 0.0], 'y': [0, 1]}
+    optimizer = GeneticOptimizer(params, num_population=6, verbose=0, random_state=0)
+    results = optimizer.optimize(objective, 'maximize', num_generations=3)
+    assert results.best_score == 3
+    assert results.best_individual['x'] == 0.0
+    assert type(results.best_individual['x']) is float
 
 
 def test_objective_error_stops_the_optimization():
@@ -171,6 +174,7 @@ def test_invalid_cache_size_fails(cache_size):
 def test_one_pool_per_run_and_lambda_objectives_work():
     with mock.patch('genopt.evaluation._create_pool', wraps=evaluation._create_pool) as pool:
         optimizer = GeneticOptimizer({'x': list(range(100)), 'y': [0, 1]}, num_population=10, verbose=0, random_state=0)
-        results = optimizer.optimize(lambda genes: (genes['x'] - 50) ** 2 + genes['y'], 'minimize', num_generations=4, n_jobs=2)
+        results = optimizer.optimize(lambda genes: (genes['x'] - 50) ** 2 + genes['y'], 'minimize', num_generations=4,
+                                     n_jobs=2)
     assert pool.call_count == 1
     assert results.best_score <= 2500

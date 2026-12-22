@@ -11,19 +11,25 @@ from typing import Any, List, Tuple
 
 HISTORY_SIZE = 10_000  # Maximum number of generations kept in the history.
 TOP_SOLUTIONS_SIZE = 100  # Number of best distinct solutions kept (single objective).
-# Upper bound of the genes stored in the history and in the genealogy (each), whatever the dimension of the problem (the genealogy, the larger one, takes at most about 62 MB).
+# Upper bound of the genes stored in the history and in the genealogy (each), whatever the dimension of the problem.
+# The genealogy, the larger one, takes at most about 62 MB.
 MAX_STORED_GENES = 1_000_000
 GENEALOGY_SIZE = 100_000  # Maximum number of individuals kept in the genealogy.
 
 
 def history_size(number_of_genes: int) -> int:
     """Generations kept in the history: HISTORY_SIZE, fewer in high dimensions so the stored genes stay bounded."""
-    return max(2, min(HISTORY_SIZE, MAX_STORED_GENES // max(1, number_of_genes)))
+    return _bounded_size(HISTORY_SIZE, number_of_genes)
 
 
 def genealogy_size(number_of_genes: int) -> int:
     """Individuals kept in the genealogy: GENEALOGY_SIZE, fewer in high dimensions so the stored genes stay bounded."""
-    return max(2, min(GENEALOGY_SIZE, MAX_STORED_GENES // max(1, number_of_genes)))
+    return _bounded_size(GENEALOGY_SIZE, number_of_genes)
+
+
+def _bounded_size(max_size: int, number_of_genes: int) -> int:
+    genomes_that_fit = MAX_STORED_GENES // max(1, number_of_genes)
+    return max(2, min(max_size, genomes_that_fit))
 
 
 class ThinnedHistory:
@@ -43,7 +49,8 @@ class ThinnedHistory:
         self._appended = 0
 
     def append(self, item: Any) -> None:
-        self._last, self._last_is_stored = item, False
+        self._last = item
+        self._last_is_stored = False
         if self._appended % self._stride == 0:
             self._items.append(item)
             self._last_is_stored = True
@@ -54,7 +61,9 @@ class ThinnedHistory:
         self._appended += 1
 
     def items(self) -> List[Any]:
-        return self._items + ([] if self._last_is_stored or self._appended == 0 else [self._last])
+        if self._last_is_stored or self._appended == 0:
+            return list(self._items)
+        return self._items + [self._last]
 
 
 class TopSolutions:
@@ -63,36 +72,36 @@ class TopSolutions:
     def __init__(self, max_size: int, direction: str):
         self.max_size = max_size
         self._sign = 1.0 if direction == 'minimize' else -1.0
-        self._heap: List[Tuple] = list()  # The worst kept solution first: entries are (-score, number, key, generation, individual).
+        # The worst kept solution first. The entries are (-score, number, key, generation, individual).
+        self._heap: List[Tuple] = list()
         self._keys = set()
         self._worst = float('inf')  # Score of the worst kept solution once the heap is full.
         self._numbers = itertools.count()
 
     def update(self, individuals: list, generation: int) -> None:
-        heap, sign = self._heap, self._sign
         for individual in individuals:
-            score = sign * individual.fitness
+            score = self._sign * individual.fitness
             if score != score or score >= self._worst:  # NaN or not better than the worst kept solution.
                 continue
             key = individual.key
             if key in self._keys:
                 continue
             entry = (-score, next(self._numbers), key, generation, individual)
-            if len(heap) == self.max_size:
-                self._keys.discard(heapq.heapreplace(heap, entry)[2])
+            if len(self._heap) == self.max_size:
+                _, _, replaced_key, _, _ = heapq.heapreplace(self._heap, entry)
+                self._keys.discard(replaced_key)
             else:
-                heapq.heappush(heap, entry)
+                heapq.heappush(self._heap, entry)
             self._keys.add(key)
-            if len(heap) == self.max_size:
-                self._worst = -heap[0][0]
+            if len(self._heap) == self.max_size:
+                worst_entry = self._heap[0]
+                self._worst = -worst_entry[0]
 
     def solutions(self) -> List[Tuple[int, np.ndarray, Any]]:
         """From the best to the worst."""
-        return [(generation, individual.codes, individual.fitness) for _, _, _, generation, individual in self._sorted()]
+        from_the_best = sorted(self._heap, key=lambda entry: (-entry[0], entry[1]))
+        return [(generation, individual.codes, individual.fitness) for *_, generation, individual in from_the_best]
 
     def ids(self) -> List[int]:
         """The ids of the solutions, in no particular order."""
-        return [entry[4].id for entry in self._heap]
-
-    def _sorted(self) -> List[Tuple]:
-        return sorted(self._heap, key=lambda entry: (-entry[0], entry[1]))
+        return [individual.id for *_, individual in self._heap]

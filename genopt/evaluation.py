@@ -13,8 +13,13 @@ MAX_CACHED_GENES = 2_000_000
 
 
 def cache_capacity(cache_size: int, genes_per_genome: int) -> int:
-    """Genomes a cache holds: at most `cache_size`, and at most MAX_CACHED_GENES genes in total (at least one genome)."""
-    return 0 if cache_size == 0 else min(cache_size, max(1, MAX_CACHED_GENES // genes_per_genome))
+    """
+    Genomes a cache holds: at most `cache_size`, and at most MAX_CACHED_GENES genes in total (at least one genome).
+    """
+    if cache_size == 0:
+        return 0
+    genomes_that_fit = max(1, MAX_CACHED_GENES // genes_per_genome)
+    return min(cache_size, genomes_that_fit)
 
 
 class EvaluationCache:
@@ -104,6 +109,9 @@ class Evaluator:
         return individuals
 
     def _call_objective(self, individuals: List[Individual]) -> list:
-        genes = (individual.as_dict() for individual in individuals)  # One dict at a time: they are the largest objects.
+        # A generator makes one dict at a time: they are the largest objects.
+        genes = (individual.as_dict() for individual in individuals)
         self.num_evaluations += len(individuals)
-        return list(map(self.objective, genes)) if self._pool is None else self._pool.map(_call_worker_objective, genes)
+        if self._pool is None:
+            return [self.objective(single_genes) for single_genes in genes]
+        return self._pool.map(_call_worker_objective, genes)

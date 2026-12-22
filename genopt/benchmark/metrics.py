@@ -7,7 +7,8 @@ MIN_REGRET = 10.0 ** -MAX_DIGITS
 
 def quality(regret: float) -> float:
     """Digits of precision: `clip(-log10(max(regret, 1e-8)), 0, 8)`. A regret of 1 (as bad as random) scores 0."""
-    return float(np.clip(-np.log10(max(regret, MIN_REGRET)), 0, MAX_DIGITS)) + 0.0
+    digits = -np.log10(max(regret, MIN_REGRET))
+    return float(np.clip(digits, 0, MAX_DIGITS)) + 0.0  # + 0.0 turns -0.0 into 0.0.
 
 
 def to_score(digits: float) -> float:
@@ -20,10 +21,12 @@ def to_score(digits: float) -> float:
 
 def non_dominated(points: np.ndarray) -> np.ndarray:
     """Rows of `points` (minimization) that no other row dominates. Duplicates are kept once."""
-    points = np.unique(np.asarray(points, dtype=float), axis=0)  # Sorted lexicographically: only earlier rows can dominate.
+    # Sorted lexicographically: only earlier rows can dominate.
+    points = np.unique(np.asarray(points, dtype=float), axis=0)
     front = np.empty((0, points.shape[1]))
     for point in points:
-        if not (front <= point).all(axis=1).any():
+        is_dominated = (front <= point).all(axis=1).any()
+        if not is_dominated:
             front = np.vstack([front, point])
     return front
 
@@ -35,7 +38,8 @@ def hypervolume(points: np.ndarray, reference: np.ndarray) -> float:
     """
     reference = np.asarray(reference, dtype=float)
     points = np.asarray(points, dtype=float).reshape(-1, len(reference))
-    points = points[(points < reference).all(axis=1)]
+    is_inside = (points < reference).all(axis=1)
+    points = points[is_inside]
     if len(points) == 0:
         return 0.0
     if len(reference) == 2:
@@ -47,8 +51,10 @@ def hypervolume(points: np.ndarray, reference: np.ndarray) -> float:
 
 def _hypervolume_2d(points: np.ndarray, reference: np.ndarray) -> float:
     """Area of the staircase: sweep from the lowest first objective keeping the lowest second objective so far."""
-    area, lowest_y = 0.0, reference[1]
-    for x, y in points[np.argsort(points[:, 0], kind='stable')]:
+    area = 0.0
+    lowest_y = reference[1]
+    order = np.argsort(points[:, 0], kind='stable')
+    for x, y in points[order]:
         if y < lowest_y:
             area += (reference[0] - x) * (lowest_y - y)
             lowest_y = y
@@ -58,5 +64,11 @@ def _hypervolume_2d(points: np.ndarray, reference: np.ndarray) -> float:
 def _hypervolume_3d(points: np.ndarray, reference: np.ndarray) -> float:
     """Slices the volume along the third objective: each slab is the 2D hypervolume of the points below it."""
     points = points[np.argsort(points[:, 2], kind='stable')]
-    heights = np.append(points[1:, 2], reference[2]) - points[:, 2]
-    return float(sum(height * _hypervolume_2d(points[:i + 1, :2], reference[:2]) for i, height in enumerate(heights) if height > 0))
+    next_z = np.append(points[1:, 2], reference[2])
+    heights = next_z - points[:, 2]
+    volume = 0.0
+    for i, height in enumerate(heights):
+        if height > 0:
+            area = _hypervolume_2d(points[:i + 1, :2], reference[:2])
+            volume += height * area
+    return float(volume)

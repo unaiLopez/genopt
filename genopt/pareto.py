@@ -11,10 +11,16 @@ from genopt.individual import Individual
 
 
 def to_minimization_space(fitnesses: Sequence[Sequence[float]], direction: List[str]) -> np.ndarray:
-    scores = np.array(fitnesses, dtype=float).reshape(-1, len(direction))
-    scores = scores * [1.0 if single_direction == 'minimize' else -1.0 for single_direction in direction]
+    signs = [1.0 if single_direction == 'minimize' else -1.0 for single_direction in direction]
+    scores = np.array(fitnesses, dtype=float).reshape(-1, len(direction)) * signs
     scores[np.isnan(scores)] = np.inf
     return scores
+
+
+def scores_of(individuals: List[Individual], direction: List[str]) -> np.ndarray:
+    """The scores of evaluated individuals, one per row, in minimization space."""
+    fitnesses = [individual.fitness for individual in individuals]
+    return to_minimization_space(fitnesses, direction)
 
 
 def weak_dominance_matrix(scores_a: np.ndarray, scores_b: np.ndarray) -> np.ndarray:
@@ -53,10 +59,12 @@ def crowding_distance(scores: np.ndarray) -> np.ndarray:
     distances = np.zeros(len(scores))
     for k in range(scores.shape[1]):
         order = np.argsort(scores[:, k], kind='stable')
+        ordered = scores[order, k]
         distances[order[[0, -1]]] = np.inf
-        score_range = scores[order[-1], k] - scores[order[0], k]
+        score_range = ordered[-1] - ordered[0]
         if np.isfinite(score_range) and score_range > 0:
-            distances[order[1:-1]] += (scores[order[2:], k] - scores[order[:-2], k]) / score_range
+            gaps = ordered[2:] - ordered[:-2]  # Between the two neighbours of each solution.
+            distances[order[1:-1]] += gaps / score_range
     return distances
 
 
@@ -81,7 +89,8 @@ def weighted_sum_scores(scores: np.ndarray, weights: List[float], ideal: np.ndar
         if weight != 0 and np.isfinite(score_range):
             # With a zero range (every reference solution has the same value) solutions outside the reference
             # are still ranked by their distance to it. Infinite scores (e.g. NaN objectives) give -inf.
-            total += weight * (nadir[k] - scores[:, k]) / (score_range if score_range > 0 else 1.0)
+            divisor = score_range if score_range > 0 else 1.0
+            total += weight * (nadir[k] - scores[:, k]) / divisor
     return total
 
 
@@ -121,7 +130,7 @@ class ParetoArchive:
         return [individual.id for _, individual in self._solutions]
 
     def update(self, individuals: list, generation: int) -> None:
-        scores = to_minimization_space([individual.fitness for individual in individuals], self.direction)
+        scores = scores_of(individuals, self.direction)
 
         # Candidates: the non dominated individuals, one per distinct score, that no archived solution matches.
         front = non_dominated_sort(scores)[0]
@@ -166,8 +175,9 @@ class ParetoArchive:
             distances = np.nan_to_num(distances, posinf=np.finfo(float).max)
         distances[protected] = np.inf
         most_crowded = np.argsort(distances, kind='stable')[:excess]
+        removable = np.isfinite(distances[most_crowded])
         keep = np.ones(len(self), dtype=bool)
-        keep[most_crowded[np.isfinite(distances[most_crowded])]] = False
+        keep[most_crowded[removable]] = False
         self._keep(keep)
 
     def _keep(self, mask: np.ndarray) -> None:
