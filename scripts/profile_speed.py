@@ -15,6 +15,8 @@ from genopt.benchmark.speed import MAX_EVALUATIONS, SPEED_CASES, run_case
 STAGES = {
     ('crossover.py', 'crossover'): 'crossover',
     ('mutation.py', 'mutate'): 'mutation',
+    ('priors.py', 'choose'): 'method priors',
+    ('breeding.py', 'learn'): 'method priors',
     ('optimizer.py', '_random_individuals'): 'random individuals',
     ('selection.py', 'select'): 'selection',
     ('evaluation.py', 'evaluate'): 'evaluation (without the objective)',

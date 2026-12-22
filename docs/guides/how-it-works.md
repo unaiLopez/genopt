@@ -92,7 +92,8 @@ genes come from the whole pool.
 
 ## Mutation
 
-Each child mutates with probability `prob_mutation`: one gene, or between 1 and $n - 1$ genes. A categorical or list gene takes a different value. A numeric gene gets Deb's bounded
+Each child mutates with probability `prob_mutation`: one gene, or between 1 and $n - 1$ genes. A categorical or
+list gene takes a different value. A numeric gene gets Deb's bounded
 **polynomial mutation** ($\eta = 20$): mostly small steps, sometimes a large jump. With $u$ the gene's unit value:
 
 $$

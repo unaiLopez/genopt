@@ -46,6 +46,8 @@ if __name__ == '__main__':
 
 - **Stop criteria** (at least one, the first met stops): `num_generations`, `max_evaluations`, `timeout` (seconds),
   `stop_score`.
+- **Methods**: nothing to choose, genopt [learns during the run](guides/how-it-works.md#choosing-the-methods) which
+  selection, crossover and mutation methods work best.
 - **Parallelism**: `n_jobs=-1` uses every core. On macOS and Windows the objective must be a module-level function
   and the run must start under `if __name__ == '__main__':`.
 - **Cache**: a solution is evaluated once. For noisy objectives use `GeneticOptimizer(..., cache_size=0)`.
@@ -82,3 +84,11 @@ results.pareto_front_dataframe                # every best trade-off found
 ```
 
 See [multi-objective optimization](guides/multi-objective.md).
+
+## Upgrading from 0.12
+
+- Remove `selection_type`, `crossover_type` and `mutation_type` from `GeneticOptimizer(...)`: they now raise
+  `TypeError`. The other arguments are the same; pass them by name, because their positions have changed.
+- The same `random_state` gives a different run than in 0.12.
+- A generation can need fewer evaluations, because the children repeat known solutions more often. To compare runs, use
+  `max_evaluations` instead of `num_generations`.
