@@ -6,7 +6,7 @@ solutions.
 - Any objective (a Python function) and any search space (floats, integers, categories, log scales, lists).
 - One or [several objectives](guides/multi-objective.md), with Pareto fronts.
 - Nothing to tune: it [learns](guides/how-it-works.md#choosing-the-methods) which methods work best during each run.
-- Precise: local searches fine-tune the numbers of the best solutions.
+- Precise: [local searches](guides/how-it-works.md#exploration) fine-tune the numbers of the best solutions.
 - Reproducible, parallel, with an evaluation budget and bounded memory.
 - Interactive [figures](guides/visualization.md) and a [benchmark](benchmark/index.md) that scores every change.
 
@@ -24,7 +24,7 @@ def objective(solution):
     return (solution['x'] - 3) ** 2 + (solution['y'] + 2) ** 2
 
 results = GeneticOptimizer(params, random_state=42).optimize(objective, 'minimize', num_generations=30)
-print(results.best_individual)   # {'x': 3.0..., 'y': -2}
+print(results.best_individual)   # {'x': 3.0, 'y': -2}
 ```
 
 Next: [getting started](getting-started.md), [how it works](guides/how-it-works.md), the

@@ -88,7 +88,8 @@ See [multi-objective optimization](guides/multi-objective.md).
 ## Upgrading from 0.13
 
 The arguments are the same. The same `random_state` gives a different run, and `genealogy` has a new `origin`,
-`'local search'`.
+`'local search'`. The score improves, but genopt itself takes
+[about 1.6 times longer per evaluation](benchmark/index.md#version-014-against-013).
 
 ## Upgrading from 0.12
 

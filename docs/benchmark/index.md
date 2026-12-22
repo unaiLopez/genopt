@@ -101,9 +101,24 @@ NumPy versions, so CI fails when the mean is more than 10 % above the baseline (
 
 ## Version 0.14 against 0.13
 
-Version 0.14 adds [local searches](../guides/how-it-works.md#exploration), and a prior learns when to use them. The
-second column covers 48 problems outside the suite, with 10 seeds: sharp ridges, steps, noise, small neural networks, mixed
-types and rotated functions.
+Version 0.14 adds [local searches](../guides/how-it-works.md#exploration), and a prior learns when to use them. No
+category gets worse:
+
+| Category | 0.13 | 0.14 | Change |
+|---|---:|---:|---:|
+| `high-dimensional` | 22.9 | 48.2 | +25.3 |
+| `low-dimensional` | 77.6 | 93.1 | +15.5 |
+| `multimodal` | 57.3 | 69.1 | +11.8 |
+| `mixed` | 73.5 | 80.9 | +7.4 |
+| `unimodal` | 91.9 | 97.2 | +5.3 |
+| `combinatorial` | 71.1 | 74.2 | +3.1 |
+| `multi-objective` | 25.5 | 27.7 | +2.2 |
+| `integer` | 70.4 | 71.9 | +1.5 |
+| `log-scale` | 100.0 | 100.0 | +0.0 |
+| **suite** | **65.6** | **73.6** | **+8.0** |
+
+The anytime score goes from 47.7 to 61.3. Below, the second column covers 48 problems outside the
+suite, with 10 seeds: sharp ridges, steps, noise, small neural networks, mixed types and rotated functions.
 
 | Configuration | Suite | Other problems |
 |---|---:|---:|
@@ -121,6 +136,8 @@ without knowing the problem.
 - **Small budgets.** With 120 evaluations, a population of 16 and up to 10 parameters (20 seeds), the score goes from 19.2 to
   26.8. Tuning six scikit-learn models with that budget changes little: five tie, and the error of a gradient boosting is 1.3 %
   higher (48 seeds).
+- **Worse.** 56 of the 103 problems gain more than one point and 8 lose more than one. The largest losses are
+  `deceptive-trap-40` (33.0 to 15.3), `ellipsoid-100d` (62.3 to 55.5) and `styblinski-tang-30d` (16.6 to 12.5).
 - **Not solved.** Rastrigin and Schwefel in 30 dimensions stay below 20, and noisy objectives barely improve.
 - **Cost.** On the same machine, the overhead is $1.6\times$ (geometric mean 40.3 to 66.1 µs per evaluation) and the peak
   memory $1.25\times$ (9.6 to 12.0 MB), within the same bounds.

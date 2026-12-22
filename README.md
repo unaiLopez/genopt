@@ -85,7 +85,8 @@ Notebooks saved with their outputs, using synthetic or built-in data:
 
 `python -m genopt.benchmark` scores the default optimizer on 103 problems from 0 (a random point) to 100
 (solved); each $+12.5$ points means $10\times$ less error. This version scores **73.6** (95 % interval [72.1, 75.1]),
-against 17.3 for random search with the same budget.
+against 17.3 for random search with the same budget and
+[65.6 for version 0.13](docs/benchmark/index.md#version-014-against-013).
 
 ![genopt benchmark score per category](https://raw.githubusercontent.com/unaiLopez/genopt/master/docs/images/benchmark.png)
 

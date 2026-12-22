@@ -43,8 +43,8 @@ parameters settle early.
 ## `evolution_tree()`
 
 The ancestry of the chosen solution: x is the generation, darker markers are fitter, the marker shape is the
-origin (random, crossover, mutation, local search), lines join parents and children, and the amber path is the main lineage. **Play**
-animates its growth (at most 20 frames; `animate=False` for a static tree). At most 1 500 solutions are drawn, and
+origin (random, crossover, mutation, local search), lines join parents and children, and the amber path is the main
+lineage. **Play** animates its growth (at most 20 frames; `animate=False` for a static tree). At most 1 500 solutions are drawn, and
 very old ancestors of long runs may be missing (see [memory](how-it-works.md#memory)).
 
 ![Evolution tree](../images/evolution_tree.png)
